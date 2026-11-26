@@ -4,16 +4,16 @@ version = "0.0.0"
 description = "Dev environment for the geopolars polars plugin"
 requires-python = ">=3.11"
 dependencies = [
-    "geopandas>=1.1.4",
-    "geopolars",
-    "maturin>=1.12.4",
-    # The release that the Rust crates are pinned to in the root Cargo.toml.
-    "polars==2.2.0",
-    # uv ignores sources for transitive dependencies,
-    # but polars pulls this in.
-    "polars-runtime-32",
-    "pyarrow>=25.0.1",
-    "ruff>=0.16.10",
+  "geopandas>=1.1.4",
+  "geopolars",
+  "maturin>=1.12.4",
+  # The release that the Rust crates are pinned to in the root Cargo.toml.
+  "polars==2.2.0",
+  # uv ignores sources for transitive dependencies,
+  # but polars pulls this in.
+  "polars-runtime-32",
+  "pyarrow>=25.0.1",
+  "ruff>=0.16.10",
 ]
 
 [tool.uv]
@@ -43,24 +43,20 @@ src = ["geopolars"]
 # the docs' fenced blocks hold snippet includes (`--8<--`), not Python
 extend-exclude = ["*.md"]
 
-[tool.rumdl]
-# admonition bodies are indented, not code blocks
-flavor = "mkdocs"
-
 [dependency-groups]
 dev = [
-    # Pinned: https://github.com/PyO3/maturin/issues/3106
-    "maturin>=1.0,<=1.12.4",
-    # Test suite. Tooling is pinned loosely; the tests themselves must keep
-    # passing against the latest polars, so polars is not pinned here.
-    "pytest>=8.0",
-    "pytest-xdist>=3.5",
+  # Pinned: https://github.com/PyO3/maturin/issues/3106
+  "maturin>=1.0,<=1.12.4",
+  # Test suite. Tooling is pinned loosely; the tests themselves must keep
+  # passing against the latest polars, so polars is not pinned here.
+  "pytest>=8.0",
+  "pytest-xdist>=3.5",
 ]
 docs = [
-    "numpydoc>=1.8",
-    "pydata-sphinx-theme>=0.16",
-    "sphinx>=8.1",
-    "sphinx-autosummary-accessors>=2023.4",
-    "sphinx-copybutton>=0.5",
-    "sphinx-design>=0.6",
+  "numpydoc>=1.8",
+  "pydata-sphinx-theme>=0.16",
+  "sphinx>=8.1",
+  "sphinx-autosummary-accessors>=2023.4",
+  "sphinx-copybutton>=0.5",
+  "sphinx-design>=0.6",
 ]

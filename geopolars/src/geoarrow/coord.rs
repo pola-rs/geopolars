@@ -9,7 +9,7 @@ use polars_core::prelude::DataType;
 /// `None` if this is not a layout we recognise.
 ///
 /// Reading a dimension back off an Arrow layout happens here and nowhere else.
-/// Everything downstream matches on the [`Dimension`] instead of re-inspecting
+/// Everything downstream matches on the [`GeoDimension`] instead of re-inspecting
 /// struct fields.
 pub fn dimension_of(coordinates: &DataType) -> Option<GeoDimension> {
     let DataType::Struct(fields) = coordinates else {

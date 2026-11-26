@@ -78,6 +78,7 @@ Before implementing one, read the [GEOS kernel implementation guide](geos-kernel
 
 Examples are:
 
+<!-- dprint-ignore-start -->
 - [PROJ](https://proj.org/), to reproject coordinates.
   `to_crs` hands it each run of valid coordinates in a single call through the `proj-sys` C API,
   and only retries the coordinates PROJ failed on one at a time, to get their error
@@ -85,15 +86,14 @@ Examples are:
   Geodesic `area` does the same for the vertices of a chunk, retrying them per row instead.
   Prefer this over one call per coordinate.
 - [geographiclib](https://geographiclib.sourceforge.io/), to measure along an ellipsoid.
-- The [geo ecosystem](https://georust.org/)
-  (which we refer to as *rsgeo* in this crate to avoid confusion with our own `geo`),
-  which has very fast implementations for many geo algorithms,
-  but whose data encoding is not compatible with ours.
-  In addition, rsgeo has a couple of limitations:
+- The [geo ecosystem](https://georust.org/) (which we refer to as _rsgeo_ in this crate to avoid
+  confusion with our own `geo`), which has very fast implementations for many geo algorithms, but
+  whose data encoding is not compatible with ours. In addition, rsgeo has a couple of limitations:
     - it only supports 2D operations
     - no M (measure) values
     - no CRS-awareness on a data level (this has to be carried separately)
     - no curved geometries
+<!-- dprint-ignore-end -->
 
 ### C. Polars expressions
 

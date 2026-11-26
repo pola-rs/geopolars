@@ -1,6 +1,6 @@
 SHELL=/bin/bash
 
-.PHONY: help install install-release wheel docs docs-api docs-api-build docs-guide docs-guide-build docs-guide-serve docs-guide-stage polars-src test test-all test-rust test-python test-python-all clean
+.PHONY: help install install-release wheel docs docs-api docs-api-build docs-guide docs-guide-build docs-guide-serve docs-guide-stage polars-src pre-commit fmt doc-rust test test-all test-rust test-python test-python-all clean
 
 # The polars commit we build against. Cargo.toml is the source of truth;
 # this checks out the same commit, for the docs config,
@@ -134,6 +134,22 @@ $(POLARS_STAMP):
 	git -C $(POLARS_DIR) checkout -q --force FETCH_HEAD
 	@rm -f $(POLARS_DIR)/.rev-*
 	@touch $(POLARS_DIR)/.reinstall $@
+
+## Format the code and the docs, check the Rust docs, and run the Python tests.
+pre-commit: fmt doc-rust test
+
+## Format the Python with ruff, the Rust with rustfmt,
+## and the markdown, TOML and JSON with dprint.
+# dprint.json is the Polars config, so that our files format as theirs do.
+fmt:
+	.venv/bin/ruff format
+	cargo fmt --all
+	dprint fmt
+
+## Check the Rust docs for broken links and other rustdoc warnings.
+doc-rust:
+	RUSTDOCFLAGS="-D warnings -A rustdoc::private-intra-doc-links" \
+		cargo doc --workspace --no-deps --no-default-features --document-private-items
 
 ## Python tests, without the slow ones.
 # Rust tests can be a bit slower, so only run them if we ask specifically.

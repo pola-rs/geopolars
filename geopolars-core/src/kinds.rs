@@ -2,7 +2,7 @@
 //! An operation that takes some kinds, but not all of them, refuses the rest by narrowing.
 //! The plugin narrows with the same call at plan time and before dispatch,
 //! so the two cannot disagree on which kinds the operation takes.
-//! [`sort_parts`](crate::sort_parts) is the one exception,
+//! [`sort_parts`](fn@crate::sort_parts) is the one exception,
 //! as it also refuses a linestring at run time unless it rotates rings.
 
 use geopolars_views::Kind;
