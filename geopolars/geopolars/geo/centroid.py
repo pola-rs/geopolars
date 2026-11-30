@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
     from geopolars.datatypes import GeoArrowType
 
-CentroidWeighing = Literal["footprint", "3d"]
+CentroidWeighing = Literal["auto", "footprint", "3d"]
 CentroidAnchor = Literal["length_weighted_mean", "vertex_mean"]
 
 
@@ -40,6 +40,8 @@ def _centroid(
 ) -> pl.Expr:
     """The centroid of one geometry type, per row."""
     _centroid_refuse_geodesic(geometry, distance_method)
+    if weighing_method == "auto":
+        weighing_method = _auto_weighing_method(geometry)
     # Every point weighs the same, so the centroid is the mean of the points.
     if isinstance(geometry, PointType | MultiPointType):
         return _mean_coordinate(column, geometry, empty="empty_point")
@@ -54,6 +56,13 @@ def _centroid(
             "on_row_error": on_row_error,
         },
     )
+
+
+def _auto_weighing_method(geometry: GeoArrowType) -> CentroidWeighing:
+    # As `area` measures a polygon on its footprint, and `length` a linestring in 3D.
+    if isinstance(geometry, PolygonType | MultiPolygonType):
+        return "footprint"
+    return "3d"
 
 
 def _centroid_refuse_geodesic(
@@ -89,7 +98,7 @@ def _centroid_refuse_geodesic(
 def centroid(
     geometry: IntoExprColumn,
     *,
-    weighing_method: CentroidWeighing = "footprint",
+    weighing_method: CentroidWeighing = "auto",
     anchor: CentroidAnchor = "length_weighted_mean",
     distance_method: DistanceMethod = "planar",
     on_row_error: OnRowError = "raise",
@@ -117,7 +126,9 @@ def centroid(
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.
 
-    - `"footprint"` is the default. It only measures `x` and `y`, as `area(distance_method="planar")` does.
+    - `"auto"` is the default. It measures as `length` does for a linestring, which is `"3d"`,
+      and as `area` does for a polygon, which is `"footprint"`.
+    - `"footprint"` only measures `x` and `y`, as `area(distance_method="planar")` does.
       A geometry with a `z` is therefore measured by its footprint (its shadow on the x/y plane),
       with its `z` simply averaged over it.
       For a flat polygon that is not vertical,

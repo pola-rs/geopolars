@@ -168,7 +168,7 @@ class ExprGeoNameSpace:
         unit: AngleUnit = "deg",
         axis: Literal["x", "y", "z"] = "z",
         *,
-        weighing_method: CentroidWeighing = "footprint",
+        weighing_method: CentroidWeighing = "auto",
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         return affine.rotate_about_centroid(
@@ -199,7 +199,7 @@ class ExprGeoNameSpace:
         ys: float = 0.0,
         unit: AngleUnit = "deg",
         *,
-        weighing_method: CentroidWeighing = "footprint",
+        weighing_method: CentroidWeighing = "auto",
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         return affine.skew_about_centroid(
@@ -232,7 +232,7 @@ class ExprGeoNameSpace:
         yfact: float = 1.0,
         zfact: float = 1.0,
         *,
-        weighing_method: CentroidWeighing = "footprint",
+        weighing_method: CentroidWeighing = "auto",
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         return affine.scale_about_centroid(
@@ -294,7 +294,7 @@ class ExprGeoNameSpace:
     def centroid(
         self,
         *,
-        weighing_method: CentroidWeighing = "footprint",
+        weighing_method: CentroidWeighing = "auto",
         anchor: CentroidAnchor = "length_weighted_mean",
         distance_method: DistanceMethod = "planar",
         on_row_error: OnRowError = "raise",

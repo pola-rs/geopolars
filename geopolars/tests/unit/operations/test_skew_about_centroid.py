@@ -121,7 +121,7 @@ def test_a_line_without_length_goes_to_on_row_error() -> None:
     assert out["line"].is_null().to_list() == [True]
 
 
-def test_a_vertical_line_only_has_a_centroid_with_3d() -> None:
+def test_a_vertical_line_has_a_centroid_unless_measured_on_its_footprint() -> None:
     df = pl.DataFrame(
         {"line": [[{"x": 1.0, "y": 1.0, "z": 0.0}, {"x": 1.0, "y": 1.0, "z": 2.0}]]},
         schema={"line": pl.List(pl.Struct(dict.fromkeys("xyz", pl.Float64)))},
@@ -130,9 +130,9 @@ def test_a_vertical_line_only_has_a_centroid_with_3d() -> None:
     with pytest.raises(
         pl.exceptions.ComputeError, match='length with `weighing_method="3d"`'
     ):
-        df.select(geo.skew_about_centroid("line", 30))
+        df.select(geo.skew_about_centroid("line", 30, weighing_method="footprint"))
     assert_frame_equal(
-        df.select(geo.skew_about_centroid("line", 30, weighing_method="3d")),
+        df.select(geo.skew_about_centroid("line", 30)),
         df.select(
             geo.skew("line", 30, origin=geo.centroid("line", weighing_method="3d"))
         ),

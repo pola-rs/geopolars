@@ -384,7 +384,7 @@ def rotate_about_centroid(
     unit: AngleUnit = "deg",
     axis: Literal["x", "y", "z"] = "z",
     *,
-    weighing_method: CentroidWeighing = "footprint",
+    weighing_method: CentroidWeighing = "auto",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """Turn every geometry about an axis through its own centroid.
@@ -487,7 +487,7 @@ def skew_about_centroid(
     ys: float = 0.0,
     unit: AngleUnit = "deg",
     *,
-    weighing_method: CentroidWeighing = "footprint",
+    weighing_method: CentroidWeighing = "auto",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """Shear every geometry in the plane about its own centroid.
@@ -611,7 +611,7 @@ def scale_about_centroid(
     yfact: float = 1.0,
     zfact: float = 1.0,
     *,
-    weighing_method: CentroidWeighing = "footprint",
+    weighing_method: CentroidWeighing = "auto",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """Stretch every geometry away from (or towards) its own centroid.
