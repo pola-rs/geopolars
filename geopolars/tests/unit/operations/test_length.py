@@ -448,8 +448,16 @@ def test_length_forwards_by_the_crs(crs: str | None) -> None:
     [
         ("EPSG:32631", [(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]),
         ("EPSG:28992", [(120_000.0, 480_000.0), (140_000.0, 460_000.0)]),
+        # RD New with NAP heights: only its horizontal part is judged.
+        ("EPSG:7415", [(120_000.0, 480_000.0), (140_000.0, 460_000.0)]),
+        # In US survey feet: the distortion is judged in metres all the same.
+        ("EPSG:2263", [(984_000.0, 200_000.0), (987_000.0, 204_000.0)]),
+        # Fiji: its area of use runs from 176.81°E across the antimeridian to 178.15°W.
+        ("EPSG:3460", [(1_960_000.0, 3_870_000.0), (2_010_000.0, 3_920_000.0)]),
+        # Lambert-93: about 0.33% off at the edges of its area of use, just within the tolerance.
+        ("EPSG:2154", [(700_000.0, 6_600_000.0), (700_000.0, 6_700_000.0)]),
     ],
-    ids=["utm", "rd-new"],
+    ids=["utm", "rd-new", "compound", "feet", "across-the-antimeridian", "lambert-93"],
 )
 def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
     crs: str, line: list[tuple[float, float]]
@@ -465,6 +473,7 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
     [
         "EPSG:3857",
         "ESRI:54009",
+        "EPSG:5070",
         "EPSG:3857+5773",
         WEB_MERCATOR_WKT1_GDAL,
         WEB_MERCATOR_WKT1_ESRI,
@@ -474,6 +483,7 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
     ids=[
         "mercator",
         "mollweide",
+        "conus-albers",
         "mercator-with-heights",
         "mercator-wkt1-gdal",
         "mercator-wkt1-esri",
@@ -483,6 +493,7 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
 )
 def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> None:
     """Mollweide keeps areas, but not distances.
+    Conus Albers is about 1.4% off at the edges of its area of use, just outside the tolerance.
     PROJ knows the area of use of Mercator with heights only from its horizontal part,
     and that of the WKT1 and PROJ string ones only from the database
     (EPSG:3857, World Mercator EPSG:3395, and EPSG:3035).
