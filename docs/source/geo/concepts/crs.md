@@ -63,19 +63,18 @@ A CRS is either *geographic* or *projected*.
 The difference matters when you measure distances between two points.
 Because the earth is (approximately) an ellipsoid,
 a degree east is generally not as long as a degree north.
-How far away that is depends on your location!
+How long a degree east is depends on your latitude!
 Because of this, measuring degrees as if they lie on a plane gives numbers that mean very little.
-A geometry in a geographic CRS is therefore measured *geodesically* by default,
-along the ellipsoid of its CRS, which gives metres.
-A geometry without a CRS is measured on the plane,
-in whatever unit its coordinates have.
-The same goes for a geometry in a projected CRS made for measuring, such as a UTM zone or a national grid,
-as distances on its plane stay close to those on the ellipsoid.
+By default, a geometry in a geographic CRS is therefore measured *geodesically*
+(along the ellipsoid of its CRS), in metres.
+A geometry without a CRS is measured on the plane, in the unit of its coordinates.
+A projected CRS made for measuring, such as a UTM zone or a national grid,
+keeps distances on its plane close to those on the ellipsoid.
+A geometry in one is measured on the plane as well.
 Web Mercator (EPSG:3857) stretches distances away from the equator,
 so a geometry in it is measured along the ellipsoid instead.
 `area` decides differently.
-It measures on the plane only without a CRS, or in an equal-area CRS, whose plane keeps areas.
-In every other CRS, it measures along the ellipsoid.
+See `distance_method` under *Common arguments* in the API reference for exactly when each is used.
 
 For example, these are the *planar* (in degrees) and *geodesic* (in metres, on the ellipsoid) distances
 between Amsterdam and Utrecht:

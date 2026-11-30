@@ -139,11 +139,11 @@ def area(
 
     {crs_without_ellipsoid}
 
-    The default, `distance_method="auto"`, attempts to get the meaningful value in the cheapest way possible.
+    The default, `distance_method="auto"`, only measures `"planar"` where the plane keeps areas, as that is cheaper than `"geodesic"`.
     If the geometry has no CRS, or an equal-area one, it will use the `"planar"` method.
     Geometry in any other CRS is measured using `"geodesic"` (including a projected one such as a UTM zone).
-    Note that this differs from `"auto"` in `distance`, which measures a UTM zone on its plane.
-    This is because distance preservation does not necessarily imply area preservation.
+    This differs from `"auto"` in `distance`, which measures a UTM zone on its plane
+    (see :ref:`distance_method <arg-distance_method>` on the Common arguments page for why).
 
 
     A hole is always subtracted from the exterior, whichever way their rings wind.

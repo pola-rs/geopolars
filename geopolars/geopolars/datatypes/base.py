@@ -123,10 +123,8 @@ class GeoArrowType(pl.datatypes.BaseExtension):
         return _rust.is_equal_area(self.ext_metadata())
 
     def _keeps_distances(self) -> bool:
-        """Whether the CRS is projected so that distances on its plane stay close to the ellipsoid's
-        everywhere in its area of use, as in a UTM zone but not in Web Mercator.
-        `False` without a CRS, or with one that is not projected.
-        Evaluated using PROJ, in Rust.
+        """Whether the CRS is projected to keep distances, see `proj::keeps_distances` in Rust.
+        `False` without a CRS.
         """
         return _rust.keeps_distances(self.ext_metadata())
 

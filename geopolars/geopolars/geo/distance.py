@@ -28,8 +28,9 @@ if TYPE_CHECKING:
 
 
 def _auto_distance_method(dtype: GeoArrowType) -> Literal["planar", "geodesic"]:
-    """Planar only without a CRS, or in a projected one that keeps distances.
-    Any other CRS, such as a geocentric one, goes geodesic, which refuses it if it has no ellipsoid.
+    """Picks the method that `distance_method="auto"` stands for when measuring a length,
+    see `distance_method` on the Common arguments page.
+    This picks `"geodesic"` even for a geocentric CRS, which has no ellipsoid to measure along.
     """
     if not dtype._declares_crs() or dtype._keeps_distances():
         return "planar"
@@ -89,22 +90,23 @@ def distance(
     =================  =========================  ================
 
     The default, `distance_method="auto"`, measures points without a CRS `"planar"`.
-    It also measures `"planar"` in a projected CRS made for measuring, such as a UTM zone or a national grid,
-    whose planar distances stay within 0.5% of geodesic ones everywhere in its area of use.
-    A projected CRS that PROJ knows no area of use for counts as one too.
-    Points in any other CRS are measured `"geodesic"`.
-    That includes Web Mercator (EPSG:3857), which stretches distances by 1/cos(latitude).
+    Points in a CRS are only measured `"planar"` when the CRS is projected to keep distances,
+    such as a UTM zone or a national grid.
+    Every other CRS is measured `"geodesic"`, Web Mercator (EPSG:3857) included.
+    See :ref:`distance_method <arg-distance_method>` on the Common arguments page
+    for when a CRS keeps distances.
     {crs_without_ellipsoid}
-    With any method, points in different CRSs, or a CRS on only one of them, are refused:
-    reproject one onto the other with `to_crs` first.
-    **Planar** ignores the CRS: for longitude/latitude it comes out in degrees,
+    **Planar** ignores the CRS.
+    For longitude/latitude, it therefore comes out in degrees,
     which are not the same length east-west as north-south.
     **Geodesic** takes the points to the longitude/latitude the CRS is defined on
-    (for a projected CRS, the one it projects from; no datum is shifted)
-    and measures along the geodesic between them, on that CRS's own ellipsoid.
+    (for a projected CRS, the one it projects from, without shifting the datum),
+    and measures along the geodesic between them on that CRS's own ellipsoid.
     The result is in the unit of the CRS's `x` and `y` (such as US survey feet for EPSG:2263),
     or in metres when those are degrees.
     Points without a CRS have no ellipsoid, so `"geodesic"` refuses them.
+    Points in different CRSs, or with a CRS on only one of them, are refused with any method.
+    Reproject one onto the other with `to_crs` first.
 
     When both points have a `z`, the difference in height counts too:
     the distance is `sqrt(d² + Δz²)`, with `d` the distance above.

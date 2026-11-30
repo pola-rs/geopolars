@@ -1,5 +1,4 @@
-//! Whether a projected CRS keeps distances on its plane,
-//! which decides how `distance_method="auto"` measures a length.
+//! Decides how `distance_method="auto"` measures a length in a projected CRS, see [keeps_distances].
 
 use std::ffi::CString;
 
@@ -23,7 +22,6 @@ static KEEPS_DISTANCES: SharedCache<String, bool> = SharedCache::new();
 
 /// Whether `crs` is projected so that distances on its plane are close to those on the ellipsoid
 /// (within [DISTANCE_TOLERANCE]) everywhere in its area of use.
-/// That holds for a UTM zone, but not for Web Mercator.
 /// A projected CRS without a known area of use is taken to keep its distances.
 ///
 /// `crs` is anything PROJ accepts.

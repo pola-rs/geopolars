@@ -2,8 +2,8 @@
 //! the longitude/latitude CRS behind it and its ellipsoid, its bounds,
 //! whether it is equal-area, and whether it keeps distances ([keeps_distances]).
 //!
-//! The `proj` crate only exposes transformations.
-//! So we need to interface directly through `proj-sys`.
+//! The `proj` crate only exposes transformations,
+//! so we interface directly through `proj-sys`.
 
 mod keeps_distances;
 
@@ -169,7 +169,7 @@ pub fn crs_bounds(
     if !within_area_of_use {
         return Ok(globe);
     }
-    let [xmin, ymin, xmax, ymax] = area_of_use(crs)?;
+    let [xmin, ymin, xmax, ymax] = crs_bounds_area_of_use(crs)?;
     let area = if xmin > xmax {
         // Crossing the antimeridian: only a geographic CRS gives that back.
         [f64::NEG_INFINITY, ymin, f64::INFINITY, ymax]
@@ -187,9 +187,8 @@ pub fn crs_bounds(
     }))
 }
 
-/// The area PROJ says `crs` is meant for
-/// interpret as a bounding box
-fn area_of_use(crs: &str) -> PolarsResult<[f64; 4]> {
+/// The area PROJ says `crs` is meant for, as `[xmin, ymin, xmax, ymax]` in its own normalised `x` and `y`.
+fn crs_bounds_area_of_use(crs: &str) -> PolarsResult<[f64; 4]> {
     let ctx = Context::new()?;
     let c_crs = CString::new(crs)
         .map_err(|_| polars_err!(ComputeError: "a CRS cannot contain a NUL byte: {crs:?}"))?;
