@@ -8,7 +8,7 @@ use polars::prelude::*;
 use proj_sys::{
     proj_create_from_database, proj_get_area_of_use, proj_get_id_auth_name, proj_get_id_code,
     proj_identify, proj_int_list_destroy, proj_list_destroy, proj_list_get, proj_list_get_count,
-    PJ_CATEGORY_PJ_CATEGORY_CRS,
+    proj_log_level, PJ_CATEGORY_PJ_CATEGORY_CRS, PJ_LOG_LEVEL_PJ_LOG_NONE,
 };
 
 use super::{Context, Horizontal, Object};
@@ -124,6 +124,9 @@ impl Context {
         if auth_name.is_null() || code.is_null() {
             return None;
         }
+        // A code that is not in the database only means there is no area to take from it,
+        // so PROJ should not print it to stderr as an error.
+        let log_level = proj_log_level(self.0, PJ_LOG_LEVEL_PJ_LOG_NONE);
         let stored = proj_create_from_database(
             self.0,
             auth_name,
@@ -132,6 +135,7 @@ impl Context {
             0,
             ptr::null(),
         );
+        proj_log_level(self.0, log_level);
         let stored = self.object(stored, "").ok()?;
         self.own_area_of_use_degrees(&stored)
     }
