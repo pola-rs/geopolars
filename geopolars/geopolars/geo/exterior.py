@@ -1,6 +1,7 @@
 """The exterior (outer) ring of a polygon, as a linestring.
 
-A native kernel (A-tier) copies the rings out in bulk.
+A native kernel (A-tier) copies the exteriors out in bulk,
+or shares the input's coordinates when no polygon has holes.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ def _exterior(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
 @doc()
 def exterior(geometry: IntoExprColumn) -> pl.Expr:
     """Gets the exterior (outer) ring of a polygon (holes left out).
-    A multipolygon gives a list of exteriors rings of each of its contained polygons.
+    A multipolygon gives a list of exteriors, one per polygon.
 
     {validity_table_start}
     {requires_valid_geoarrow}  {unexpected_results}
@@ -53,7 +54,7 @@ def exterior(geometry: IntoExprColumn) -> pl.Expr:
     `MultiPolygonXY[ZM]`     `list[LineStringXY[ZM]]`
     =======================  ========================
 
-    {keeps_type_dimension_and_crs}
+    {keeps_dimension_and_crs}
     A polygon without an exterior gives an empty linestring.
     A null polygon gives a null linestring.
 

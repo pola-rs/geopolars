@@ -2,7 +2,8 @@
 //! Implements the Python `exterior` and `interior`,
 //! and the handling of rings for `close_rings` and `add_holes`.
 //!
-//! A null row is processed like any other, as its value is masked anyway.
+//! A null row is processed like any other, as the output's validity masks its value.
+//! Its offsets may cover meaningless rings, but Arrow keeps them in order and within the child arrays.
 //!
 //! # Const generic flags
 //!
@@ -65,14 +66,17 @@ fn has_no_holes(rings_per_polygon: &ValidList, polygons: Range<usize>) -> bool {
 
 /// One linestring per item of `kept` (a single ring or none),
 /// with its row null where `validity` says.
-/// `whole` is the coordinates of all the items, given only when none has holes.
+/// The output copies the coordinates of the kept rings, unless it can share `shared_coords`.
+///
+/// `shared_coords` must be exactly the coordinates of the rings of `kept`, back to back,
+/// which holds when no polygon has holes.
 #[inline(always)]
 fn exteriors(
     rings: &ValidList,
     coords: &ValidCoords,
     kept: impl Iterator<Item = Range<usize>> + Clone,
     validity: Option<Bitmap>,
-    whole: Option<Range<usize>>,
+    shared_coords: Option<Range<usize>>,
 ) -> LineStringArray {
     // Without holes, every coordinate is part of an exterior,
     // so the output shares the input's coordinate buffers.
@@ -85,8 +89,8 @@ fn exteriors(
     // which copies ring by ring (~1.5 µs per ring).
     let spans = kept.map(|kept| rings.span(kept));
     let offsets = offsets_of(spans.clone().map(|span| span.len()));
-    let coords = match whole {
-        Some(whole) => coords.sliced(whole),
+    let coords = match shared_coords {
+        Some(shared) => coords.sliced(shared),
         None => copy_ranges_of_len(coords, spans, *offsets.last() as usize),
     };
     LineStringArray::from_parts(List::from_offsets(offsets, validity), coords)
@@ -109,22 +113,22 @@ fn interiors(
     MultiLineStringArray::from_parts(
         List::from_offsets(offsets_of(kept.clone().map(|kept| kept.len())), validity),
         ValidList::from_offsets(ring_offsets),
-        // Copied one slice per polygon, as in `exteriors`, but not merged:
-        // the holes of neighbouring polygons rarely touch, as an exterior lies between them.
+        // Copied one slice per polygon, as in `exteriors`.
+        // Neighbouring slices are not merged, as the next polygon's exterior almost always lies between them.
         copy_ranges_of_len(coords, kept.map(|kept| rings.span(kept)), len),
     )
 }
 
 pub fn polygon_exteriors(array: &Untrimmed<PolygonArray>) -> LineStringArray {
     let rows = array.rows();
-    let whole = has_no_holes(rows.ignoring_validity(), 0..rows.len())
+    let shared_coords = has_no_holes(rows.ignoring_validity(), 0..rows.len())
         .then(|| array.rows_vertices(0..rows.len()));
     exteriors(
         array.rings(),
         array.coords(),
         kept_rings_of_polygons(array, exterior_of),
         rows.validity().cloned(),
-        whole,
+        shared_coords,
     )
 }
 
@@ -141,10 +145,10 @@ pub fn polygon_interiors(array: &Untrimmed<PolygonArray>) -> MultiLineStringArra
 /// A list of linestrings per row, one per polygon.
 pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> LineStringLists {
     let rows = array.rows();
-    let whole = has_no_holes(array.polygons(), rows.span(0..rows.len()))
+    let shared_coords = has_no_holes(array.polygons(), rows.span(0..rows.len()))
         .then(|| array.rows_vertices(0..rows.len()));
     let kept = kept_rings_of_multi_polygons(array, exterior_of);
-    let parts = exteriors(array.rings(), array.coords(), kept, None, whole);
+    let parts = exteriors(array.rings(), array.coords(), kept, None, shared_coords);
     LineStringLists::from_parts(rows.rebased(), parts)
 }
 
