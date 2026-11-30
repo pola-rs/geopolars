@@ -1273,6 +1273,15 @@ def test_auto_measures_a_line_planar_in_a_projected_crs() -> None:
     assert _centroid_by(df, "auto") == _centroid_by(df, "planar")
 
 
+def test_auto_is_refused_for_a_line_in_a_projected_crs_that_stretches_distances() -> (
+    None
+):
+    df = _sample_in_crs("line", "EPSG:3857")
+
+    with pytest.raises(NotImplementedError, match="not projected to keep distances"):
+        _centroid_by(df, "auto")
+
+
 def test_auto_is_refused_for_a_polygon_in_a_projected_crs_that_is_not_equal_area() -> (
     None
 ):

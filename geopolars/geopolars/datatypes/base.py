@@ -122,6 +122,14 @@ class GeoArrowType(pl.datatypes.BaseExtension):
         """
         return _rust.is_equal_area(self.ext_metadata())
 
+    def _keeps_distances(self) -> bool:
+        """Whether the CRS is projected so that distances on its plane stay close to the ellipsoid's
+        everywhere in its area of use, as in a UTM zone but not in Web Mercator.
+        `False` without a CRS, or with one that is not projected.
+        Evaluated using PROJ, in Rust.
+        """
+        return _rust.keeps_distances(self.ext_metadata())
+
     def __repr__(self) -> str:
         # `PointXY`, or `PointXY({"crs":"EPSG:4326"})` with metadata
         metadata = self.ext_metadata()

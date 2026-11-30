@@ -1,14 +1,18 @@
 //! What PROJ knows about a CRS:
-//! the longitude/latitude CRS behind it and its ellipsoid, its bounds, and whether it is equal-area.
+//! the longitude/latitude CRS behind it and its ellipsoid, its bounds,
+//! whether it is equal-area, and whether it keeps distances ([keeps_distances]).
 //!
 //! The `proj` crate only exposes transformations.
 //! So we need to interface directly through `proj-sys`.
+
+mod keeps_distances;
 
 use std::ffi::{CStr, CString};
 use std::marker::PhantomData;
 use std::os::raw::c_int;
 use std::ptr;
 
+pub use keeps_distances::keeps_distances;
 use polars::prelude::*;
 use proj_sys::{
     proj_as_projjson, proj_context_create, proj_context_destroy, proj_context_errno,
@@ -194,21 +198,9 @@ fn area_of_use(crs: &str) -> PolarsResult<[f64; 4]> {
     // SAFETY: as in `GeodeticCrs::of`.
     unsafe {
         let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
-        let (mut west, mut south, mut east, mut north) = (0.0, 0.0, 0.0, 0.0);
-        let known = proj_get_area_of_use(
-            ctx.0,
-            parsed.0,
-            &mut west,
-            &mut south,
-            &mut east,
-            &mut north,
-            ptr::null_mut(),
-        );
-        // PROJ fills in -1000 for what it does not know.
-        polars_ensure!(
-            known != 0 && west != -1000.0,
-            ComputeError: "PROJ knows no area of use for the CRS {crs}"
-        );
+        let Some([west, south, east, north]) = ctx.area_of_use_degrees(&parsed) else {
+            polars_bail!(ComputeError: "PROJ knows no area of use for the CRS {crs}");
+        };
 
         // Both normalised, so `x` is the longitude or easting whatever the axis order.
         let horizontal = ctx.horizontal(&parsed, crs)?;
@@ -363,6 +355,26 @@ impl Context {
             return Ok(1.0);
         }
         self.unit_factor(&cs, 0, name)
+    }
+
+    /// Where PROJ says `crs` is meant to be used, as `[west, south, east, north]` in degrees.
+    /// `west` is greater than `east` for an area across the antimeridian.
+    ///
+    /// # Safety
+    /// `crs` must be a CRS created in this context.
+    unsafe fn area_of_use_degrees(&self, crs: &Object<'_>) -> Option<[f64; 4]> {
+        let (mut west, mut south, mut east, mut north) = (0.0, 0.0, 0.0, 0.0);
+        let known = proj_get_area_of_use(
+            self.0,
+            crs.0,
+            &mut west,
+            &mut south,
+            &mut east,
+            &mut north,
+            ptr::null_mut(),
+        );
+        // PROJ fills in -1000 for what it does not know.
+        (known != 0 && west != -1000.0).then_some([west, south, east, north])
     }
 
     /// The part of `crs` that holds `x` and `y`:

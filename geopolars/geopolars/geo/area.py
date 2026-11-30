@@ -142,7 +142,7 @@ def area(
     The default, `distance_method="auto"`, attempts to get the meaningful value in the cheapest way possible.
     If the geometry has no CRS, or an equal-area one, it will use the `"planar"` method.
     Geometry in any other CRS is measured using `"geodesic"` (including a projected one such as a UTM zone).
-    Note that this differs from `"auto"` in `distance`, which measures every projected CRS on its plane.
+    Note that this differs from `"auto"` in `distance`, which measures a UTM zone on its plane.
     This is because distance preservation does not necessarily imply area preservation.
 
 

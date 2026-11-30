@@ -78,7 +78,7 @@ def _centroid_refuse_geodesic(
         else:
             if _auto_distance_method(geometry) == "planar":
                 return
-            like, crs_kind = "length", "projected"
+            like, crs_kind = "length", "projected to keep distances"
         reason = (
             f'`distance_method="auto"` measures {geometry!r} geodesically'
             f" as `{like}` would, since its CRS is not {crs_kind}"

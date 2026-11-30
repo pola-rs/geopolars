@@ -242,6 +242,17 @@ def test_auto_measures_a_projected_crs_on_the_plane() -> None:
     assert _distances(rd) != _distances(rd, "geodesic")
 
 
+def test_auto_measures_web_mercator_geodesically() -> None:
+    """Planar, these would be 1.6 times too far apart at 52°N."""
+    amsterdam, utrecht = (4.9041, 52.3676), (5.1214, 52.0907)
+    mercator = _pairs([amsterdam], [utrecht], crs="EPSG:4326").select(
+        geo.to_crs(pl.all(), "EPSG:3857")
+    )
+
+    assert _distances(mercator) == _distances(mercator, "geodesic")
+    assert _distances(mercator) != _distances(mercator, "planar")
+
+
 def test_the_ellipsoid_is_the_one_the_crs_declares() -> None:
     """On a unit sphere, a quarter of the equator is a quarter turn long."""
     sphere = "+proj=longlat +R=1 +type=crs"

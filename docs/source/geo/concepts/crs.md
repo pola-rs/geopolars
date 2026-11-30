@@ -67,11 +67,12 @@ How far away that is depends on your location!
 Because of this, measuring degrees as if they lie on a plane gives numbers that mean very little.
 A geometry in a geographic CRS is therefore measured *geodesically* by default,
 along the ellipsoid of its CRS, which gives metres.
-A geometry in a projected CRS, or without one, is measured on the plane,
+A geometry without a CRS is measured on the plane,
 in whatever unit its coordinates have.
-That is close for a CRS made for measuring, such as a UTM zone or a national grid,
-but not for Web Mercator (EPSG:3857), which stretches distances away from the equator.
-It's probably better to pass `distance_method="geodesic"` there!
+The same goes for a geometry in a projected CRS made for measuring, such as a UTM zone or a national grid,
+as distances on its plane stay close to those on the ellipsoid.
+Web Mercator (EPSG:3857) stretches distances away from the equator,
+so a geometry in it is measured along the ellipsoid instead.
 `area` decides differently.
 It measures on the plane only without a CRS, or in an equal-area CRS, whose plane keeps areas.
 In every other CRS, it measures along the ellipsoid.

@@ -139,14 +139,16 @@ in `docs/source/geo/concepts/crs.md`.
   A CRS that is not defined on longitude/latitude, such as a geocentric one,
   has no ellipsoid to measure along, so it is refused at plan time unless `"planar"` is asked for.
 
-  - A length-like measurement uses `"planar"` in a projected CRS, and `"geodesic"` in any other.
-    A projected CRS made for measuring such as a UTM zone or a national grid like EPSG:28992
-    are specifically designed to make a planar approximation accurate,
-    keeping distances to within about 0.1% inside its area of use,
-    Others do not: for example, Web Mercator (EPSG:3857) stretches distances by 1/cos(latitude),
+  - A length-like measurement only uses `"planar"` in a projected CRS that keeps distances,
+    and `"geodesic"` in any other.
+    A projected CRS keeps distances when its planar distances stay within 0.5% of geodesic ones
+    everywhere in its area of use, as PROJ measures it.
+    A projected CRS made for measuring is specifically designed for this,
+    such as a UTM zone (up to 0.1%) or a national grid like EPSG:28992 (up to 0.02%).
+    Web Mercator (EPSG:3857) is not, as it stretches distances by 1/cos(latitude),
     about 1.6 times at 52°N.
-    TODO: better choosing
-    Pass `distance_method="geodesic"` for such a CRS.
+    A projected CRS that PROJ knows no area of use for, such as one from a PROJ string,
+    is taken to keep distances.
   - An area-like measurement only uses `"planar"` in an equal-area CRS,
     and `"geodesic"` in any other, projected ones included,
     as a projection that keeps distances close need not keep areas close.

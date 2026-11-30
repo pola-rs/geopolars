@@ -145,6 +145,21 @@ fn is_equal_area(py: Python<'_>, metadata: Option<&str>) -> PyResult<bool> {
         .map_err(|e| polars_exception(py, e))
 }
 
+/// See `GeoArrowType._keeps_distances`.
+#[pyfunction]
+#[pyo3(signature = (metadata))]
+fn keeps_distances(py: Python<'_>, metadata: Option<&str>) -> PyResult<bool> {
+    let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
+        .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    if !metadata.declares_crs() {
+        return Ok(false);
+    }
+    metadata
+        .crs()
+        .and_then(proj::keeps_distances)
+        .map_err(|e| polars_exception(py, e))
+}
+
 /// `err` as the matching exception of the host `polars` package,
 /// so that it can be caught as, say, `pl.exceptions.ComputeError`.
 fn polars_exception(py: Python<'_>, err: PolarsError) -> PyErr {
@@ -175,6 +190,7 @@ fn geopolars(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(longitude_turn, m)?)?;
     m.add_function(wrap_pyfunction!(is_projected, m)?)?;
     m.add_function(wrap_pyfunction!(is_equal_area, m)?)?;
+    m.add_function(wrap_pyfunction!(keeps_distances, m)?)?;
     m.add_function(wrap_pyfunction!(crs_bounds, m)?)?;
     geoarrow::register().map_err(|e| {
         pyo3::exceptions::PyRuntimeError::new_err(format!(

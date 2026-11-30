@@ -412,13 +412,37 @@ def test_length_forwards_by_the_crs(crs: str | None) -> None:
 
 
 @pytest.mark.parametrize(
-    "crs", ["EPSG:3857", "ESRI:54009"], ids=["mercator", "mollweide"]
+    ("crs", "line"),
+    [
+        ("EPSG:32631", [(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]),
+        ("EPSG:28992", [(120_000.0, 480_000.0), (140_000.0, 460_000.0)]),
+    ],
+    ids=["utm", "rd-new"],
 )
-def test_auto_measures_a_projected_crs_on_the_plane(crs: str) -> None:
-    df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
+def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
+    crs: str, line: list[tuple[float, float]]
+) -> None:
+    df = _lines([line], crs=crs)
 
     assert _lengths(df) == _lengths(df, "planar")
     assert _lengths(df) != _lengths(df, "geodesic")
+
+
+@pytest.mark.parametrize(
+    "crs", ["EPSG:3857", "ESRI:54009"], ids=["mercator", "mollweide"]
+)
+def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> None:
+    """Mollweide keeps areas, but not distances."""
+    df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
+
+    assert _lengths(df) == _lengths(df, "geodesic")
+    assert _lengths(df) != _lengths(df, "planar")
+
+
+def test_auto_measures_a_projected_crs_without_an_area_of_use_on_the_plane() -> None:
+    df = _lines([[(0.0, 0.0), (0.0, 4_000_000.0)]], crs="+proj=merc +type=crs")
+
+    assert _lengths(df) == _lengths(df, "planar")
 
 
 def test_planar_ignores_the_crs() -> None:

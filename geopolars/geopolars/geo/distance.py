@@ -28,10 +28,10 @@ if TYPE_CHECKING:
 
 
 def _auto_distance_method(dtype: GeoArrowType) -> Literal["planar", "geodesic"]:
-    """Planar only without a CRS or in a projected one.
+    """Planar only without a CRS, or in a projected one that keeps distances.
     Any other CRS, such as a geocentric one, goes geodesic, which refuses it if it has no ellipsoid.
     """
-    if not dtype._declares_crs() or dtype._is_projected():
+    if not dtype._declares_crs() or dtype._keeps_distances():
         return "planar"
     return "geodesic"
 
@@ -88,12 +88,13 @@ def distance(
     `"geodesic"`       along the CRS's ellipsoid  CRS units
     =================  =========================  ================
 
-    The default, `distance_method="auto"`, measures points in a projected CRS, or without one, `"planar"`,
-    and points in any other CRS `"geodesic"`.
+    The default, `distance_method="auto"`, measures points without a CRS `"planar"`.
+    It also measures `"planar"` in a projected CRS made for measuring, such as a UTM zone or a national grid,
+    whose planar distances stay within 0.5% of geodesic ones everywhere in its area of use.
+    A projected CRS that PROJ knows no area of use for counts as one too.
+    Points in any other CRS are measured `"geodesic"`.
+    That includes Web Mercator (EPSG:3857), which stretches distances by 1/cos(latitude).
     {crs_without_ellipsoid}
-    Planar is close to geodesic in a projected CRS made for measuring, such as a UTM zone,
-    but Web Mercator (EPSG:3857) stretches distances by 1/cos(latitude):
-    pass `"geodesic"` for such a CRS.
     With any method, points in different CRSs, or a CRS on only one of them, are refused:
     reproject one onto the other with `to_crs` first.
     **Planar** ignores the CRS: for longitude/latitude it comes out in degrees,
