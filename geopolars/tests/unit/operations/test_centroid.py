@@ -509,14 +509,13 @@ def test_a_polygon_too_small_for_its_area_has_no_centroid() -> None:
 
 
 def test_a_polygon_too_small_for_its_sums_keeps_a_centroid_near_it() -> None:
-    # The area is still there, but the sums it is weighted by underflow.
+    # The area is still there, but its products with the position are subnormal.
     side = 1e-105
     df = _polygons([_ring((0, 0), (side, 0), (0, side))])
 
     [(x, y)] = _centroids(df)
 
-    assert abs(x - side / 3) <= side
-    assert abs(y - side / 3) <= side
+    assert (x, y) == pytest.approx((side / 3, side / 3), rel=1e-6, abs=0)
 
 
 def test_a_polygon_whose_hole_exceeds_its_exterior_has_no_centroid() -> None:
@@ -544,9 +543,21 @@ def test_rows_without_a_centroid_line_up_across_chunks_and_slices() -> None:
     assert _all_nan(empty)
     assert square == pytest.approx((0.5, 0.5))
 
+    nothing, l_shape, empty, nothing_again = _centroids(
+        df.slice(1, 4), on_row_error="null"
+    )
+    # The flat rows just outside this slice are not measured, so do not raise.
+    l_alone, empty_alone = _centroids(df.slice(2, 2))
+
+    assert (nothing, nothing_again) == (None, None)
+    assert l_shape == l_alone == pytest.approx((5 / 6, 5 / 6))
+    assert _all_nan(empty)
+    assert _all_nan(empty_alone)
+
 
 def test_rows_without_a_centroid_line_up_across_many_rows() -> None:
-    # Rows without a centroid are looked at again a block of rows at a time.
+    # Enough rows that the rows without a centroid
+    # span many bytes of the validity bitmap.
     def polygon(i: int) -> list[Ring]:
         if i % 11 == 0:
             return []
@@ -576,10 +587,20 @@ def test_rejects_a_non_geometry_while_resolving_the_schema() -> None:
 
 @pytest.mark.parametrize("anchor", ["length_weighted_mean", "vertex_mean"])
 def test_the_namespace_matches_the_function(anchor: CentroidAnchor) -> None:
-    df = _polygons([_L], [_SQUARE])
+    # The anchors give this polygon a different z and m (1/2 against 41/84),
+    # so a dropped `anchor` would show.
+    df = _polygon_xyzm([_L_SPLIT], lambda x, y: x * y)
 
     assert df.select(pl.col("polygon").geo.centroid(anchor=anchor)).equals(
         df.select(geo.centroid("polygon", anchor=anchor))
+    )
+
+
+def test_the_namespace_forwards_on_row_error() -> None:
+    df = _polygons([_ring((0, 0), (2, 0), (1, 0))], [_SQUARE])
+
+    assert df.select(pl.col("polygon").geo.centroid(on_row_error="null")).equals(
+        df.select(geo.centroid("polygon", on_row_error="null"))
     )
 
 

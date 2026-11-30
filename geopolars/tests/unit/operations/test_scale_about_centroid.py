@@ -132,11 +132,15 @@ def test_a_null_comes_out_null_and_an_empty_geometry_stays_empty() -> None:
     ]
 
 
-def test_a_line_without_length_goes_to_on_row_error() -> None:
-    df = pl.DataFrame(
+def _line_without_length() -> pl.DataFrame:
+    return pl.DataFrame(
         {"line": [[{"x": 1.0, "y": 1.0}, {"x": 1.0, "y": 1.0}]]},
         schema={"line": pl.List(pl.Struct({"x": pl.Float64, "y": pl.Float64}))},
     ).select(pl.col("line").ext.to(XY.linestring_dtype()))
+
+
+def test_a_line_without_length_goes_to_on_row_error() -> None:
+    df = _line_without_length()
 
     with pytest.raises(pl.exceptions.ComputeError, match="got one without"):
         df.select(geo.scale_about_centroid("line", 2.0))
@@ -190,4 +194,13 @@ def test_the_namespace_forwards(line_coords: pl.DataFrame) -> None:
         df.select(
             geo.scale_about_centroid("line", 2.0, 0.5, 3.0, weighing_method="3d")
         ),
+    )
+
+
+def test_the_namespace_forwards_on_row_error() -> None:
+    df = _line_without_length()
+
+    assert_frame_equal(
+        df.select(gpl.col("line").geo.scale_about_centroid(2.0, on_row_error="null")),
+        df.select(geo.scale_about_centroid("line", 2.0, on_row_error="null")),
     )
