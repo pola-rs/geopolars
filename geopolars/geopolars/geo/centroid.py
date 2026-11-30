@@ -126,27 +126,27 @@ def centroid(
       as its footprint has no length or area.
       This method is cheaper, and more useful if your data represents a surface that happens to have elevation data.
     - `"3d"` also considers `z` in the weighing process.
-      A linestring's segments then count their difference in height too.
-      The calculation uses Newell's method.
-      Here, a non-flat polygon is measured by its shadow on the plane facing along its vector area.
+      For a linestring, segments then count their difference in height too.
+      A polygon is measured on the plane facing along its vector area (Newell's method):
+      for a flat polygon that is its own plane,
+      and for a non-flat polygon the plane it casts the largest shadow on.
       With this method, a vertical linestring or polygon will have a centroid too.
       This is more expensive, but more representative if your data represents a sampled data set with height information.
 
-    A polygon's area is split into triangles that fan out from one point per ring.
-    `anchor` sets from where the fanning of a polygon's area is done.
-    If the polygon does not lie on a plane, it moves the `z` with `"footprint"`,
+    `anchor` is only used for polygons, not for linestrings.
+    A polygon's area is split into triangles that fan out from one point per ring, which `anchor` picks.
+    On a flat polygon, that point makes no difference to `x`, `y` and `z`.
+    On a polygon that does not lie on a plane, it moves the `z` with `"footprint"`,
     and every axis with `"3d"`.
-    It has no effect if the polygon is flat.
-    It also moves an `m` that does not change linearly over the polygon.
-    A linestring has no area to fan out over, so it ignores `anchor`.
+    Whatever the polygon's shape, it also moves an `m` that does not change linearly over the polygon.
+    Neither depends on which vertex a ring starts at.
 
     - `"length_weighted_mean"` is the default.
       It fans out from the centre of the ring's length (measured as `weighing_method` says).
-      The centroid therefore does not change when a vertex is added on a straight edge,
-      or when the ring starts at another vertex.
+      The centroid therefore does not change when a vertex is added on a straight edge.
     - `"vertex_mean"` fans out from the mean of the ring's vertices.
-      It is quicker to find, but it moves when a vertex is added on a straight edge,
-      and so does the centroid of a polygon that is not flat.
+      It is quicker to find, but adding a vertex on a straight edge moves it,
+      which moves whenever `"anchor"` has an effect (see above).
 
     {measure}
     As it is not a position, it never contributes to the weights.
@@ -170,9 +170,11 @@ def centroid(
       A slightly larger geometry (within about 1e-154 for a linestring,
       or 1e-103 for a polygon) has a centroid, but it loses precision relative to the size of the geometry.
 
-    An invalid polygon that has a negative area due to oversized holes raises an error too.
-    An invalid multipolygon might raise under the same conditions,
-    but pass silently if the total area is still positive.
+    This operation expects polygons to be OGC valid.
+    Invalid polygons, such as one with a hole larger than its exterior,
+    or a polygon with a hole and no exterior, can go to `on_row_error`.
+    A multipolygon only does so when its parts' areas add up to less than nothing,
+    but passes silently if the total area is still positive.
 
     A NaN or an infinity propagates this value through arithmetically,
     resulting in a centroid that itself is also non-finite.
