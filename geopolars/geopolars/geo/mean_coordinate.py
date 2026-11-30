@@ -78,6 +78,7 @@ def _coordinates(geometry: GeoArrowType, column: pl.Expr) -> pl.Expr:
     return _per_geometry(storage, geometry._nesting, _count, geometry._rings)
 
 
+# TODO: Give the empty point for an empty geometry, as `centroid` does, and drop `empty`.
 def _mean_coordinate(
     column: pl.Expr,
     geometry: GeoArrowType,

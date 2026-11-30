@@ -77,8 +77,6 @@ impl ZAxis {
 }
 
 /// Used at compile to drop loops
-/// Whether axis `k` is there.
-/// k=0 is x, k=1 is y etc
 #[inline(always)]
 const fn has_axis<const Z: bool, const M: bool>(k: usize) -> bool {
     k < 2 || (k == 2 && Z) || (k == 3 && M)
@@ -279,9 +277,10 @@ fn ring_fan<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR: u
     // Taking the coordinates relative to `base` keeps their precision far from the origin.
     // As every ring of a polygon shares `base`,
     // taking a hole out of its exterior loses no precision there either.
-    // `slope` lets the fan move to the anchor after the loop.
+    // `edge_moment[j][k]` sums each edge along `j` times the sum of its ends along `k`,
+    // which is what moving the fan to the anchor after the loop needs.
     let mut anchor = RingAnchor::<Z, M, ANCHOR>::ZERO;
-    let mut slope = [[0.0; 4]; 3];
+    let mut edge_moment = [[0.0; 4]; 3];
     // The repeated last vertex is only ever the `d_q`.
     for d_q in coordinates {
         let n = cross(xyz(d_p), xyz(d_q));
@@ -300,20 +299,23 @@ fn ring_fan<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR: u
                 if has_normal_axis::<MEASURE_Z>(j) {
                     fan.moment[j][k] += n[j] * corners;
                 }
-                // On the footprint, moving the z of the normal only needs the slope along x and y.
+                // On the footprint, moving the z of the normal only needs the edge moment along x and y.
                 if depends_on_anchor::<MEASURE_Z>(k) && (MEASURE_Z || j < 2) {
-                    slope[j][k] += (d_q[j] - d_p[j]) * corners;
+                    edge_moment[j][k] += (d_q[j] - d_p[j]) * corners;
                 }
             }
         }
         d_p = d_q;
     }
-    // Moving the tip of a triangle from `base` to `c` takes `c × (d_q - d_p)` off its `n`.
+    // Moving the tip of every triangle from `base` to `c` takes `c × (d_q - d_p)` off its `n`.
     // Over a closed ring, these add up to nothing, so `normal` stays the same.
+    // Each triangle also gains `c` as a corner, which adds `c[k] * normal[j]` to the moment,
+    // while its smaller `n` takes `c × edge_moment[..][k]` off it.
     let c = anchor.relative_to_base();
     for k in 0..4 {
         if has_axis::<Z, M>(k) && depends_on_anchor::<MEASURE_Z>(k) {
-            let shift = cross(xyz(c), [slope[0][k], slope[1][k], slope[2][k]]);
+            let edge_moment_k = [edge_moment[0][k], edge_moment[1][k], edge_moment[2][k]];
+            let shift = cross(xyz(c), edge_moment_k);
             for j in 0..3 {
                 if has_normal_axis::<MEASURE_Z>(j) {
                     fan.moment[j][k] += c[k] * fan.normal[j] - shift[j];

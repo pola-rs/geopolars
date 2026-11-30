@@ -50,8 +50,8 @@ pub enum GeoComputeError {
     /// or with one that rounds to 0 as an `f64`.
     CentroidWithoutWeight {
         weighed_by: CentroidWeight,
-        /// Whether `weighing_method="3d"` could measure it,
-        /// as it has a z that `weighing_method="footprint"` ignores.
+        /// Whether it has a z that `weighing_method="footprint"` ignores,
+        /// so that `weighing_method="3d"` might give it a weight.
         suggest_3d: bool,
     },
     /// A polygon whose holes take out more area than its exterior holds.
@@ -174,7 +174,7 @@ impl fmt::Display for GeoComputeError {
             }
             Self::HolesExceedExterior => write!(
                 f,
-                "a centroid needs a polygon with area, got one whose holes take out more area \
+                "a centroid needs a geometry with area, got one whose holes take out more area \
                 than its exterior holds, which is not valid OGC"
             ),
             #[cfg(feature = "geos")]
