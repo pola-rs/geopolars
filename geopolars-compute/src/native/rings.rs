@@ -2,12 +2,9 @@
 //! Implements the Python `exterior` and `interior`,
 //! and the handling of rings for `close_rings` and `add_holes`.
 //!
+//! A null row is processed like any other, as its value is masked anyway.
+//!
 //! # Const generic flags
-//!
-//! ## `ALL_VALID`
-//!
-//! [kept_rings_of_polygons] is generic over `ALL_VALID`.
-//! If `ALL_VALID=true`, every row is there, so none is checked for being null.
 //!
 //! ## `Z`
 //!
@@ -33,21 +30,14 @@ fn interior_of(rings: Range<usize>) -> Range<usize> {
     (rings.start + 1).min(rings.end)..rings.end
 }
 
-/// The rings every row of `array` keeps, none for a null row.
+/// The rings every row of `array` keeps.
 #[inline(always)]
-fn kept_rings_of_polygons<const ALL_VALID: bool>(
+fn kept_rings_of_polygons(
     array: &Untrimmed<PolygonArray>,
     keep: impl Fn(Range<usize>) -> Range<usize> + Copy + 'static,
 ) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
     let rows = array.rows();
-    // A null row's offsets point anywhere, so it keeps nothing.
-    (0..rows.len()).map(move |i| {
-        if ALL_VALID || rows.is_valid(i) {
-            keep(rows.range(i))
-        } else {
-            0..0
-        }
-    })
+    (0..rows.len()).map(move |i| keep(rows.range(i)))
 }
 
 /// The rings every polygon of the rows of `array` keeps.
@@ -119,27 +109,21 @@ fn per_multi_polygon(rows: &List, parts: ListArray<i64>) -> ListArray<i64> {
 
 pub fn polygon_exteriors(array: &Untrimmed<PolygonArray>) -> LineStringArray {
     let validity = array.rows().validity().cloned();
-    with_const_flags!(
-        ALL_VALID = array.rows().is_all_valid();
-        exteriors(
-            array.rings(),
-            array.coords(),
-            kept_rings_of_polygons::<ALL_VALID>(array, exterior_of),
-            validity,
-        )
+    exteriors(
+        array.rings(),
+        array.coords(),
+        kept_rings_of_polygons(array, exterior_of),
+        validity,
     )
 }
 
 pub fn polygon_interiors(array: &Untrimmed<PolygonArray>) -> MultiLineStringArray {
     let validity = array.rows().validity().cloned();
-    with_const_flags!(
-        ALL_VALID = array.rows().is_all_valid();
-        interiors(
-            array.rings(),
-            array.coords(),
-            kept_rings_of_polygons::<ALL_VALID>(array, interior_of),
-            validity,
-        )
+    interiors(
+        array.rings(),
+        array.coords(),
+        kept_rings_of_polygons(array, interior_of),
+        validity,
     )
 }
 
