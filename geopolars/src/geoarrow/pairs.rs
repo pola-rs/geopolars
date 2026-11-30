@@ -6,7 +6,8 @@ use polars_arrow::array::{new_null_array, Array};
 use polars_core::utils::align_chunks_binary;
 
 use super::{
-    storage_as_single_chunk, storage_of, storage_of_planned_geometry, storage_series, Geo,
+    chunk_of_planned_dtype, storage_as_single_chunk, storage_of, storage_of_planned_geometry,
+    storage_series, Geo,
 };
 
 /// The storage chunks of two geometry columns, lined up for a kernel.
@@ -91,7 +92,7 @@ pub fn pairs_per_chunk(
     dtype: &DataType,
     mut kernel: impl FnMut(&dyn Array, &dyn Array, Pairing) -> PolarsResult<ArrayRef>,
 ) -> PolarsResult<Series> {
-    let null_dtype = storage_of(dtype).to_arrow(CompatLevel::newest());
+    let planned = storage_of(dtype).to_arrow(CompatLevel::newest());
     let is_all_null = |chunk: &ArrayRef| chunk.null_count() == chunk.len();
     let chunks = (pairs.chunks.iter())
         .map(|(a, b)| {
@@ -100,9 +101,9 @@ pub fn pairs_per_chunk(
                     Pairing::OneAgainstMany => b.len(),
                     _ => a.len(),
                 };
-                Ok(new_null_array(null_dtype.clone(), rows))
+                Ok(new_null_array(planned.clone(), rows))
             } else {
-                kernel(a.as_ref(), b.as_ref(), pairs.pairing)
+                chunk_of_planned_dtype(kernel(a.as_ref(), b.as_ref(), pairs.pairing)?, &planned)
             }
         })
         .collect::<PolarsResult<Vec<_>>>()?;

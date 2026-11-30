@@ -150,17 +150,28 @@ pub fn per_chunk(
     dtype: &DataType,
     mut kernel: impl FnMut(&dyn Array) -> PolarsResult<ArrayRef>,
 ) -> PolarsResult<Series> {
-    let null_dtype = storage_of(dtype).to_arrow(CompatLevel::newest());
+    let planned = storage_of(dtype).to_arrow(CompatLevel::newest());
     let chunks = (geometries.ext()?.storage().chunks().iter())
         .map(|chunk| {
             if chunk.null_count() == chunk.len() {
-                Ok(new_null_array(null_dtype.clone(), chunk.len()))
+                Ok(new_null_array(planned.clone(), chunk.len()))
             } else {
-                kernel(chunk.as_ref())
+                chunk_of_planned_dtype(kernel(chunk.as_ref())?, &planned)
             }
         })
         .collect::<PolarsResult<Vec<_>>>()?;
     storage_series(geometries.name().clone(), chunks, dtype)
+}
+
+/// `chunk`, or an error if its arrow dtype is not exactly `planned`.
+/// [storage_series] only compares polars dtypes,
+/// which let through e.g. a `LargeUtf8` chunk for a `String` column, whose chunks must be `Utf8View`.
+fn chunk_of_planned_dtype(chunk: ArrayRef, planned: &ArrowDataType) -> PolarsResult<ArrayRef> {
+    polars_ensure!(
+        chunk.dtype() == planned,
+        ComputeError: "the kernel gave `{:?}`, but `{:?}` was planned", chunk.dtype(), planned
+    );
+    Ok(chunk)
 }
 
 /// [per_chunk] for a kernel that gives `geo` geometries.
