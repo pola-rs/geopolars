@@ -35,9 +35,8 @@ def _exterior(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
 
 @doc()
 def exterior(geometry: IntoExprColumn) -> pl.Expr:
-    """The exterior (outer) ring of a polygon (holes left out),
-    as a closed linestring with the polygon's dimension and CRS.
-    A multipolygon gives a list of exteriors instead, one per polygon.
+    """Gets the exterior (outer) ring of a polygon (holes left out).
+    A multipolygon gives a list of exteriors rings of each of its contained polygons.
 
     {validity_table_start}
     {requires_valid_geoarrow}  {unexpected_results}
@@ -54,6 +53,7 @@ def exterior(geometry: IntoExprColumn) -> pl.Expr:
     `MultiPolygonXY[ZM]`     `list[LineStringXY[ZM]]`
     =======================  ========================
 
+    {keeps_type_dimension_and_crs}
     A polygon without rings gives an empty linestring.
     A null polygon gives a null linestring.
 
