@@ -38,20 +38,9 @@ pub(crate) fn with_ranges_reversed(
 }
 
 /// Copies the coordinates at `ranges` into new buffers, in order.
-/// `ranges` is iterated twice, once to size the buffers and once to copy.
+///
+/// `len` must be the number of coordinates `ranges` hold in total.
 pub(crate) fn copy_ranges(
-    coords: &ValidCoords,
-    ranges: impl Iterator<Item = Range<usize>> + Clone,
-) -> ValidCoords {
-    copy_ranges_of_len(coords, ranges.clone(), ranges_len(ranges))
-}
-
-fn ranges_len(ranges: impl Iterator<Item = Range<usize>>) -> usize {
-    ranges.map(|range| range.len()).sum()
-}
-
-/// [copy_ranges], for a caller that already knows the `len` coordinates `ranges` hold in total.
-pub(crate) fn copy_ranges_of_len(
     coords: &ValidCoords,
     ranges: impl Iterator<Item = Range<usize>>,
     len: usize,
@@ -64,7 +53,7 @@ pub(crate) fn copy_ranges_of_len(
     }
 }
 
-/// [copy_ranges_of_len], copying z only if `Z=true`, and m only if `M=true`.
+/// [copy_ranges], copying z only if `Z=true`, and m only if `M=true`.
 /// `coords` must have every axis that is copied.
 #[inline(always)]
 fn copy_ranges_with<const Z: bool, const M: bool>(

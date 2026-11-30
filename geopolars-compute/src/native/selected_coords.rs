@@ -37,7 +37,7 @@ use polars_arrow::offset::OffsetsBuffer;
 
 use super::coordinate_selection::{selected_coords, which_are_not_selected, CoordinateSelection};
 use crate::passing::valid_rows_passing;
-use crate::utils::{copy_ranges_of_len, offsets_of};
+use crate::utils::{copy_ranges, offsets_of};
 use crate::ShortLines;
 
 /// See `action` of `NonFinite` and `OutOfBounds` in Python.
@@ -199,7 +199,7 @@ fn without_selected<const CHECK_CLOSED: bool, const Z: bool>(
     }
     (
         offsets_of(lengths.into_iter()),
-        copy_ranges_of_len(coords, merged_where_contiguous(runs.iter().cloned()), len),
+        copy_ranges(coords, merged_where_contiguous(runs.iter().cloned()), len),
         passing,
     )
 }

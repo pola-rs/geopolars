@@ -22,7 +22,7 @@ use polars_arrow::bitmap::Bitmap;
 
 use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
-use crate::utils::{copy_ranges_of_len, offsets_of};
+use crate::utils::{copy_ranges, offsets_of};
 
 #[inline(always)]
 fn interior_of(rings: Range<usize>) -> Range<usize> {
@@ -91,7 +91,7 @@ fn exteriors(
     let offsets = offsets_of(spans.clone().map(|span| span.len()));
     let coords = match shared_coords {
         Some(shared) => coords.sliced(shared),
-        None => copy_ranges_of_len(coords, spans, *offsets.last() as usize),
+        None => copy_ranges(coords, spans, *offsets.last() as usize),
     };
     LineStringArray::from_parts(List::from_offsets(offsets, validity), coords)
 }
@@ -115,7 +115,7 @@ fn interiors(
         ValidList::from_offsets(ring_offsets),
         // Copied one slice per polygon, as in `exteriors`.
         // Neighbouring slices are not merged, as the next polygon's exterior almost always lies between them.
-        copy_ranges_of_len(coords, kept.map(|kept| rings.span(kept)), len),
+        copy_ranges(coords, kept.map(|kept| rings.span(kept)), len),
     )
 }
 

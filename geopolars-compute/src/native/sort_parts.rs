@@ -37,7 +37,7 @@ use std::cmp::Ordering;
 use std::ops::Range;
 
 use super::is_valid::is_closed_or_empty;
-use crate::utils::{copy_ranges, copy_ranges_of_len, gathered, offsets_of, with_null_at};
+use crate::utils::{copy_ranges, gathered, offsets_of, with_null_at};
 use crate::{row_or_null, GeoComputeError, GeoComputeResult, OnRowError};
 use geopolars_views::{
     LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
@@ -655,7 +655,7 @@ fn lists_in_order<E: RingEntry>(
     let len = *offsets.last() as usize;
     (
         ValidList::from_offsets(offsets),
-        copy_ranges_of_len(coords, order.flat_map(|entry| entry.pieces(lists)), len),
+        copy_ranges(coords, order.flat_map(|entry| entry.pieces(lists)), len),
     )
 }
 
@@ -718,9 +718,11 @@ fn line_strings_with_rings_rotated_with<const Z: bool, const M: bool>(
         array.coords.clone()
     } else {
         let lines = rows.ignoring_validity();
+        // Every line is rotated, so every coordinate is copied.
         copy_ranges(
             &array.coords,
             order.iter().flat_map(|entry| entry.pieces(lines)),
+            array.coords.len(),
         )
     };
     Ok(LineStringArray::from_parts(rows, coords))
