@@ -197,7 +197,7 @@ fn crs_bounds_area_of_use(crs: &str) -> PolarsResult<[f64; 4]> {
     // SAFETY: as in `GeodeticCrs::of`.
     unsafe {
         let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
-        let Some([west, south, east, north]) = ctx.area_of_use_degrees(&parsed) else {
+        let Some([west, south, east, north]) = ctx.area_of_use_degrees(&parsed, crs)? else {
             polars_bail!(ComputeError: "PROJ knows no area of use for the CRS {crs}");
         };
 
@@ -359,9 +359,28 @@ impl Context {
     /// Where PROJ says `crs` is meant to be used, as `[west, south, east, north]` in degrees.
     /// `west` is greater than `east` for an area across the antimeridian.
     ///
+    /// A compound CRS put together on the fly, such as `EPSG:3857+5773`, has no area of its own,
+    /// so it takes the one of its horizontal part.
+    ///
     /// # Safety
     /// `crs` must be a CRS created in this context.
-    unsafe fn area_of_use_degrees(&self, crs: &Object<'_>) -> Option<[f64; 4]> {
+    unsafe fn area_of_use_degrees(
+        &self,
+        crs: &Object<'_>,
+        name: &str,
+    ) -> PolarsResult<Option<[f64; 4]>> {
+        if let Some(area) = self.own_area_of_use_degrees(crs) {
+            return Ok(Some(area));
+        }
+        match self.horizontal(crs, name)? {
+            Horizontal::Part(horizontal) => Ok(self.own_area_of_use_degrees(&horizontal)),
+            Horizontal::Whole(_) => Ok(None),
+        }
+    }
+
+    /// # Safety
+    /// `crs` must be a CRS created in this context.
+    unsafe fn own_area_of_use_degrees(&self, crs: &Object<'_>) -> Option<[f64; 4]> {
         let (mut west, mut south, mut east, mut north) = (0.0, 0.0, 0.0, 0.0);
         let known = proj_get_area_of_use(
             self.0,

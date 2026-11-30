@@ -41,7 +41,7 @@ fn keeps_distances_uncached(crs: &str) -> PolarsResult<bool> {
         if proj_get_type(horizontal.crs().0) != PJ_TYPE_PJ_TYPE_PROJECTED_CRS {
             return Ok(false);
         }
-        let Some([west, south, mut east, north]) = ctx.area_of_use_degrees(&parsed) else {
+        let Some([west, south, mut east, north]) = ctx.area_of_use_degrees(&parsed, crs)? else {
             return Ok(true);
         };
         if west > east {

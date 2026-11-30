@@ -429,10 +429,14 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
 
 
 @pytest.mark.parametrize(
-    "crs", ["EPSG:3857", "ESRI:54009"], ids=["mercator", "mollweide"]
+    "crs",
+    ["EPSG:3857", "ESRI:54009", "EPSG:3857+5773"],
+    ids=["mercator", "mollweide", "mercator-with-heights"],
 )
 def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> None:
-    """Mollweide keeps areas, but not distances."""
+    """Mollweide keeps areas, but not distances.
+    PROJ knows the area of use of Mercator with heights only from its horizontal part.
+    """
     df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
 
     assert _lengths(df) == _lengths(df, "geodesic")

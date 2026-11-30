@@ -219,6 +219,15 @@ def test_the_area_of_use_narrows_a_geographic_crs() -> None:
     assert out == [points[0], _EMPTY]
 
 
+def test_a_compound_crs_takes_the_area_of_use_of_its_horizontal_part() -> None:
+    """PROJ knows no area of use for ETRS89 with EGM96 heights as a whole."""
+    points = _line((5, 52), (-100, 40))
+
+    out = _fix(PointXY(crs="EPSG:4258+5773"), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
 def test_the_bounds_are_in_the_unit_of_each_axis() -> None:
     """NTF (Paris) declares latitude first, in grads: `y` runs to ±100, `x` to ±200."""
     points = _line((0, 95), (0, 101), (210, 0))
