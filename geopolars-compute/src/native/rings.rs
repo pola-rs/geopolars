@@ -53,17 +53,32 @@ fn kept_rings_of_multi_polygons(
         .map(move |j| keep(polygons.range(j)))
 }
 
+/// Whether each of the `polygons` of `rings_per_polygon` has at most one ring,
+/// so that its exterior is all of its coordinates.
+fn has_no_holes(rings_per_polygon: &ValidList, polygons: Range<usize>) -> bool {
+    let offsets = &rings_per_polygon.offsets().buffer()[polygons.start..=polygons.end];
+    // A fold instead of `all`, so it does not stop early and can compile to SIMD.
+    offsets[1..]
+        .iter()
+        .zip(offsets)
+        .fold(0, |most, (end, start)| most.max(end - start))
+        <= 1
+}
+
 /// One linestring per item of `kept` (a single ring or none),
 /// with its row null where `validity` says.
+/// `whole` is the coordinates of all the items, given only when none has holes.
 #[inline(always)]
 fn exteriors(
     rings: &ValidList,
     coords: &ValidCoords,
     kept: impl Iterator<Item = Range<usize>> + Clone,
     validity: Option<Bitmap>,
+    whole: Option<Range<usize>>,
 ) -> LineStringArray {
-    // The output cannot reuse the input's coordinate buffers.
-    // In an Arrow list, each list ends where the next one starts,
+    // Without holes, every coordinate is part of an exterior,
+    // so the output shares the input's coordinate buffers.
+    // Otherwise it cannot: in an Arrow list, each list ends where the next one starts,
     // meaning there is no way to leave out the dropped rings in between.
     // Instead, the coordinates of the kept rings are copied into new buffers.
     // The rings a polygon keeps (its exterior, or all of its holes) sit next to each other.
@@ -72,10 +87,12 @@ fn exteriors(
     // This is much faster than Polars' own `take` on the rings,
     // which copies ring by ring (~1.5 µs per ring).
     let spans = kept.map(|kept| rings.span(kept));
-    LineStringArray::from_parts(
-        List::from_offsets(offsets_of(spans.clone().map(|span| span.len())), validity),
-        copy_ranges(coords, merged_where_contiguous(spans)),
-    )
+    let offsets = offsets_of(spans.clone().map(|span| span.len()));
+    let coords = match whole {
+        Some(whole) => coords.sliced(whole),
+        None => copy_ranges(coords, merged_where_contiguous(spans)),
+    };
+    LineStringArray::from_parts(List::from_offsets(offsets, validity), coords)
 }
 
 /// One multilinestring per item of `kept`,
@@ -110,12 +127,15 @@ fn per_multi_polygon(rows: &List, parts: ListArray<i64>) -> ListArray<i64> {
 }
 
 pub fn polygon_exteriors(array: &Untrimmed<PolygonArray>) -> LineStringArray {
-    let validity = array.rows().validity().cloned();
+    let rows = array.rows();
+    let whole = has_no_holes(rows.ignoring_validity(), 0..rows.len())
+        .then(|| array.rows_vertices(0..rows.len()));
     exteriors(
         array.rings(),
         array.coords(),
         kept_rings_of_polygons(array, exterior_of),
-        validity,
+        rows.validity().cloned(),
+        whole,
     )
 }
 
@@ -131,8 +151,11 @@ pub fn polygon_interiors(array: &Untrimmed<PolygonArray>) -> MultiLineStringArra
 
 /// A list of linestrings per row, one per polygon.
 pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> ListArray<i64> {
+    let rows = array.rows();
+    let whole = has_no_holes(array.polygons(), rows.span(0..rows.len()))
+        .then(|| array.rows_vertices(0..rows.len()));
     let kept = kept_rings_of_multi_polygons(array, exterior_of);
-    let parts = exteriors(array.rings(), array.coords(), kept, None);
+    let parts = exteriors(array.rings(), array.coords(), kept, None, whole);
     per_multi_polygon(array.rows(), parts.into_list_array())
 }
 
