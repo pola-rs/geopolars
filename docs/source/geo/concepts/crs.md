@@ -68,10 +68,11 @@ Because of this, measuring degrees as if they lie on a plane gives numbers that 
 By default, a geometry in a geographic CRS is therefore measured *geodesically*
 (along the ellipsoid of its CRS), in metres.
 A geometry without a CRS is measured on the plane, in the unit of its coordinates.
-A projected CRS made for measuring, such as a UTM zone or a national grid,
-keeps distances on its plane close to those on the ellipsoid.
-A geometry in one is measured on the plane as well.
-Web Mercator (EPSG:3857) stretches distances away from the equator,
+A projected CRS, such as a UTM zone or a national grid,
+are specifically designed to keeps distances on its plane close to those on the ellipsoid.
+Geometries in such a CRS are therefore measured with the planar method by default,
+as it is much faster.
+Something like Web Mercator (EPSG:3857) stretches distances away from the equator,
 so a geometry in it is measured along the ellipsoid instead.
 `area` decides differently.
 See `distance_method` under *Common arguments* in the API reference for exactly when each is used.

@@ -142,9 +142,11 @@ in `docs/source/geo/concepts/crs.md`.
   - A length-like measurement only uses `"planar"` in a projected CRS that keeps distances
     (within 0.5% of geodesic ones everywhere in its area of use, as PROJ measures them),
     and `"geodesic"` in any other.
-    A projected CRS made for measuring is specifically designed for this,
-    such as a UTM zone (up to 0.1%) or a national grid like EPSG:28992 (up to 0.02%).
-    Web Mercator (EPSG:3857) is not, as it stretches distances by 1/cos(latitude),
+    Some projected CRSes are specifically designed to have a small difference 
+    between their planar distances and those calculated on the ellipsoid
+    (such as UTM zone (error < 0.1% ), or EPSG:28992 (error < 0.02%)),
+    so it makes sense to do use those planar as it is much faster.
+    Something like web Mercator (EPSG:3857) is not, as it stretches distances by 1/cos(latitude),
     about 1.6 times at 52°N.
     A projected CRS that PROJ knows no area of use for, such as one from a PROJ string,
     is taken to keep distances.
