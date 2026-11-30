@@ -7,6 +7,14 @@ use geopolars_views::output::succeeded;
 use geopolars_views::{List, ValidCoords};
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
+use polars_arrow::offset::{Offsets, OffsetsBuffer};
+
+/// Builds the offsets of a list array from the length of each list, starting at zero.
+pub(crate) fn offsets_of(lengths: impl Iterator<Item = usize>) -> OffsetsBuffer<i64> {
+    Offsets::try_from_lengths(lengths)
+        .unwrap_or_else(|_| unreachable!("no more items than the input"))
+        .into()
+}
 
 /// Copies the coordinates into new buffers, reversing each of `ranges`.
 /// `ranges` is iterated once per axis.
@@ -30,16 +38,18 @@ pub(crate) fn with_ranges_reversed(
 }
 
 /// Copies the coordinates at `ranges` into new buffers, in order.
-/// `ranges` is iterated twice, once to size the buffers and once to copy.
+///
+/// `len` must be the number of coordinates `ranges` hold in total.
 pub(crate) fn copy_ranges(
     coords: &ValidCoords,
-    ranges: impl Iterator<Item = Range<usize>> + Clone,
+    ranges: impl Iterator<Item = Range<usize>>,
+    len: usize,
 ) -> ValidCoords {
     match (coords.z().is_some(), coords.m().is_some()) {
-        (false, false) => copy_ranges_with::<false, false>(coords, ranges),
-        (true, false) => copy_ranges_with::<true, false>(coords, ranges),
-        (false, true) => copy_ranges_with::<false, true>(coords, ranges),
-        (true, true) => copy_ranges_with::<true, true>(coords, ranges),
+        (false, false) => copy_ranges_with::<false, false>(coords, ranges, len),
+        (true, false) => copy_ranges_with::<true, false>(coords, ranges, len),
+        (false, true) => copy_ranges_with::<false, true>(coords, ranges, len),
+        (true, true) => copy_ranges_with::<true, true>(coords, ranges, len),
     }
 }
 
@@ -48,9 +58,9 @@ pub(crate) fn copy_ranges(
 #[inline(always)]
 fn copy_ranges_with<const Z: bool, const M: bool>(
     coords: &ValidCoords,
-    ranges: impl Iterator<Item = Range<usize>> + Clone,
+    ranges: impl Iterator<Item = Range<usize>>,
+    len: usize,
 ) -> ValidCoords {
-    let len = ranges.clone().map(|range| range.len()).sum();
     let (src_x, src_y) = (coords.x(), coords.y());
     let (src_z, src_m) = (
         coords.z().filter(|_| Z).unwrap_or_default(),
@@ -69,6 +79,7 @@ fn copy_ranges_with<const Z: bool, const M: bool>(
             m.extend_from_slice(&src_m[range]);
         }
     }
+    debug_assert_eq!(x.len(), len);
     ValidCoords::from_axes((x, y, Z.then_some(z), M.then_some(m)))
 }
 

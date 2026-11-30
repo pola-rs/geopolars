@@ -31,7 +31,7 @@ which takes the [view](view-types.md) of that kind:
 Avoid using a type-erased `Box<dyn Array>`! We use these nice types to show intent.
 `geopolars-core` picks which of these to call (see [Dispatch](#dispatch)).
 
-- A kernel that gives geometries returns a view too (e.g. a `PolygonArray`).
+- A kernel that gives geometries returns a view too (e.g. a `PolygonArray`, or a `LineStringLists` for a list of geometries per row).
 - Any other kernel returns a concrete Polars array (e.g. a `BooleanArray`).
 - A kernel that can fail returns a `GeoComputeResult`.
 

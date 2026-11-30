@@ -173,7 +173,7 @@ impl ValidCoords {
     }
 
     /// Coordinates `range` of these, sharing their buffers.
-    pub(crate) fn sliced(&self, range: Range<usize>) -> Self {
+    pub fn sliced(&self, range: Range<usize>) -> Self {
         let sliced = |axis: &Buffer<f64>| axis.clone().sliced(range.clone());
         Self {
             x: sliced(&self.x),

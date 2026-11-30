@@ -9,6 +9,12 @@ use polars_core::prelude::PolarsResult;
 use crate::output::{coords_struct, list_array};
 use crate::{downcast, List, ScalarLineString, Untrimmed, ValidCoords, ValidList};
 
+/// The exterior among a polygon's rings `rings`: the first one, or none if it has none.
+#[inline(always)]
+pub fn exterior_of(rings: Range<usize>) -> Range<usize> {
+    rings.start..(rings.start + 1).min(rings.end)
+}
+
 /// One polygon: a run of rings, the first of which is the exterior.
 pub struct ScalarPolygon<'a> {
     pub rings: &'a ValidList,

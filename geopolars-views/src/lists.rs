@@ -185,4 +185,10 @@ impl List {
         let (lists, items) = self.lists.sliced(lists);
         (Self { validity, lists }, items)
     }
+
+    /// The lists, with their offsets rebased to start at zero.
+    /// Copies the offsets only when they do not.
+    pub fn rebased(&self) -> Self {
+        self.sliced(0..self.len()).0
+    }
 }

@@ -1,6 +1,7 @@
 """The exterior (outer) ring of a polygon, as a linestring.
 
-A native kernel (A-tier) copies the rings out in bulk.
+A native kernel (A-tier) copies the exteriors out in bulk,
+or shares the input's coordinates when no polygon has holes.
 """
 
 from __future__ import annotations
@@ -9,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from polars.plugins import register_plugin_function
 
+from geopolars._docs import doc
 from geopolars._utils import LIB
 from geopolars.datatypes import MultiPolygonType, PolygonType
 from geopolars.geo._dispatch import on_geometry
@@ -32,10 +34,14 @@ def _exterior(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
     )
 
 
+@doc()
 def exterior(geometry: IntoExprColumn) -> pl.Expr:
-    """The exterior (outer) ring of a polygon (holes left out),
-    as a closed linestring with the polygon's dimension and CRS.
-    A multipolygon gives a list of exteriors instead, one per polygon.
+    """Gets the exterior (outer) ring of a polygon (holes left out).
+    A multipolygon gives a list of exteriors, one per polygon.
+
+    {validity_table_start}
+    {requires_valid_geoarrow}  {unexpected_results}
+    {validity_table_end}
 
     =======================  ========================
     in                       out
@@ -48,7 +54,8 @@ def exterior(geometry: IntoExprColumn) -> pl.Expr:
     `MultiPolygonXY[ZM]`     `list[LineStringXY[ZM]]`
     =======================  ========================
 
-    A polygon without rings gives an empty linestring.
+    {keeps_dimension_and_crs}
+    A polygon without an exterior gives an empty linestring.
     A null polygon gives a null linestring.
 
     .. code-block:: python

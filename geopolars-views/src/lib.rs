@@ -30,11 +30,14 @@ pub use geometry_array::GeometryArray;
 pub use geotraits::{Coord, Geometry};
 pub use kind::Kind;
 pub use linestrings::{
-    LineStringArray, MultiLineStringArray, ScalarLineString, ScalarMultiLineString,
+    LineStringArray, LineStringLists, MultiLineStringArray, MultiLineStringLists, ScalarLineString,
+    ScalarMultiLineString,
 };
 pub use lists::{List, ValidList};
 pub use points::{MultiPointArray, PointArray, ScalarMultiPoint, ScalarPoint};
-pub use polygons::{MultiPolygonArray, PolygonArray, ScalarMultiPolygon, ScalarPolygon};
+pub use polygons::{
+    exterior_of, MultiPolygonArray, PolygonArray, ScalarMultiPolygon, ScalarPolygon,
+};
 pub use unchecked::{UncheckedBoxes, UncheckedStorage};
 pub use untrimmed::Untrimmed;
 

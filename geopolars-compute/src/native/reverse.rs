@@ -20,13 +20,12 @@
 use std::ops::Range;
 
 use geopolars_views::{
-    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
-    ValidCoords, ValidList,
+    exterior_of, LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray,
+    PolygonArray, ValidCoords, ValidList,
 };
 use polars_arrow::offset::Offsets;
 
-use super::rings::offsets_of;
-use crate::utils::{copy_ranges, with_ranges_reversed};
+use crate::utils::{copy_ranges, offsets_of, with_ranges_reversed};
 
 /// `coords` with the exterior of each of `polygons` reversed,
 /// or every ring if `REVERSE_HOLES=true`.
@@ -39,9 +38,7 @@ fn reverse_rings<const REVERSE_HOLES: bool>(
     if REVERSE_HOLES {
         with_ranges_reversed(coords, rings.ranges())
     } else {
-        let exteriors = polygons
-            .filter(|polygon| !polygon.is_empty())
-            .map(|polygon| rings.range(polygon.start));
+        let exteriors = polygons.map(|polygon| rings.span(exterior_of(polygon)));
         with_ranges_reversed(coords, exteriors)
     }
 }
@@ -75,18 +72,18 @@ fn polygons_in_reverse_order(array: &MultiPolygonArray) -> MultiPolygonArray {
     let ring_lengths = reordered
         .clone()
         .flat_map(|j| polygons.range(j).map(|ring| rings.range(ring).len()));
+    let ring_offsets = offsets_of(ring_lengths);
+    let len = *ring_offsets.last() as usize;
     MultiPolygonArray::from_parts(
-        List::from_offsets(
-            offsets_of(rows.ranges().map(|row| row.len())),
-            array.rows.validity().cloned(),
-        ),
+        array.rows.clone(),
         ValidList::from_offsets(offsets_of(
             reordered.clone().map(|j| polygons.range(j).len()),
         )),
-        ValidList::from_offsets(offsets_of(ring_lengths)),
+        ValidList::from_offsets(ring_offsets),
         copy_ranges(
             &array.coords,
             reordered.map(|j| rings.span(polygons.range(j))),
+            len,
         ),
     )
 }
