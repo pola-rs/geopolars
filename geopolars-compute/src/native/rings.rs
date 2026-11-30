@@ -29,6 +29,12 @@ fn interior_of(rings: Range<usize>) -> Range<usize> {
     (rings.start + 1).min(rings.end)..rings.end
 }
 
+/// Keeps no rings, so that an all-null chunk copies no coordinates.
+#[inline(always)]
+fn none_of(_: Range<usize>) -> Range<usize> {
+    0..0
+}
+
 /// Whether each of the `polygons` of `rings_per_polygon` has at most one ring,
 /// so that its exterior is all of its coordinates.
 fn has_no_holes(rings_per_polygon: &ValidList, polygons: Range<usize>) -> bool {
@@ -106,13 +112,23 @@ pub fn polygon_exteriors(array: &Untrimmed<PolygonArray>) -> LineStringArray {
 }
 
 pub fn polygon_interiors(array: &Untrimmed<PolygonArray>) -> MultiLineStringArray {
+    let (rings, coords) = (array.rings(), array.coords());
     let validity = array.rows().validity().cloned();
-    interiors(
-        array.rings(),
-        array.coords(),
-        array.rings_per_polygon().map(interior_of),
-        validity,
-    )
+    if array.rows().is_all_null() {
+        interiors(
+            rings,
+            coords,
+            array.rings_per_polygon().map(none_of),
+            validity,
+        )
+    } else {
+        interiors(
+            rings,
+            coords,
+            array.rings_per_polygon().map(interior_of),
+            validity,
+        )
+    }
 }
 
 /// A list of linestrings per row, one per polygon.
@@ -127,8 +143,17 @@ pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> LineStri
 
 /// A list of multilinestrings per row, one per polygon.
 pub fn multi_polygon_interiors(array: &Untrimmed<MultiPolygonArray>) -> MultiLineStringLists {
-    let kept = array.rings_per_polygon().map(interior_of);
-    let parts = interiors(array.rings(), array.coords(), kept, None);
+    let (rings, coords) = (array.rings(), array.coords());
+    let parts = if array.rows().is_all_null() {
+        interiors(rings, coords, array.rings_per_polygon().map(none_of), None)
+    } else {
+        interiors(
+            rings,
+            coords,
+            array.rings_per_polygon().map(interior_of),
+            None,
+        )
+    };
     MultiLineStringLists::from_parts(array.rows().rebased(), parts)
 }
 

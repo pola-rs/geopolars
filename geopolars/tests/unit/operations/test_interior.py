@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import polars as pl
+import pyarrow as pa
 import pytest
 
 from geopolars import geo
@@ -134,6 +135,36 @@ def test_a_null_multipolygon_leaves_no_null_inside_the_interiors() -> None:
     for _ in ("multilinestrings", "linestrings", "coordinates"):
         level = level.values
         assert level.null_count == 0
+
+
+def _all_null(df: pl.DataFrame) -> pl.DataFrame:
+    """`df` with every row null, keeping the geometries stored under the nulls."""
+    column = df.to_series()
+    stored = column.ext.storage().to_arrow()
+    masked = pa.ListArray.from_arrays(
+        stored.offsets, stored.values, mask=pa.array([True] * len(stored))
+    )
+    return pl.DataFrame(pl.Series(column.name, masked).ext.to(column.dtype))
+
+
+@pytest.mark.parametrize(
+    ("geometries", "levels"),
+    [
+        (_polygons([_OUTER, _HOLE], [_OUTER, _HOLE]), 2),
+        (_multipolygons([[_OUTER, _HOLE]], [[_OUTER, _HOLE]]), 3),
+    ],
+    ids=["polygon", "multipolygon"],
+)
+def test_an_all_null_chunk_copies_no_holes(
+    geometries: pl.DataFrame, levels: int
+) -> None:
+    out = _all_null(geometries).select(geo.interior(geometries.columns[0]))
+
+    level = out.to_series().ext.storage().to_arrow()
+    assert level.null_count == 2
+    for _ in range(levels):
+        level = level.values
+    assert len(level) == 0
 
 
 def test_multipolygon_rows_line_up_across_chunks_and_slices() -> None:
