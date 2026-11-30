@@ -214,94 +214,6 @@ impl<const Z: bool, const M: bool, const ANCHOR: u8> RingAnchor<Z, M, ANCHOR> {
     }
 }
 
-/// Adds the area of a closed ring, and its area-weighted centre relative to `base`, to `moment`.
-/// A hole passes `sign = -1.0`, which takes its area out again.
-#[inline(always)]
-fn add_ring<const Z: bool, const M: bool, const ANCHOR: u8>(
-    moment: &mut Moment<Z, M>,
-    ring: &ScalarLineString,
-    base: [f64; 4],
-    sign: f64,
-) {
-    let mut coordinates = ring
-        .coordinates::<Z, M>()
-        .map(|q| relative_to::<Z, M>(q, base));
-    let Some(mut d_p) = coordinates.next() else {
-        return;
-    };
-    // The ring is split into triangles that fan out from `base`.
-    // Each weighs half its cross product `fan`, at the mean of its corners.
-    // Summing these weights already gives the area,
-    // so calling `twice_signed_area` would only pass over the ring a second time.
-    // Taking the coordinates relative to `base` keeps their precision far from the origin.
-    // As every ring of a polygon shares `base`,
-    // taking a hole out of its exterior loses no precision there either.
-    // The area, x, and y come out the same whichever point the fan starts from.
-    // As z and m need not lie on a plane, they do depend on it.
-    // `sum_dx` and `sum_dy` let them move to the fan from the anchor after the loop.
-    let (mut a, mut sum) = (0.0, [0.0; 4]);
-    let mut anchor = RingAnchor::<Z, M, ANCHOR>::ZERO;
-    let (mut sum_dx, mut sum_dy) = ([0.0; 4], [0.0; 4]);
-    // The repeated last vertex is only ever the `d_q`.
-    for d_q in coordinates {
-        let fan = d_p[0] * d_q[1] - d_q[0] * d_p[1];
-        a += fan;
-        for k in 0..4 {
-            if has_axis::<Z, M>(k) {
-                sum[k] += fan * (d_p[k] + d_q[k]);
-            }
-        }
-        if Z || M {
-            anchor.add_edge(d_p, d_q, planar_segment_length::<false>);
-            for k in 2..4 {
-                if has_axis::<Z, M>(k) {
-                    sum_dx[k] += (d_q[0] - d_p[0]) * (d_p[k] + d_q[k]);
-                    sum_dy[k] += (d_q[1] - d_p[1]) * (d_p[k] + d_q[k]);
-                }
-            }
-        }
-        d_p = d_q;
-    }
-    if Z || M {
-        // Moving the tip of a triangle from `base` to `c` takes `c × (d_q - d_p)` off its `fan`.
-        // Over a closed ring, these add up to nothing, so `a` stays the same.
-        let c = anchor.relative_to_base();
-        for k in 2..4 {
-            if has_axis::<Z, M>(k) {
-                sum[k] += c[k] * a - (c[0] * sum_dy[k] - c[1] * sum_dx[k]);
-            }
-        }
-    }
-    // `a` is negative for a clockwise ring.
-    // Taking out its sign counts every ring by its absolute area, whatever its winding.
-    let sign = sign * a.signum();
-    for (k, (total, s)) in moment.sum.iter_mut().zip(sum).enumerate() {
-        if has_axis::<Z, M>(k) {
-            *total += sign * s / 6.0;
-        }
-    }
-    moment.weight += sign * a / 2.0;
-}
-
-/// moment += (exterior - holes)
-#[inline(always)]
-fn add_polygon<const Z: bool, const M: bool, const ANCHOR: u8>(
-    moment: &mut Moment<Z, M>,
-    polygon: &ScalarPolygon,
-) {
-    let (Some(exterior), Some(base)) =
-        (polygon.exterior(), first_vertex_of_polygon::<Z, M>(polygon))
-    else {
-        return;
-    };
-    let mut relative = Moment::ZERO;
-    add_ring::<Z, M, ANCHOR>(&mut relative, &exterior, base, 1.0);
-    for hole in polygon.holes() {
-        add_ring::<Z, M, ANCHOR>(&mut relative, &hole, base, -1.0);
-    }
-    moment.add_relative_to(base, &relative);
-}
-
 #[inline(always)]
 fn xyz(a: [f64; 4]) -> [f64; 3] {
     [a[0], a[1], a[2]]
@@ -321,21 +233,36 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-/// The triangles a ring fans out into in 3D, summed before they are projected onto a plane.
-struct RingFanThreeD {
-    /// Σ n, twice the vector area of the ring.
+/// Whether a fan sums component `j` of its normal.
+/// On the footprint, it only sums z, which is the footprint's area.
+#[inline(always)]
+const fn has_normal_axis<const MEASURE_Z: bool>(j: usize) -> bool {
+    MEASURE_Z || j == 2
+}
+
+/// Whether the centroid moves along axis `k` when a fan starts from another point.
+/// On the footprint, x and y come out the same whichever point the fan starts from,
+/// but z and m need not lie on a plane.
+#[inline(always)]
+const fn depends_on_anchor<const MEASURE_Z: bool>(k: usize) -> bool {
+    MEASURE_Z || k >= 2
+}
+
+/// The triangles a ring fans out into, summed before they are projected onto a plane.
+struct RingFan {
+    /// Σ n, twice the vector area of the ring, of which the footprint only sums the z.
     normal: [f64; 3],
     /// Σ n[j] * (the sum of the corners)[k], for `j` in x, y, z and `k` in x, y, z, m.
     moment: [[f64; 4]; 3],
 }
 
-/// Fans `ring` out from its anchor in 3D, as a [RingFanThreeD] relative to `base`.
+/// Fans `ring` out from its anchor, as a [RingFan] relative to `base`.
 #[inline(always)]
-fn ring_fan_three_d<const Z: bool, const M: bool, const ANCHOR: u8>(
+fn ring_fan<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR: u8>(
     ring: &ScalarLineString,
     base: [f64; 4],
-) -> RingFanThreeD {
-    let mut fan = RingFanThreeD {
+) -> RingFan {
+    let mut fan = RingFan {
         normal: [0.0; 3],
         moment: [[0.0; 4]; 3],
     };
@@ -345,20 +272,36 @@ fn ring_fan_three_d<const Z: bool, const M: bool, const ANCHOR: u8>(
     let Some(mut d_p) = coordinates.next() else {
         return fan;
     };
-    // As in `add_ring`, the triangles fan out from `base`, relative to `base`.
-    // The cross product `n` of a triangle is twice its vector area.
+    // The ring is split into triangles that fan out from `base`.
+    // The cross product `n` of a triangle is twice its vector area, and weighs the mean of its corners.
+    // Summing these already gives the area,
+    // so calling `twice_signed_area` would only pass over the ring a second time.
+    // Taking the coordinates relative to `base` keeps their precision far from the origin.
+    // As every ring of a polygon shares `base`,
+    // taking a hole out of its exterior loses no precision there either.
     // `slope` lets the fan move to the anchor after the loop.
     let mut anchor = RingAnchor::<Z, M, ANCHOR>::ZERO;
     let mut slope = [[0.0; 4]; 3];
+    // The repeated last vertex is only ever the `d_q`.
     for d_q in coordinates {
         let n = cross(xyz(d_p), xyz(d_q));
-        anchor.add_edge(d_p, d_q, planar_segment_length::<Z>);
+        if Z || M {
+            anchor.add_edge(d_p, d_q, planar_segment_length::<MEASURE_Z>);
+        }
         for j in 0..3 {
-            fan.normal[j] += n[j];
+            if has_normal_axis::<MEASURE_Z>(j) {
+                fan.normal[j] += n[j];
+            }
             for k in 0..4 {
-                if has_axis::<Z, M>(k) {
-                    let corners = d_p[k] + d_q[k];
+                if !has_axis::<Z, M>(k) {
+                    continue;
+                }
+                let corners = d_p[k] + d_q[k];
+                if has_normal_axis::<MEASURE_Z>(j) {
                     fan.moment[j][k] += n[j] * corners;
+                }
+                // On the footprint, moving the z of the normal only needs the slope along x and y.
+                if depends_on_anchor::<MEASURE_Z>(k) && (MEASURE_Z || j < 2) {
                     slope[j][k] += (d_q[j] - d_p[j]) * corners;
                 }
             }
@@ -369,19 +312,21 @@ fn ring_fan_three_d<const Z: bool, const M: bool, const ANCHOR: u8>(
     // Over a closed ring, these add up to nothing, so `normal` stays the same.
     let c = anchor.relative_to_base();
     for k in 0..4 {
-        if has_axis::<Z, M>(k) {
+        if has_axis::<Z, M>(k) && depends_on_anchor::<MEASURE_Z>(k) {
             let shift = cross(xyz(c), [slope[0][k], slope[1][k], slope[2][k]]);
             for j in 0..3 {
-                fan.moment[j][k] += c[k] * fan.normal[j] - shift[j];
+                if has_normal_axis::<MEASURE_Z>(j) {
+                    fan.moment[j][k] += c[k] * fan.normal[j] - shift[j];
+                }
             }
         }
     }
     fan
 }
 
-/// moment += (exterior - holes), measured on the plane facing along the polygon's vector area.
+/// moment += (exterior - holes), measured in 3D if `MEASURE_Z`, or else on its footprint.
 #[inline(always)]
-fn add_polygon_three_d<const Z: bool, const M: bool, const ANCHOR: u8>(
+fn add_polygon<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR: u8>(
     moment: &mut Moment<Z, M>,
     polygon: &ScalarPolygon,
 ) {
@@ -390,10 +335,10 @@ fn add_polygon_three_d<const Z: bool, const M: bool, const ANCHOR: u8>(
     else {
         return;
     };
-    let mut fan = ring_fan_three_d::<Z, M, ANCHOR>(&exterior, base);
+    let mut fan = ring_fan::<Z, M, MEASURE_Z, ANCHOR>(&exterior, base);
     let exterior_normal = fan.normal;
     for hole in rings {
-        let hole = ring_fan_three_d::<Z, M, ANCHOR>(&hole, base);
+        let hole = ring_fan::<Z, M, MEASURE_Z, ANCHOR>(&hole, base);
         // The hole is taken out whichever way it winds.
         // Against an exterior without area, it is taken out as it winds.
         let sign = if dot(hole.normal, exterior_normal) < 0.0 {
@@ -408,16 +353,24 @@ fn add_polygon_three_d<const Z: bool, const M: bool, const ANCHOR: u8>(
             }
         }
     }
-    // A triangle's area on the plane is `n · normal / (2 |normal|)`, at the mean of its corners.
-    let length = norm(fan.normal);
+    // The polygon is measured on the plane facing along its vector area,
+    // which is the x/y plane for the footprint.
+    // A triangle's area on that plane is `n · normal / (2 |normal|)`, at the mean of its corners.
+    let length = if MEASURE_Z {
+        norm(fan.normal)
+    } else {
+        fan.normal[2].abs()
+    };
     if length == 0.0 {
+        // This adds nothing to a finite moment, but carries a NaN in `base` through to the centroid.
+        moment.add_relative_to(base, &Moment::ZERO);
         return;
     }
     // Dividing by `length` first keeps the sums from underflowing as soon as the weight does.
     let unit = fan.normal.map(|n| n / length);
     // Holes that take out more than the exterior flip the normal.
     // An exterior without area faces nowhere, so any hole with area takes out more than it holds.
-    // Their area then counts against the weight, as in `add_ring`.
+    // Their area then counts against the weight.
     let sign = if dot(unit, exterior_normal) > 0.0 {
         1.0
     } else {
@@ -426,25 +379,15 @@ fn add_polygon_three_d<const Z: bool, const M: bool, const ANCHOR: u8>(
     let mut relative = Moment::ZERO;
     for k in 0..4 {
         if has_axis::<Z, M>(k) {
-            let along_normal: f64 = (0..3).map(|j| unit[j] * fan.moment[j][k]).sum();
+            let along_normal: f64 = (0..3)
+                .filter(|&j| has_normal_axis::<MEASURE_Z>(j))
+                .map(|j| unit[j] * fan.moment[j][k])
+                .sum();
             relative.sum[k] = sign * along_normal / 6.0;
         }
     }
     relative.weight = sign * length / 2.0;
     moment.add_relative_to(base, &relative);
-}
-
-/// moment += (exterior - holes), measured in 3D if `MEASURE_Z`, or else on its footprint.
-#[inline(always)]
-fn add_polygon_measured<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR: u8>(
-    moment: &mut Moment<Z, M>,
-    polygon: &ScalarPolygon,
-) {
-    if MEASURE_Z {
-        add_polygon_three_d::<Z, M, ANCHOR>(moment, polygon);
-    } else {
-        add_polygon::<Z, M, ANCHOR>(moment, polygon);
-    }
 }
 
 /// The length of `v`, scaled first so that its squares do not underflow before its cross products do.
@@ -599,7 +542,7 @@ fn polygon_centroids_with<const Z: bool, const M: bool, const MEASURE_Z: bool, c
         CentroidWeight::Area,
         Z && !MEASURE_Z,
         on_row_error,
-        |moment, i| add_polygon_measured::<Z, M, MEASURE_Z, ANCHOR>(moment, &array.get(i)),
+        |moment, i| add_polygon::<Z, M, MEASURE_Z, ANCHOR>(moment, &array.get(i)),
     )
 }
 
@@ -640,7 +583,7 @@ fn multi_polygon_centroids_with<
         on_row_error,
         |moment, i| {
             for polygon in array.get(i).polygons() {
-                add_polygon_measured::<Z, M, MEASURE_Z, ANCHOR>(moment, &polygon);
+                add_polygon::<Z, M, MEASURE_Z, ANCHOR>(moment, &polygon);
             }
         },
     )

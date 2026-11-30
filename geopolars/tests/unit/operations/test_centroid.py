@@ -105,6 +105,26 @@ def test_a_hole_is_taken_out_whichever_way_it_winds(reverse_hole: bool) -> None:
     assert got == pytest.approx((expected, expected))
 
 
+@pytest.mark.parametrize("reverse_hole", [False, True])
+@pytest.mark.parametrize("anchor", ["length_weighted_mean", "vertex_mean"])
+def test_both_weighing_methods_take_a_hole_out_of_a_horizontal_polygon_alike(
+    reverse_hole: bool, anchor: CentroidAnchor
+) -> None:
+    exterior = _ring((0, 0), (4, 0), (4, 4), (0, 4))
+    hole = _ring((2, 2), (3, 2), (3, 3), (2, 3))
+    # An m that does not change linearly moves with the anchor, in both methods alike.
+    df = _polygon_xyzm(
+        [exterior, hole[::-1] if reverse_hole else hole],
+        lambda _x, _y: 5.0,
+        lambda x, y: x * y,
+    )
+
+    (footprint,) = _centroids_of_only_column(df, "footprint", anchor)
+    (three_d,) = _centroids_of_only_column(df, "3d", anchor)
+
+    assert three_d == pytest.approx(footprint)
+
+
 def test_a_polygon_keeps_its_dimension(
     ring_coords: pl.DataFrame, dimension: Dimension
 ) -> None:
