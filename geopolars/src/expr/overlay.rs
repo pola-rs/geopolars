@@ -13,8 +13,8 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::geoarrow::{
-    describe, ensure_same_crs, geometry_series, kind_of, single_chunk_pairs, Geo, GeoColumn,
-    GeometryPairs,
+    describe, ensure_same_crs, geometry_pairs_per_chunk, kind_of, single_chunk_pairs, Geo,
+    GeoColumn,
 };
 
 /// The topological dimension of an input, or of the parts an intersection keeps.
@@ -173,35 +173,13 @@ fn overlaid(
     options: OverlayOptions,
 ) -> PolarsResult<Series> {
     let (a, b) = (&inputs[0], &inputs[1]);
-    let chunk_pairs = match single_chunk_pairs(a, b)? {
-        GeometryPairs::Pairwise(pairs) => pairs,
-        // `OverlayPairs` pairs a single row with every row itself,
-        // so the single geometry stays on its own side.
-        GeometryPairs::OneAgainstMany { a, b } => b.into_iter().map(|b| (a.clone(), b)).collect(),
-        GeometryPairs::ManyAgainstOne { a, b } => a.into_iter().map(|a| (a, b.clone())).collect(),
-        GeometryPairs::AllNull(lengths) => {
-            let rows = lengths.iter().sum();
-            return Ok(Series::full_null(a.name().clone(), rows, &geo.dtype()));
-        }
-    };
     let (a_kind, b_kind) = (kind_of(a)?, kind_of(b)?);
     let (kind, z) = (geo.kind(), geo.dim().has_z());
-    let chunks = chunk_pairs
-        .iter()
-        .map(|(a, b)| {
-            geopolars_core::overlay(
-                a.as_ref(),
-                a_kind,
-                b.as_ref(),
-                b_kind,
-                overlay,
-                kind,
-                z,
-                options,
-            )
-        })
-        .collect::<PolarsResult<Vec<_>>>()?;
-    geometry_series(a.name().clone(), geo, chunks)
+    let pairs = single_chunk_pairs(a, b)?;
+    // `OverlayPairs` broadcasts a single geometry itself, so the pairing does not matter.
+    geometry_pairs_per_chunk(a.name().clone(), pairs, geo, |a, b, _| {
+        geopolars_core::overlay(a, a_kind, b, b_kind, overlay, kind, z, options)
+    })
 }
 
 /// Implements the Python `intersection`.

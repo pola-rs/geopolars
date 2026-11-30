@@ -14,7 +14,9 @@ mod geo;
 mod pairs;
 
 pub use geo::Geo;
-pub use pairs::{aligned_pairs, single_chunk_pairs, GeometryPairs};
+pub use pairs::{
+    aligned_pairs, geometry_pairs_per_chunk, pairs_per_chunk, single_chunk_pairs, Pairing,
+};
 
 use std::any::Any;
 use std::sync::Arc;
