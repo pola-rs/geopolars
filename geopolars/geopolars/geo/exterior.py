@@ -54,7 +54,7 @@ def exterior(geometry: IntoExprColumn) -> pl.Expr:
     =======================  ========================
 
     {keeps_type_dimension_and_crs}
-    A polygon without rings gives an empty linestring.
+    A polygon without an exterior gives an empty linestring.
     A null polygon gives a null linestring.
 
     .. code-block:: python
