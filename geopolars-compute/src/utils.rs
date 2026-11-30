@@ -80,6 +80,30 @@ fn copy_ranges_with<const Z: bool, const M: bool>(
     ValidCoords::from_axes((x, y, Z.then_some(z), M.then_some(m)))
 }
 
+/// The most coordinates [merged_where_contiguous] merges runs up to.
+/// `copy_ranges` copies a run one axis at a time, so this is 2 KB per copy.
+/// From about 4 KB on (depending on the CPU), glibc's `memcpy` switches to `rep movsb`.
+/// That is slow here: after a dropped coordinate, the copy's destination is no longer aligned like its source.
+const MAX_MERGED_RUN: usize = 256;
+
+/// `runs`, with neighbouring runs merged: one that starts where the previous one ends is joined to it.
+/// A merged run holds at most [MAX_MERGED_RUN] coordinates; a longer run stays as it is.
+/// Where most runs touch, this turns them into far fewer copies.
+pub(crate) fn merged_where_contiguous(
+    runs: impl Iterator<Item = Range<usize>> + Clone,
+) -> impl Iterator<Item = Range<usize>> + Clone {
+    let mut runs = runs.peekable();
+    std::iter::from_fn(move || {
+        let mut merged = runs.next()?;
+        while let Some(next) = runs
+            .next_if(|next| next.start == merged.end && next.end - merged.start <= MAX_MERGED_RUN)
+        {
+            merged.end = next.end;
+        }
+        Some(merged)
+    })
+}
+
 /// Copies the coordinates at `indices` into new buffers, in that order.
 pub(crate) fn gathered(coords: &ValidCoords, indices: &[usize]) -> ValidCoords {
     let gather = |axis: &[f64]| indices.iter().map(|&i| axis[i]).collect::<Vec<_>>();
