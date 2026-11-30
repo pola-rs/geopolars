@@ -154,11 +154,6 @@ in `docs/source/geo/concepts/crs.md`.
     leaves nowhere to check, so it is measured `"geodesic"`:
     that is always accurate, while `"planar"` can be far off.
     Pass `distance_method="planar"` for such a CRS if you know it keeps distances, as that is faster.
-    Some CRSes with a prime meridian other than Greenwich,
-    such as Ferro Krovak (EPSG:2065) or Lisbon TM (EPSG:20790),
-    are measured `"geodesic"` although they keep distances,
-    as PROJ checks them beside their area of use, shifted by their prime meridian.
-    Their result is still accurate, but takes longer.
   - An area-like measurement only uses `"planar"` in an equal-area CRS,
     and `"geodesic"` in any other.
     That includes a projected CRS that keeps distances, as it need not keep areas close.

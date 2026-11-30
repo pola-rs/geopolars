@@ -456,8 +456,21 @@ def test_length_forwards_by_the_crs(crs: str | None) -> None:
         ("EPSG:3460", [(1_960_000.0, 3_870_000.0), (2_010_000.0, 3_920_000.0)]),
         # Lambert-93: about 0.33% off at the edges of its area of use, just within the tolerance.
         ("EPSG:2154", [(700_000.0, 6_600_000.0), (700_000.0, 6_700_000.0)]),
+        # Krovak around Prague, from the Ferro meridian 17°40′ west of Greenwich.
+        ("EPSG:2065", [(1_042_721.0, 742_860.0), (1_032_338.0, 728_459.0)]),
+        # Portuguese grid around Lisbon, from the Lisbon meridian 9°08′ west of Greenwich.
+        ("EPSG:20790", [(112_431.0, 195_206.0), (133_471.0, 214_986.0)]),
     ],
-    ids=["utm", "rd-new", "compound", "feet", "across-the-antimeridian", "lambert-93"],
+    ids=[
+        "utm",
+        "rd-new",
+        "compound",
+        "feet",
+        "across-the-antimeridian",
+        "lambert-93",
+        "ferro",
+        "lisbon",
+    ],
 )
 def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
     crs: str, line: list[tuple[float, float]]
@@ -479,6 +492,7 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
         WEB_MERCATOR_WKT1_ESRI,
         "+proj=merc +type=crs",
         LAEA_EUROPE_WKT1_GDAL,
+        "EPSG:26591",
     ],
     ids=[
         "mercator",
@@ -489,6 +503,7 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
         "mercator-wkt1-esri",
         "mercator-proj-string",
         "laea-europe-wkt1-gdal",
+        "monte-mario-italy-1",
     ],
 )
 def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> None:
@@ -497,6 +512,8 @@ def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> 
     PROJ knows the area of use of Mercator with heights only from its horizontal part,
     and that of the WKT1 and PROJ string ones only from the database
     (EPSG:3857, World Mercator EPSG:3395, and EPSG:3035).
+    Monte Mario (Rome) / Italy zone 1 puts its central meridian 9° east of Rome (21.45°E),
+    so the west of its area of use is stretched by over 1.5%.
     """
     df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
 
