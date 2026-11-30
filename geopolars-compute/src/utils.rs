@@ -4,7 +4,7 @@
 use std::ops::Range;
 
 use geopolars_views::output::succeeded;
-use geopolars_views::{List, ValidCoords};
+use geopolars_views::{List, ValidCoords, ValidList};
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::offset::{Offsets, OffsetsBuffer};
@@ -81,6 +81,32 @@ fn copy_ranges_with<const Z: bool, const M: bool>(
     }
     debug_assert_eq!(x.len(), len);
     ValidCoords::from_axes((x, y, Z.then_some(z), M.then_some(m)))
+}
+
+/// Copies the rings of each of `runs` into new buffers, in order:
+/// the offsets of the runs, the ring offsets and the coordinates.
+/// The rings of a run sit next to each other, so its coordinates are one slice per axis.
+pub(crate) fn copy_ring_runs(
+    rings: &ValidList,
+    coords: &ValidCoords,
+    runs: impl Iterator<Item = Range<usize>> + Clone,
+) -> (OffsetsBuffer<i64>, ValidList, ValidCoords) {
+    let run_offsets = offsets_of(runs.clone().map(|run| run.len()));
+    let ring_lengths = runs
+        .clone()
+        .flat_map(|run| run.map(|ring| rings.range(ring).len()));
+    // Sized from the number of rings, as a `flat_map` gives no size hint.
+    let mut ring_offsets = Offsets::with_capacity(*run_offsets.last() as usize);
+    ring_offsets
+        .try_extend_from_lengths(ring_lengths)
+        .unwrap_or_else(|_| unreachable!("no more items than the input"));
+    let len = *ring_offsets.last() as usize;
+    let coords = copy_ranges(coords, runs.map(|run| rings.span(run)), len);
+    (
+        run_offsets,
+        ValidList::from_offsets(ring_offsets.into()),
+        coords,
+    )
 }
 
 /// Copies the coordinates at `indices` into new buffers, in that order.

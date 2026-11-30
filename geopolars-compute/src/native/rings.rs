@@ -19,11 +19,10 @@ use geopolars_views::{
     MultiLineStringLists, MultiPolygonArray, PolygonArray, Untrimmed, ValidCoords, ValidList,
 };
 use polars_arrow::bitmap::Bitmap;
-use polars_arrow::offset::Offsets;
 
 use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
-use crate::utils::{copy_ranges, offsets_of};
+use crate::utils::{copy_ranges, copy_ring_runs, offsets_of};
 
 #[inline(always)]
 fn interior_of(rings: Range<usize>) -> Range<usize> {
@@ -106,22 +105,13 @@ fn interiors(
     kept: impl Iterator<Item = Range<usize>> + Clone,
     validity: Option<Bitmap>,
 ) -> MultiLineStringArray {
-    let polygon_offsets = offsets_of(kept.clone().map(|kept| kept.len()));
-    let ring_lengths = kept
-        .clone()
-        .flat_map(|kept| kept.map(|ring| rings.range(ring).len()));
-    // Sized from the number of kept rings, as a `flat_map` gives no size hint.
-    let mut ring_offsets = Offsets::with_capacity(*polygon_offsets.last() as usize);
-    ring_offsets
-        .try_extend_from_lengths(ring_lengths)
-        .unwrap_or_else(|_| unreachable!("no more items than the input"));
-    let len = *ring_offsets.last() as usize;
+    // Copied one slice per polygon, as in `exteriors`.
+    // Neighbouring slices are not merged, as the next polygon's exterior almost always lies between them.
+    let (polygon_offsets, ring_offsets, coords) = copy_ring_runs(rings, coords, kept);
     MultiLineStringArray::from_parts(
         List::from_offsets(polygon_offsets, validity),
-        ValidList::from_offsets(ring_offsets.into()),
-        // Copied one slice per polygon, as in `exteriors`.
-        // Neighbouring slices are not merged, as the next polygon's exterior almost always lies between them.
-        copy_ranges(coords, kept.map(|kept| rings.span(kept)), len),
+        ring_offsets,
+        coords,
     )
 }
 
