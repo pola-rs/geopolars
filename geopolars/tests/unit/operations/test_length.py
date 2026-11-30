@@ -504,13 +504,25 @@ def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> 
     assert _lengths(df) != _lengths(df, "planar")
 
 
-def test_auto_measures_a_projected_crs_proj_cannot_identify_on_the_plane() -> None:
-    """Without an area of use, there is nowhere to check how it stretches distances."""
-    crs = "+proj=tmerc +lon_0=5 +k=0.9996 +x_0=500000 +type=crs"
+@pytest.mark.parametrize(
+    "crs",
+    [
+        "+proj=tmerc +lon_0=5 +k=0.9996 +x_0=500000 +type=crs",
+        "+proj=merc +lon_0=10 +type=crs",
+        "+proj=robin +type=crs",
+    ],
+    ids=["transverse-mercator", "mercator", "robinson"],
+)
+def test_auto_measures_a_projected_crs_without_an_area_of_use_geodesically(
+    crs: str,
+) -> None:
+    """PROJ finds no database CRS equivalent to these, so there is nowhere to check how they stretch distances.
+    That includes the transverse Mercator, although it would keep them near its central meridian.
+    """
     df = _lines([[(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]], crs=crs)
 
-    assert _lengths(df) == _lengths(df, "planar")
-    assert _lengths(df) != _lengths(df, "geodesic")
+    assert _lengths(df) == _lengths(df, "geodesic")
+    assert _lengths(df) != _lengths(df, "planar")
 
 
 def test_planar_ignores_the_crs() -> None:

@@ -24,8 +24,9 @@ static KEEPS_DISTANCES: SharedCache<String, bool> = SharedCache::new();
 
 /// Whether `crs` is projected so that distances on its plane are close to those on the ellipsoid
 /// (within [DISTANCE_TOLERANCE]) everywhere in its area of use.
-/// A projected CRS without an area of use (see [Context::area_of_use_degrees]) is taken to keep them,
-/// as there is nowhere to check.
+/// A projected CRS without an area of use (see [Context::area_of_use_degrees]) is taken not to keep them,
+/// as there is nowhere to check: geodesic is only slower where it was not needed,
+/// but planar can be far off, as in a hand-written Mercator.
 ///
 /// `crs` is anything PROJ accepts.
 pub fn keeps_distances(crs: &str) -> PolarsResult<bool> {
@@ -45,7 +46,7 @@ fn keeps_distances_uncached(crs: &str) -> PolarsResult<bool> {
             return Ok(false);
         }
         let Some([west, south, mut east, north]) = ctx.area_of_use_degrees(&parsed, crs)? else {
-            return Ok(true);
+            return Ok(false);
         };
         if west > east {
             east += 360.0;

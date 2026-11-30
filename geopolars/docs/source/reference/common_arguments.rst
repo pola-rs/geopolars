@@ -148,9 +148,12 @@ in `docs/source/geo/concepts/crs.md`.
     Web Mercator (EPSG:3857) does not,
     as it stretches distances by 1/cos(latitude), about 1.6 times at 52°N.
     A projected CRS written without an area of use (as in WKT1 or a PROJ string)
-    takes the one of the CRS it matches in the PROJ database.
-    One that PROJ cannot match is taken to keep distances,
-    as it is most likely a projection made for the data at hand.
+    takes the one of the database CRS whose code it carries,
+    or else of the database CRS that PROJ finds equivalent to it.
+    One that has neither, such as `+proj=merc +lon_0=10` or a projection made for the data at hand,
+    leaves nowhere to check, so it is measured `"geodesic"`:
+    that is always accurate, while `"planar"` can be far off.
+    Pass `distance_method="planar"` for such a CRS if you know it keeps distances, as that is faster.
     Some CRSes with a prime meridian other than Greenwich,
     such as Ferro Krovak (EPSG:2065) or Lisbon TM (EPSG:20790),
     are measured `"geodesic"` although they keep distances,
