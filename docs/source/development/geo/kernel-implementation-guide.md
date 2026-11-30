@@ -249,18 +249,8 @@ One such example would be for "`early_coord_check`"
 
 ## Nulls
 
-A kernel needs no early exit for a chunk of only nulls.
-The plugin's `per_chunk` and `geometry_per_chunk` (in `src/geoarrow/mod.rs`) skip the kernel for such a chunk,
-and give a chunk of only nulls instead.
-For two geometry columns, `pairs_per_chunk` and `geometry_pairs_per_chunk` (in `src/geoarrow/pairs.rs`)
-do the same for a pair of chunks where either side has only nulls.
-Every expression over one or two geometry columns must therefore run its kernels through one of them.
-Some expressions do not:
-those that aggregate (`total_bounds`),
-those that take an argument column (`add_holes`, or `buffer` with a distance per row),
-and those that take something other than geometry columns (constructors, `join_line_strings`).
-Their kernels still give the right result for such a chunk, only more slowly,
-as a kernel handles a null row like any other (see "Values under a null" below).
+A kernel does not have to check whether a chunk has only nulls:
+the plugin already does that for you (see the [Expression implementation guide](expression-implementation-guide.md)).
 
 A kernel may take a faster path when there are no nulls (`null_count() == 0`),
 where it does not check for nulls internally (`ALL_VALID` const generic dispatch).
