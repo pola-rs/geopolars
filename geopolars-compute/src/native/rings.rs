@@ -4,6 +4,7 @@
 //!
 //! A null row is processed like any other, as the output's validity masks its value.
 //! Its offsets may cover meaningless rings, but Arrow keeps them in order and within the child arrays.
+//! The exception is `interior` on a chunk of only nulls, which copies no rings at all.
 //!
 //! # Const generic flags
 //!
