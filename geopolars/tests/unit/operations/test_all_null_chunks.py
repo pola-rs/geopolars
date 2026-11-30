@@ -26,6 +26,24 @@ def _points(name: str, *points: tuple[float, float] | None) -> pl.Series:
     return pl.Series(name, rows, dtype=dtype).ext.to(PointXY())
 
 
+def _chunked_multipolygons(name: str) -> pl.Series:
+    chunks = [
+        _multipolygons([[_SQUARE]], None, name=name),
+        _multipolygons(None, None, name=name),
+        _multipolygons([], [[_SQUARE], [_SQUARE]], name=name),
+    ]
+    return pl.concat(chunks, rechunk=False)
+
+
+def _chunked_points(name: str) -> pl.Series:
+    chunks = [
+        _points(name, (0, 0), None),
+        _points(name, None, None),
+        _points(name, (1, 1), (2, 2)),
+    ]
+    return pl.concat(chunks, rechunk=False)
+
+
 @pytest.mark.parametrize(
     "expression",
     [
@@ -40,12 +58,7 @@ def _points(name: str, *points: tuple[float, float] | None) -> pl.Series:
 def test_matches_the_rechunked_column(
     expression: Callable[[str], pl.Expr],
 ) -> None:
-    chunks = [
-        _multipolygons([[_SQUARE]], None),
-        _multipolygons(None, None),
-        _multipolygons([], [[_SQUARE], [_SQUARE]]),
-    ]
-    df = pl.DataFrame(pl.concat(chunks, rechunk=False))
+    df = pl.DataFrame(_chunked_multipolygons("multi"))
     assert df.n_chunks() == 3
 
     got = df.select(expression("multi")).to_series()
@@ -55,39 +68,59 @@ def test_matches_the_rechunked_column(
     assert got.is_null().to_list() == [False, True, True, True, False, False]
 
 
-def _distance_pairs() -> pl.DataFrame:
-    chunks = [_points("a", (0, 0), None), _points("a", None, None), _points("a", (1, 1), (2, 2))]
+def test_pairs_match_the_rechunked_columns() -> None:
     b = _points("b", (3, 4), (0, 0), (0, 0), (0, 0), (1, 1), (2, 2))
-    return pl.DataFrame([pl.concat(chunks, rechunk=False), b])
-
-
-def _intersection_pairs() -> pl.DataFrame:
-    chunks = [
-        _multipolygons([[_SQUARE]], None, name="a"),
-        _multipolygons(None, None, name="a"),
-        _multipolygons([], [[_SQUARE], [_SQUARE]], name="a"),
-    ]
-    b = _multipolygons(*[None] * 6, name="b")
-    return pl.DataFrame([pl.concat(chunks, rechunk=False), b])
-
-
-@pytest.mark.parametrize(
-    ("expression", "pairs", "nulls"),
-    [
-        (geo.distance, _distance_pairs, [False, True, True, True, False, False]),
-        (geo.intersection, _intersection_pairs, [True] * 6),
-    ],
-)
-def test_pairs_match_the_rechunked_columns(
-    expression: Callable[[str, str], pl.Expr],
-    pairs: Callable[[], pl.DataFrame],
-    nulls: list[bool],
-) -> None:
-    df = pairs()
+    df = pl.DataFrame([_chunked_points("a"), b])
     assert df["a"].n_chunks() == 3
 
-    got = df.select(expression("a", "b")).to_series()
+    got = df.select(geo.distance("a", "b")).to_series()
 
-    expected = df.rechunk().select(expression("a", "b")).to_series()
+    expected = df.rechunk().select(geo.distance("a", "b")).to_series()
     assert_series_equal(got, expected)
-    assert got.is_null().to_list() == nulls
+    assert got.is_null().to_list() == [False, True, True, True, False, False]
+
+
+@pytest.mark.parametrize("single_first", [True, False])
+@pytest.mark.parametrize(
+    ("expression", "chunked", "single"),
+    [
+        (geo.distance, _chunked_points, _points("single", (3, 4))),
+        *(
+            (
+                expression,
+                _chunked_multipolygons,
+                _multipolygons([[_SQUARE]], name="single"),
+            )
+            for expression in [
+                geo.intersection,
+                geo.relate,
+                geo.shortest_line_between,
+                geo.is_topologically_equal,
+                geo.hausdorff_line_between,
+            ]
+        ),
+    ],
+    ids=[
+        "distance",
+        "intersection",
+        "relate",
+        "shortest_line_between",
+        "is_topologically_equal",
+        "hausdorff_line_between",
+    ],
+)
+def test_a_single_geometry_matches_the_rechunked_column(
+    expression: Callable[[pl.Series | pl.Expr, pl.Series | pl.Expr], pl.Expr],
+    chunked: Callable[[str], pl.Series],
+    single: pl.Series,
+    single_first: bool,
+) -> None:
+    df = pl.DataFrame(chunked("many"))
+    assert df.n_chunks() == 3
+    args = (single, pl.col("many")) if single_first else (pl.col("many"), single)
+
+    got = df.select(expression(*args)).to_series()
+
+    expected = df.rechunk().select(expression(*args)).to_series()
+    assert_series_equal(got, expected)
+    assert got.is_null().to_list() == [False, True, True, True, False, False]
