@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from polars.plugins import register_plugin_function
 
+from geopolars._docs import doc
 from geopolars._utils import LIB
 from geopolars.datatypes import MultiPolygonType, PolygonType
 from geopolars.geo._dispatch import on_geometry
@@ -32,10 +33,14 @@ def _interior(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
     )
 
 
+@doc()
 def interior(geometry: IntoExprColumn) -> pl.Expr:
-    """The interior rings (holes) of a polygon, as a multilinestring
-    with the polygon's dimension and CRS. The exterior is left out.
-    A multipolygon gives a list instead, one multilinestring per polygon.
+    """Gets the interior rings (holes) of a polygon as a multilinestring (exterior left out).
+    A multipolygon gives a list of interiors, one per polygon.
+
+    {validity_table_start}
+    {requires_valid_geoarrow}  {unexpected_results}
+    {validity_table_end}
 
     =======================  =============================
     in                       out
@@ -48,6 +53,7 @@ def interior(geometry: IntoExprColumn) -> pl.Expr:
     `MultiPolygonXY[ZM]`     `list[MultiLineStringXY[ZM]]`
     =======================  =============================
 
+    {keeps_dimension_and_crs}
     The rings stay closed, as they are stored.
     A polygon without holes, or without any rings, gives an empty multilinestring.
     A null polygon gives a null multilinestring.
