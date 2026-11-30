@@ -1,4 +1,5 @@
-//! Decides how `distance_method="auto"` measures a length in a projected CRS, see [keeps_distances].
+//! Whether a projected CRS keeps distances,
+//! which decides whether `distance_method="auto"` measures a length on its plane.
 
 use std::ffi::CString;
 
@@ -11,8 +12,9 @@ use proj_sys::{
 use super::Context;
 use crate::cache::SharedCache;
 
-/// The largest relative error of a planar distance that [keeps_distances] accepts.
-/// UTM zones and national grids stay below it.
+/// The largest relative error of a short distance on the plane that [keeps_distances] accepts anywhere.
+/// UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
+/// Grids that are not conformal can exceed it, such as Conus Albers (1.4%).
 const DISTANCE_TOLERANCE: f64 = 0.005;
 
 /// [keeps_distances] measures on a grid of this many longitudes by this many latitudes.
@@ -22,7 +24,8 @@ static KEEPS_DISTANCES: SharedCache<String, bool> = SharedCache::new();
 
 /// Whether `crs` is projected so that distances on its plane are close to those on the ellipsoid
 /// (within [DISTANCE_TOLERANCE]) everywhere in its area of use.
-/// if none found, set to keep distance.
+/// A projected CRS without an area of use (see [Context::area_of_use_degrees]) is taken to keep them,
+/// as there is nowhere to check.
 ///
 /// `crs` is anything PROJ accepts.
 pub fn keeps_distances(crs: &str) -> PolarsResult<bool> {
@@ -53,14 +56,16 @@ fn keeps_distances_uncached(crs: &str) -> PolarsResult<bool> {
 
         // PROJ logs a point it fails on to stderr.
         // That is only noise here, as such a point already counts as distorting.
-        let log_level = proj_log_level(ctx.0, PJ_LOG_LEVEL_PJ_LOG_NONE);
-        let keeps = (0..SAMPLES_PER_AXIS).all(|i| {
+        proj_log_level(ctx.0, PJ_LOG_LEVEL_PJ_LOG_NONE);
+        Ok((0..SAMPLES_PER_AXIS).all(|i| {
             (0..SAMPLES_PER_AXIS).all(|j| {
                 let lp = PJ_LP {
                     lam: interpolate(west, east, i).to_radians(),
                     phi: interpolate(south, north, j).to_radians(),
                 };
                 let factors = proj_factors(horizontal.crs().0, PJ_COORD { lp });
+                // The Tissot semi-axes are the largest and smallest scale at this point,
+                // so a short distance in any direction is off by at most this much.
                 // A failed point gives all zeros, so it never passes.
                 let error = f64::max(
                     factors.tissot_semimajor - 1.0,
@@ -68,8 +73,6 @@ fn keeps_distances_uncached(crs: &str) -> PolarsResult<bool> {
                 );
                 error <= DISTANCE_TOLERANCE
             })
-        });
-        proj_log_level(ctx.0, log_level);
-        Ok(keeps)
+        }))
     }
 }
