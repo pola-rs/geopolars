@@ -112,6 +112,10 @@ def fix_out_of_bounds(
       so that data in the 0 to 360 convention fits as well.
     - `"area_of_use"`: as `"crs"`, and `x` and `y` also have to lie inside the area
       PROJ says the CRS is meant for (UTM zone 31N covers 0 to 6 degrees east, for one).
+      A CRS written without one, as in WKT1 or a PROJ string,
+      takes the one of the database CRS whose code it carries,
+      or else of the database CRS that PROJ finds equivalent to it (an EPSG one if PROJ finds several).
+      A compound CRS without one takes the one of its horizontal part.
       Data just past it is common and often fine.
       An area of use that crosses the antimeridian only bounds the latitude.
     - `"area_of_use_wrapped_longitude"`: as `"area_of_use"`, with longitude as in `"crs_wrapped_longitude"`.

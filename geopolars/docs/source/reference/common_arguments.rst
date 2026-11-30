@@ -149,7 +149,7 @@ in `docs/source/geo/concepts/crs.md`.
     as it stretches distances by 1/cos(latitude), about 1.6 times at 52°N.
     A projected CRS written without an area of use (as in WKT1 or a PROJ string)
     takes the one of the database CRS whose code it carries,
-    or else of the database CRS that PROJ finds equivalent to it.
+    or else of the database CRS that PROJ finds equivalent to it (an EPSG one if PROJ finds several).
     One that has neither, such as `+proj=merc +lon_0=10` or a projection made for the data at hand,
     leaves nowhere to check, so it is measured `"geodesic"`:
     that is always accurate, while `"planar"` can be far off.

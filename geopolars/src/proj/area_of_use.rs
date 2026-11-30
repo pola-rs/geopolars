@@ -1,5 +1,6 @@
 //! Where PROJ says a CRS is meant to be used, see [Context::area_of_use_degrees].
 
+use std::ffi::CStr;
 use std::os::raw::c_int;
 use std::ptr;
 
@@ -26,7 +27,7 @@ impl Context {
     /// so it takes the one of its horizontal part.
     /// A CRS written without one (WKT1, a PROJ string, PROJJSON without `usages`)
     /// takes the one of the database CRS with the code it carries,
-    /// or else of the one that PROJ identifies it as.
+    /// or else of the one that PROJ identifies it as (an EPSG one if PROJ finds several).
     ///
     /// # Safety
     /// `crs` must be a CRS created in this context.
@@ -69,11 +70,23 @@ impl Context {
         if matches.is_null() {
             return None;
         }
-        // PROJ sorts the matches by decreasing confidence.
-        let area = if proj_list_get_count(matches) > 0 && *confidence >= MIN_IDENTIFY_CONFIDENCE {
-            self.object(proj_list_get(self.0, matches, 0), name)
-                .ok()
-                .and_then(|best| self.database_area_of_use_degrees(&best))
+        // PROJ sorts the matches by decreasing confidence,
+        // but often gives several authorities the same one, each with their own area of use:
+        // a PROJ string of Lambert-93 matches IGNF:LAMB93 (from 5.5°W) as well as EPSG:2154 (from 9.86°W).
+        // EPSG goes first among those, so that the CRS gets the same area as when written as an EPSG code.
+        let count = proj_list_get_count(matches).max(0) as usize;
+        let area = if count > 0 && *confidence >= MIN_IDENTIFY_CONFIDENCE {
+            let tied: Vec<_> = (0..count)
+                .take_while(|&i| *confidence.add(i) == *confidence)
+                .filter_map(|i| {
+                    self.object(proj_list_get(self.0, matches, i as c_int), name)
+                        .ok()
+                })
+                .collect();
+            tied.iter()
+                .find(|crs| is_epsg(crs))
+                .or(tied.first())
+                .and_then(|best| self.database_area_of_use_degrees(best))
         } else {
             None
         };
@@ -122,4 +135,11 @@ impl Context {
         let stored = self.object(stored, "").ok()?;
         self.own_area_of_use_degrees(&stored)
     }
+}
+
+/// # Safety
+/// `crs` must be a live PROJ object.
+unsafe fn is_epsg(crs: &Object<'_>) -> bool {
+    let auth_name = proj_get_id_auth_name(crs.0, 0);
+    !auth_name.is_null() && CStr::from_ptr(auth_name).to_bytes() == b"EPSG"
 }
