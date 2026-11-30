@@ -246,14 +246,13 @@ The result has the CRS of `a`.""",
 {angles} in degrees, or in radians with `unit="rad"`.
 See :ref:`unit <arg-unit>` on the Common arguments page.""",
     "about_centroid_accepts": """\
-Only linestrings and polygons are accepted:
-a multi-geometry gives a single centroid, and a point returns itself. 
-A null geometry comes out null, and an empty one stays empty.
+Only linestrings and polygons are accepted.
+A point is refused, as it would return itself.
+A multi-geometry is refused too, (TODO: now that `centroid` gives a single centroid for multis, we can start taking this). 
 Any other geometry without a centroid, such as a line without length,
 goes to `on_row_error` (see `centroid` for every such case).""",
     "about_centroid_method": """\
-`weighing_method` measures the centroid as `centroid` does.
-A vertical polygon only has one with `weighing_method="3d"`.""",
+`weighing_method` measures the centroid as `centroid` does.""",
     # TODO: Describe in the constructors' docstrings how `crs` labels the result:
     # it sets a CRS where none is declared,
     # and refuses a different declared one rather than reprojecting (`MetadataKwargs::apply`).

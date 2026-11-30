@@ -62,7 +62,7 @@ pub enum GeoComputeError {
 
 pub type GeoComputeResult<T> = Result<T, GeoComputeError>;
 
-/// What a centroid is weighted by: the length of a linestring, or the area of a polygon.
+/// The length of a linestring or the area of a polygon, which its centroid is weighted by.
 #[derive(Clone, Copy, Debug)]
 pub enum CentroidWeight {
     Length,

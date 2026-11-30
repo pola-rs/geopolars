@@ -36,7 +36,7 @@ _XY_RINGS = pl.List(_XY_VERTICES)
 
 Ring = list[dict[str, float]]
 
-# How the errors for a geometry without a centroid start, one per reason.
+# Part of the error message for each reason a geometry has no centroid.
 _NO_LENGTH = "needs a geometry with length, got one without"
 _NO_AREA = "needs a geometry with area, got one without"
 _HOLES_EXCEED = "holes take out more area than its exterior holds"
@@ -143,8 +143,10 @@ def _polygon_xyzm(
     z: Callable[[float, float], float],
     m: Callable[[float, float], float] | None = None,
 ) -> pl.DataFrame:
-    """A `PolygonXYZM` column of one polygon: `rings` with z at `z(x, y)`,
-    and m at `m(x, y)`, or at `z(x, y)` as well without `m`."""
+    """Builds a `PolygonXYZM` column of one polygon through `rings`,
+    with z and m given as functions of x and y.
+    Without `m`, m follows `z` as well.
+    """
     m = m or z
     rings_zm = [
         [{**c, "z": z(c["x"], c["y"]), "m": m(c["x"], c["y"])} for c in ring]
@@ -292,7 +294,7 @@ def test_a_flat_polygon_far_from_the_origin_keeps_its_z_and_m(
     )
 
 
-# Polygons in 3D: measured on their own plane
+# Polygons in 3D
 
 XyzRing = list[tuple[float, float, float]]
 
@@ -317,7 +319,6 @@ def _polygons_xyz(*polygons: list[XyzRing]) -> pl.DataFrame:
 
 
 def _multipolygons_xyz(*multis: list[list[XyzRing]]) -> pl.DataFrame:
-    """A `multi` column of `MultiPolygonXYZ`, one row per list of polygons."""
     rows = [
         [[_xyz_vertices(ring) for ring in polygon] for polygon in multi]
         for multi in multis
@@ -483,8 +484,8 @@ def test_an_empty_polygon_has_the_empty_point_as_its_centroid() -> None:
     )
 
     assert null is None
-    assert _all_nan(empty)
-    assert _all_nan(empty_exterior)
+    assert _is_all_nan(empty)
+    assert _is_all_nan(empty_exterior)
     assert square == (0.5, 0.5)
 
 
@@ -540,7 +541,7 @@ def test_rows_without_a_centroid_line_up_across_chunks_and_slices() -> None:
 
     assert (nothing, nothing_again) == (None, None)
     assert l_shape == pytest.approx((5 / 6, 5 / 6))
-    assert _all_nan(empty)
+    assert _is_all_nan(empty)
     assert square == pytest.approx((0.5, 0.5))
 
     nothing, l_shape, empty, nothing_again = _centroids(
@@ -551,14 +552,14 @@ def test_rows_without_a_centroid_line_up_across_chunks_and_slices() -> None:
 
     assert (nothing, nothing_again) == (None, None)
     assert l_shape == l_alone == pytest.approx((5 / 6, 5 / 6))
-    assert _all_nan(empty)
-    assert _all_nan(empty_alone)
+    assert _is_all_nan(empty)
+    assert _is_all_nan(empty_alone)
 
 
 def test_rows_without_a_centroid_line_up_across_many_rows() -> None:
     # Enough rows that the rows without a centroid
     # span many bytes of the validity bitmap.
-    def polygon(i: int) -> list[Ring]:
+    def polygon_for_row(i: int) -> list[Ring]:
         if i % 11 == 0:
             return []
         if i % 7 == 0:
@@ -567,11 +568,13 @@ def test_rows_without_a_centroid_line_up_across_many_rows() -> None:
 
     rows = range(5000)
 
-    centroids = _centroids(_polygons(*(polygon(i) for i in rows)), on_row_error="null")
+    centroids = _centroids(
+        _polygons(*(polygon_for_row(i) for i in rows)), on_row_error="null"
+    )
 
     for i, centroid in zip(rows, centroids, strict=True):
         if i % 11 == 0:
-            assert _all_nan(centroid)
+            assert _is_all_nan(centroid)
         elif i % 7 == 0:
             assert centroid is None
         else:
@@ -767,7 +770,7 @@ def test_an_empty_line_has_the_empty_point_as_its_centroid() -> None:
     null, empty, hook = _line_centroids(_lines(None, [], _HOOK))
 
     assert null is None
-    assert _all_nan(empty)
+    assert _is_all_nan(empty)
     assert hook == pytest.approx((4 / 3, 1 / 6))
 
 
@@ -891,8 +894,8 @@ def test_an_empty_multilinestring_has_the_empty_point_as_its_centroid() -> None:
     null, empty, empty_parts = _multi_centroids(_multilines(None, [], [[], []]))
 
     assert null is None
-    assert _all_nan(empty)
-    assert _all_nan(empty_parts)
+    assert _is_all_nan(empty)
+    assert _is_all_nan(empty_parts)
 
 
 def test_a_multilinestring_without_length_has_no_centroid() -> None:
@@ -907,8 +910,8 @@ def test_an_empty_multipolygon_has_the_empty_point_as_its_centroid() -> None:
     null, empty, empty_parts = _multi_centroids(_multipolygons(None, [], [[], [[]]]))
 
     assert null is None
-    assert _all_nan(empty)
-    assert _all_nan(empty_parts)
+    assert _is_all_nan(empty)
+    assert _is_all_nan(empty_parts)
 
 
 @pytest.mark.parametrize(
@@ -930,13 +933,13 @@ def test_a_multipolygon_without_area_has_no_centroid(
     assert _multi_centroids(df, on_row_error="null") == [None]
 
 
-# Non-finite coordinates: the centroid is not finite either, rather than null
+# Non-finite coordinates, which give a centroid that is not finite either, rather than null
 
 _NAN = float("nan")
 _INF = float("inf")
 
 
-def _all_nan(centroid: tuple[float, ...] | None) -> bool:
+def _is_all_nan(centroid: tuple[float, ...] | None) -> bool:
     return centroid is not None and all(math.isnan(c) for c in centroid)
 
 
@@ -948,7 +951,7 @@ def _all_nan(centroid: tuple[float, ...] | None) -> bool:
 def test_a_non_finite_line_has_a_nan_centroid(line: Line) -> None:
     (got,) = _line_centroids(_lines(line))
 
-    assert _all_nan(got)
+    assert _is_all_nan(got)
 
 
 def test_a_nan_z_only_changes_the_z_of_a_footprint_centroid() -> None:
@@ -964,7 +967,7 @@ def test_a_nan_z_changes_the_3d_length_of_a_line() -> None:
 
     (got,) = _line_centroids(df, "3d")
 
-    assert _all_nan(got)
+    assert _is_all_nan(got)
 
 
 def test_a_nan_m_only_changes_the_m_of_a_line() -> None:
@@ -980,7 +983,7 @@ def test_a_nan_m_only_changes_the_m_of_a_line() -> None:
     [
         [_ring((0, 0), (1, 0), (_NAN, 1), (0, 1))],
         [_ring((0, 0), (1, 0), (_INF, 1), (0, 1))],
-        # Its infinities add up, rather than cancel to NaN: the hole weighs -inf.
+        # As its infinities add up rather than cancel to NaN, the hole weighs -inf.
         [
             _ring((0, 0), (4, 0), (4, 4), (0, 4)),
             _ring((1, 1), (1, 2), (_INF, 6), (1, 0)),
@@ -991,7 +994,7 @@ def test_a_nan_m_only_changes_the_m_of_a_line() -> None:
 def test_a_non_finite_polygon_has_a_nan_centroid(rings: list[Ring]) -> None:
     (got,) = _centroids(_polygons(rings))
 
-    assert _all_nan(got)
+    assert _is_all_nan(got)
 
 
 def test_a_nan_z_only_changes_the_z_of_a_polygon() -> None:
@@ -1011,7 +1014,7 @@ def test_a_nan_z_makes_the_3d_centroid_of_a_polygon_nan() -> None:
 
     (got,) = _centroids_of_only_column(df, "3d")
 
-    assert _all_nan(got)
+    assert _is_all_nan(got)
 
 
 def test_a_nan_m_only_changes_the_m_of_a_3d_polygon_centroid() -> None:
@@ -1032,8 +1035,8 @@ def test_one_non_finite_part_makes_the_multi_centroid_nan() -> None:
         [[_BIG_SQUARE], [_ring((0, 0), (1, 0), (_NAN, 1), (0, 1))]]
     )
 
-    assert _all_nan(_multi_centroids(lines)[0])
-    assert _all_nan(_multi_centroids(polygons)[0])
+    assert _is_all_nan(_multi_centroids(lines)[0])
+    assert _is_all_nan(_multi_centroids(polygons)[0])
 
 
 @pytest.mark.parametrize("nan_at", range(4))
@@ -1191,7 +1194,7 @@ def test_an_empty_multipoint_has_the_empty_point_as_its_centroid() -> None:
     both, empty, null = _centroids_of_only_column(df, "footprint")
 
     assert both == (1.0, 2.0)
-    assert _all_nan(empty)
+    assert _is_all_nan(empty)
     assert null is None
 
 
@@ -1218,7 +1221,7 @@ _LAEA_EUROPE = "EPSG:3035"
 _NO_GEODESIC = "centroid cannot measure geodesically yet"
 
 
-def _measured_in(kind: str, crs: str | None) -> pl.DataFrame:
+def _sample_in_crs(kind: str, crs: str | None) -> pl.DataFrame:
     if kind == "line":
         return _lines(_HOOK, crs=crs)
     if kind == "multipoint":
@@ -1243,7 +1246,7 @@ def test_planar_is_the_default_even_in_a_geographic_crs() -> None:
 @pytest.mark.parametrize("crs", [None, _WGS84])
 @pytest.mark.parametrize("kind", ["line", "multipoint", "polygon"])
 def test_geodesic_is_refused(kind: str, crs: str | None) -> None:
-    df = _measured_in(kind, crs)
+    df = _sample_in_crs(kind, crs)
 
     with pytest.raises(NotImplementedError, match=_NO_GEODESIC):
         _centroid_by(df, "geodesic")
@@ -1251,21 +1254,21 @@ def test_geodesic_is_refused(kind: str, crs: str | None) -> None:
 
 @pytest.mark.parametrize("kind", ["line", "multipoint", "polygon"])
 def test_auto_measures_planar_without_a_crs(kind: str) -> None:
-    df = _measured_in(kind, None)
+    df = _sample_in_crs(kind, None)
 
     assert _centroid_by(df, "auto") == _centroid_by(df, "planar")
 
 
 @pytest.mark.parametrize("kind", ["line", "multipoint", "polygon"])
 def test_auto_is_refused_in_a_geographic_crs(kind: str) -> None:
-    df = _measured_in(kind, _WGS84)
+    df = _sample_in_crs(kind, _WGS84)
 
     with pytest.raises(NotImplementedError, match=_NO_GEODESIC):
         _centroid_by(df, "auto")
 
 
 def test_auto_measures_a_line_planar_in_a_projected_crs() -> None:
-    df = _measured_in("line", _UTM_31N)
+    df = _sample_in_crs("line", _UTM_31N)
 
     assert _centroid_by(df, "auto") == _centroid_by(df, "planar")
 
@@ -1273,14 +1276,14 @@ def test_auto_measures_a_line_planar_in_a_projected_crs() -> None:
 def test_auto_is_refused_for_a_polygon_in_a_projected_crs_that_is_not_equal_area() -> (
     None
 ):
-    df = _measured_in("polygon", _UTM_31N)
+    df = _sample_in_crs("polygon", _UTM_31N)
 
     with pytest.raises(NotImplementedError, match="its CRS is not equal-area"):
         _centroid_by(df, "auto")
 
 
 def test_auto_measures_a_polygon_planar_in_an_equal_area_crs() -> None:
-    df = _measured_in("polygon", _LAEA_EUROPE)
+    df = _sample_in_crs("polygon", _LAEA_EUROPE)
 
     assert _centroid_by(df, "auto") == _centroid_by(df, "planar")
 

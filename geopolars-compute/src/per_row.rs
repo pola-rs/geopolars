@@ -63,8 +63,9 @@ fn per_row_or_null_with<const ALL_VALID: bool, E>(
     Ok((values, nulled))
 }
 
-/// [per_row_or_null], for a point per row:
-/// `measure` gives its x, y, z and m, of which z and m are only kept under `Z` and `M`.
+/// [per_row_or_null] for a point per row.
+/// `measure` gives the x, y, z, and m of each point.
+/// Its z is only kept if `Z=true`, and its m only if `M=true`.
 #[inline(always)]
 pub(crate) fn per_row_point_or_null<const Z: bool, const M: bool, E>(
     rows: &List,
@@ -92,7 +93,6 @@ fn per_row_point_or_null_with<const ALL_VALID: bool, const Z: bool, const M: boo
     );
     let mut nulled = Vec::new();
     for i in 0..len {
-        // The vertices under a null row mean nothing, so it is not measured.
         let point = if ALL_VALID || rows.is_valid(i) {
             row_or_null(measure(i).map(Some), on_row_error)?.unwrap_or_else(|| {
                 nulled.push(i);

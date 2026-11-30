@@ -50,8 +50,8 @@ the whole row becomes null:
 `add_parts`, `add_holes` and `polygons_from_rings_in_separate_columns` can leave the null part out instead,
 with `null_parts="drop"`.
 
-An operation can also *give* a null, when it fails on a row while `on_row_error="null"` is set,
-as you will see [below](#non-finite-and-inner-empties-in-geos-backed-kernels).
+An operation that fails on a row can also *give* a null, if `on_row_error="null"` is set
+(See [below](#non-finite-and-inner-empties-in-geos-backed-kernels)).
 
 ## Empty geometries
 

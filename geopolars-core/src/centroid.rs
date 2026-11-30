@@ -11,9 +11,8 @@ use polars_core::prelude::PolarsResult;
 
 use crate::{IntoPolarsResult, SegmentKind};
 
-/// Finds the centroid of every (multi)linestring or (multi)polygon in one storage chunk.
+/// Finds the centroid of every (multi)linestring or (multi)polygon in `chunk`, a storage chunk of a `kind` column.
 /// Implements the Python `centroid`.
-/// `kind` describes the column that `chunk` comes from.
 pub fn centroids(
     chunk: &dyn Array,
     kind: SegmentKind,

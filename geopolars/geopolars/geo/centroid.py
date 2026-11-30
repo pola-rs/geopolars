@@ -41,7 +41,7 @@ def _centroid(
     """The centroid of one geometry type, per row."""
     _centroid_refuse_geodesic(geometry, distance_method)
     if weighing_method == "auto":
-        weighing_method = _auto_weighing_method(geometry)
+        weighing_method = _centroid_auto_weighing_method(geometry)
     # Every point weighs the same, so the centroid is the mean of the points.
     if isinstance(geometry, PointType | MultiPointType):
         return _mean_coordinate(column, geometry, empty="empty_point")
@@ -58,8 +58,7 @@ def _centroid(
     )
 
 
-def _auto_weighing_method(geometry: GeoArrowType) -> CentroidWeighing:
-    # As `area` measures a polygon on its footprint, and `length` a linestring in 3D.
+def _centroid_auto_weighing_method(geometry: GeoArrowType) -> CentroidWeighing:
     if isinstance(geometry, PolygonType | MultiPolygonType):
         return "footprint"
     return "3d"
@@ -117,23 +116,23 @@ def centroid(
     For a polygon, this gives the centre of area, weighted evenly over its area without its holes.
     For a linestring, it gives the centre of length, where every segment weighs as much as it is long.
 
-    `distance_method` says how lengths and areas are measured
-    (see :ref:`distance_method <arg-distance_method>` on the Common arguments page),
-    as this can affect the weighing.
-    `"auto"` picks the method `length` would for a linestring, and the one `area` would for a polygon.
-    Only `"planar"` is supported for now, which is why it is the default.
+    `distance_method` says how lengths and areas are measured, as this can affect the weighing
+    (see :ref:`distance_method <arg-distance_method>` on the Common arguments page).
+    Only planar measurement is supported for now, which is why `"planar"` is the default.
+    A `distance_method` that would measure geodesically raises a `NotImplementedError`.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.
 
-    - `"auto"` is the default. It measures as `length` does for a linestring, which is `"3d"`,
-      and as `area` does for a polygon, which is `"footprint"`.
+    - `"auto"` is the default.
+      It measures a linestring as `length` does, which is `"3d"`.
+      It measures a polygon as `area` does, which is `"footprint"`.
     - `"footprint"` only measures `x` and `y`, as `area(distance_method="planar")` does.
       A geometry with a `z` is therefore measured by its footprint (its shadow on the x/y plane),
       with its `z` simply averaged over it.
       For a flat polygon that is not vertical,
       this puts the centroid on the polygon's plane, right above the centroid of its footprint.
-      A vertical linestring or polygon calculated using the `"footprint"` method therefore has no centroid,
+      A vertical linestring or polygon therefore has no centroid with `"footprint"`,
       as its footprint has no length or area.
       This method is cheaper, and more useful if your data represents a surface that happens to have elevation data.
     - `"3d"` also considers `z` in the weighing process.
@@ -146,11 +145,11 @@ def centroid(
 
     `anchor` is only used for polygons, not for linestrings.
     A polygon's area is split into triangles that fan out from one point per ring, which `anchor` picks.
-    On a flat polygon, that point makes no difference to `x`, `y` and `z`.
+    On a flat polygon, that point makes no difference to `x`, `y`, and `z`.
     On a polygon that does not lie on a plane, it moves the `z` with `"footprint"`,
     and every axis with `"3d"`.
     Whatever the polygon's shape, it also moves an `m` that does not change linearly over the polygon.
-    Neither depends on which vertex a ring starts at.
+    Neither of the anchors below depends on which vertex a ring starts at.
 
     - `"length_weighted_mean"` is the default.
       It fans out from the centre of the ring's length (measured as `weighing_method` says).
@@ -164,24 +163,23 @@ def centroid(
     The resulting `m` of the centroid is the geometry's weighted mean value.
 
     A multilinestring or multipolygon gets a single centroid.
-    Its calculation is done per part, and then compounded.
+    It averages the centroids of its parts, each weighted by its length or area.
 
     An empty geometry (one without any vertices, in any of its parts)
     gives the empty point as its centroid.
 
     {on_row_error}
-    If the geometry has no length or no area, it will have no centroid, such as:
+    A geometry without length or area has no centroid. Examples are:
 
     - a linestring with all its vertices on one spot.
     - a polygon with all its vertices exactly on a line (collinear).
       This does not take a margin,
       so anything that's *almost* a line would get a tiny area.
     - a geometry whose vertices all lie within about 1e-162 of each other,
-      because it gets a tiny length or area.
+      because its length or area rounds to 0 as a float.
       A slightly larger geometry (within about 1e-154 for a linestring,
       or 1e-103 for a polygon) has a centroid, but it loses precision relative to the size of the geometry.
 
-    This operation expects polygons to be OGC valid.
     Invalid polygons, such as one with a hole larger than its exterior,
     or a polygon with a hole and no exterior, can go to `on_row_error`.
     A multipolygon only does so when its parts' areas add up to less than nothing,

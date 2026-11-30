@@ -248,7 +248,7 @@ def _about_centroid(
     """
 
     def build(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
-        # A multi-geometry has a list of centroids, one per part, not one to turn about.
+        # TODO: Accept multi-geometries too, now that `centroid` gives them a single centroid.
         if not isinstance(geometry, LineStringType | PolygonType):
             msg = (
                 f"cannot {name} about its centroid: expects a linestring "
@@ -389,8 +389,8 @@ def rotate_about_centroid(
 ) -> pl.Expr:
     """Turn every geometry about an axis through its own centroid.
 
-    This is `rotate(geometry, amount, unit, axis, origin=geo.centroid(geometry, weighing_method=weighing_method))`,
-    see `rotate` for `amount`, `unit` and `axis`,
+    This works like `rotate(geometry, amount, unit, axis, origin=geo.centroid(geometry, weighing_method=weighing_method, on_row_error=on_row_error))`.
+    See `rotate` for `amount`, `unit`, and `axis`,
     and `centroid` for where the centroid of a linestring or polygon is.
 
     {about_centroid_accepts}
@@ -492,8 +492,8 @@ def skew_about_centroid(
 ) -> pl.Expr:
     """Shear every geometry in the plane about its own centroid.
 
-    This is `skew(geometry, xs, ys, unit, origin=geo.centroid(geometry, weighing_method=weighing_method))`,
-    see `skew` for `xs`, `ys` and `unit`,
+    This works like `skew(geometry, xs, ys, unit, origin=geo.centroid(geometry, weighing_method=weighing_method, on_row_error=on_row_error))`.
+    See `skew` for `xs`, `ys`, and `unit`,
     and `centroid` for where the centroid of a linestring or polygon is.
 
     {about_centroid_accepts}
@@ -616,8 +616,8 @@ def scale_about_centroid(
 ) -> pl.Expr:
     """Stretch every geometry away from (or towards) its own centroid.
 
-    This is `scale(geometry, xfact, yfact, zfact, origin=geo.centroid(geometry, weighing_method=weighing_method))`,
-    see `scale` for the factors,
+    This works like `scale(geometry, xfact, yfact, zfact, origin=geo.centroid(geometry, weighing_method=weighing_method, on_row_error=on_row_error))`.
+    See `scale` for the factors,
     and `centroid` for where the centroid of a linestring or polygon is.
 
     {about_centroid_accepts}

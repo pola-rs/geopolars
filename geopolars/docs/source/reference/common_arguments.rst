@@ -134,24 +134,23 @@ in `docs/source/user-guide/geo/concepts/crs.md`.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
   but otherwise you might end up with distances in degrees.
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
-- `distance_method="auto"` (default) looks at the CRS to switch between the other two modes.
-  It uses `"planar"` on anything that has a projected CRS, or no CRS at all,
-  and `"geodesic"` on any other CRS.
+- `distance_method="auto"` (default) looks at the CRS to switch between the other two modes,
+  depending on whether the expression measures something length-like or area-like.
+  Both use `"planar"` without a CRS.
   A CRS that is not defined on longitude/latitude, such as a geocentric one,
   has no ellipsoid to measure along, so it is refused at plan time unless `"planar"` is asked for.
-  A projected CRS made for measuring such as a UTM zone or a national grid like EPSG:28992
-  keeps distances to within about 0.1% inside its area of use,
-  so the faster planar distance is close enough there.
-  Others do not: Web Mercator (EPSG:3857) stretches distances by 1/cos(latitude),
-  about 1.6 times at 52°N.
-  Pass `distance_method="geodesic"` for such a CRS.
 
-`area` resolves `"auto"` differently.
-It only measures planar without a CRS or in an equal-area one (see `area`).
-
-`centroid` does not measure geodesically yet, so it defaults to `"planar"`.
-Its `"auto"` resolves as `length` does for a linestring, and as `area` does for a polygon.
-It refuses to measure geodesically at plan time.
+  - A length-like measurement uses `"planar"` in a projected CRS, and `"geodesic"` in any other.
+    A projected CRS made for measuring such as a UTM zone or a national grid like EPSG:28992
+    are specifically designed to make a planar approximation accurate,
+    keeping distances to within about 0.1% inside its area of use,
+    Others do not: for example, Web Mercator (EPSG:3857) stretches distances by 1/cos(latitude),
+    about 1.6 times at 52°N.
+    TODO: better choosing
+    Pass `distance_method="geodesic"` for such a CRS.
+  - An area-like measurement only uses `"planar"` in an equal-area CRS,
+    and `"geodesic"` in any other, projected ones included,
+    as a projection that keeps distances close need not keep areas close.
 
 .. _arg-allow_geographic:
 
