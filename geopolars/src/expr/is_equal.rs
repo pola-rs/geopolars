@@ -60,7 +60,8 @@ fn is_equal(inputs: &[Series], kwargs: IsEqualKwargs) -> PolarsResult<Series> {
         &DataType::Boolean,
         |a, b, pairing| {
             let equal = match pairing {
-                // Equality goes both ways, so it does not matter which side `one` came from.
+                // `are_equal` only takes a single geometry as `b`,
+                // which is fine as equality goes both ways.
                 Pairing::OneAgainstMany => are_equal(b, a),
                 Pairing::Pairwise | Pairing::ManyAgainstOne => are_equal(a, b),
             };

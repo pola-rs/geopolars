@@ -81,7 +81,10 @@ fn against_one_pairs(a: &Series, b: &Series) -> PolarsResult<GeometryPairs> {
 
 /// Runs `kernel` on every pair of chunks, and gives the result as a `dtype` column
 /// (see [storage_series]).
-/// A pair where either side has only nulls skips `kernel`, and becomes a chunk of only nulls.
+/// A pair where either side has only nulls skips `kernel` and becomes a chunk of only nulls,
+/// so this only suits an operation where a null on either side gives a null row.
+/// The single geometry of [Pairing::OneAgainstMany] or [Pairing::ManyAgainstOne]
+/// is therefore never null when `kernel` sees it.
 pub fn pairs_per_chunk(
     name: PlSmallStr,
     pairs: GeometryPairs,
