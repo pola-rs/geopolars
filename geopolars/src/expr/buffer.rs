@@ -13,7 +13,7 @@ use polars_arrow::array::Array;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::{describe, geometry_per_chunk, geometry_series, Geo};
+use crate::geoarrow::{describe, geometry_per_chunk, Geo};
 
 /// Used for Python `buffer`.
 /// The type of the buffers of a `dtype` column
@@ -140,18 +140,17 @@ pub(super) fn geometry_per_chunk_by_distance(
             kernel(rows, BufferDistance::Constant(distance))
         }),
         None => {
-            let storage = inputs[0].ext()?.storage().rechunk();
+            let geometries = inputs[0].rechunk();
             // Python broadcast the distances to one per geometry.
             let distances = inputs[1].rechunk();
             polars_ensure!(
-                distances.len() == storage.len(),
+                distances.len() == geometries.len(),
                 ShapeMismatch: "got {} geometries but {} distances",
-                storage.len(),
+                geometries.len(),
                 distances.len()
             );
             let distance = BufferDistance::PerRow(distances.f64()?.downcast_as_array());
-            let rows = storage.chunks()[0].as_ref();
-            geometry_series(inputs[0].name().clone(), geo, vec![kernel(rows, distance)?])
+            geometry_per_chunk(&geometries, geo, |rows| kernel(rows, distance))
         }
     }
 }
