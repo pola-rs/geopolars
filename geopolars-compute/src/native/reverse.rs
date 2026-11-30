@@ -25,8 +25,7 @@ use geopolars_views::{
 };
 use polars_arrow::offset::Offsets;
 
-use super::rings::offsets_of;
-use crate::utils::{copy_ranges, with_ranges_reversed};
+use crate::utils::{copy_ranges, offsets_of, with_ranges_reversed};
 
 /// `coords` with the exterior of each of `polygons` reversed,
 /// or every ring if `REVERSE_HOLES=true`.

@@ -36,9 +36,8 @@ use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::offset::OffsetsBuffer;
 
 use super::coordinate_selection::{selected_coords, which_are_not_selected, CoordinateSelection};
-use super::rings::offsets_of;
 use crate::passing::valid_rows_passing;
-use crate::utils::copy_ranges;
+use crate::utils::{copy_ranges, offsets_of};
 use crate::ShortLines;
 
 /// See `action` of `NonFinite` and `OutOfBounds` in Python.

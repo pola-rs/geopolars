@@ -4,8 +4,9 @@ use geopolars_views::{List, MultiLineStringArray, PolygonArray, ValidList};
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
 
-use super::rings::{offsets_of, polygons_with_added_holes};
+use super::rings::polygons_with_added_holes;
 use crate::inner_nulls::MaskedParts;
+use crate::utils::offsets_of;
 use crate::{EmptyPolygonExterior, GeoComputeError, GeoComputeResult, OnRowError};
 
 fn null_count(validity: &Option<Bitmap>) -> usize {

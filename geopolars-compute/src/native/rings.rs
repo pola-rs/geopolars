@@ -23,11 +23,10 @@ use geopolars_views::{
 };
 use polars_arrow::array::ListArray;
 use polars_arrow::bitmap::Bitmap;
-use polars_arrow::offset::{Offsets, OffsetsBuffer};
 
 use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
-use crate::utils::copy_ranges;
+use crate::utils::{copy_ranges, offsets_of};
 
 #[inline(always)]
 fn exterior_of(rings: Range<usize>) -> Range<usize> {
@@ -67,13 +66,6 @@ fn kept_rings_of_multi_polygons(
         .rows()
         .span(0..array.rows().len())
         .map(move |j| keep(polygons.range(j)))
-}
-
-/// Offsets of lists of lengths `lengths`.
-pub(super) fn offsets_of(lengths: impl Iterator<Item = usize>) -> OffsetsBuffer<i64> {
-    Offsets::try_from_lengths(lengths)
-        .expect("no more items than the input")
-        .into()
 }
 
 /// One linestring per item of `kept` (a single ring or none),

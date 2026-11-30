@@ -37,8 +37,7 @@ use std::cmp::Ordering;
 use std::ops::Range;
 
 use super::is_valid::is_closed_or_empty;
-use super::rings::offsets_of;
-use crate::utils::{copy_ranges, gathered, with_null_at};
+use crate::utils::{copy_ranges, gathered, offsets_of, with_null_at};
 use crate::{row_or_null, GeoComputeError, GeoComputeResult, OnRowError};
 use geopolars_views::{
     LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,

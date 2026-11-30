@@ -7,6 +7,14 @@ use geopolars_views::output::succeeded;
 use geopolars_views::{List, ValidCoords};
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
+use polars_arrow::offset::{Offsets, OffsetsBuffer};
+
+/// Builds the offsets of a list array from the length of each list, starting at zero.
+pub(crate) fn offsets_of(lengths: impl Iterator<Item = usize>) -> OffsetsBuffer<i64> {
+    Offsets::try_from_lengths(lengths)
+        .unwrap_or_else(|_| unreachable!("no more items than the input"))
+        .into()
+}
 
 /// Copies the coordinates into new buffers, reversing each of `ranges`.
 /// `ranges` is iterated once per axis.
