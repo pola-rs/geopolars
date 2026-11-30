@@ -1,10 +1,12 @@
 //! What PROJ knows about a CRS:
 //! the longitude/latitude CRS behind it and its ellipsoid, its bounds,
+//! where it is meant to be used ([area_of_use]),
 //! whether it is equal-area, and whether it keeps distances ([keeps_distances]).
 //!
 //! The `proj` crate only exposes transformations,
 //! so we interface directly through `proj-sys`.
 
+mod area_of_use;
 mod keeps_distances;
 
 use std::ffi::{CStr, CString};
@@ -19,9 +21,9 @@ use proj_sys::{
     proj_context_errno_string, proj_coordoperation_get_method_info, proj_create,
     proj_create_crs_to_crs_from_pj, proj_crs_get_coordinate_system, proj_crs_get_coordoperation,
     proj_crs_get_geodetic_crs, proj_crs_get_sub_crs, proj_cs_get_axis_count, proj_cs_get_axis_info,
-    proj_cs_get_type, proj_destroy, proj_ellipsoid_get_parameters, proj_get_area_of_use,
-    proj_get_ellipsoid, proj_get_type, proj_normalize_for_visualization, proj_trans_bounds, PJ,
-    PJ_CONTEXT, PJ_COORDINATE_SYSTEM_TYPE_PJ_CS_TYPE_ELLIPSOIDAL, PJ_DIRECTION_PJ_FWD,
+    proj_cs_get_type, proj_destroy, proj_ellipsoid_get_parameters, proj_get_ellipsoid,
+    proj_get_type, proj_normalize_for_visualization, proj_trans_bounds, PJ, PJ_CONTEXT,
+    PJ_COORDINATE_SYSTEM_TYPE_PJ_CS_TYPE_ELLIPSOIDAL, PJ_DIRECTION_PJ_FWD,
     PJ_TYPE_PJ_TYPE_COMPOUND_CRS, PJ_TYPE_PJ_TYPE_GEOGRAPHIC_2D_CRS,
     PJ_TYPE_PJ_TYPE_GEOGRAPHIC_3D_CRS, PJ_TYPE_PJ_TYPE_PROJECTED_CRS,
 };
@@ -354,45 +356,6 @@ impl Context {
             return Ok(1.0);
         }
         self.unit_factor(&cs, 0, name)
-    }
-
-    /// Where PROJ says `crs` is meant to be used, as `[west, south, east, north]` in degrees.
-    /// `west` is greater than `east` for an area across the antimeridian.
-    ///
-    /// A compound CRS put together on the fly, such as `EPSG:3857+5773`, has no area of its own,
-    /// so it takes the one of its horizontal part.
-    ///
-    /// # Safety
-    /// `crs` must be a CRS created in this context.
-    unsafe fn area_of_use_degrees(
-        &self,
-        crs: &Object<'_>,
-        name: &str,
-    ) -> PolarsResult<Option<[f64; 4]>> {
-        if let Some(area) = self.own_area_of_use_degrees(crs) {
-            return Ok(Some(area));
-        }
-        match self.horizontal(crs, name)? {
-            Horizontal::Part(horizontal) => Ok(self.own_area_of_use_degrees(&horizontal)),
-            Horizontal::Whole(_) => Ok(None),
-        }
-    }
-
-    /// # Safety
-    /// `crs` must be a CRS created in this context.
-    unsafe fn own_area_of_use_degrees(&self, crs: &Object<'_>) -> Option<[f64; 4]> {
-        let (mut west, mut south, mut east, mut north) = (0.0, 0.0, 0.0, 0.0);
-        let known = proj_get_area_of_use(
-            self.0,
-            crs.0,
-            &mut west,
-            &mut south,
-            &mut east,
-            &mut north,
-            ptr::null_mut(),
-        );
-        // PROJ fills in -1000 for what it does not know.
-        (known != 0 && west != -1000.0).then_some([west, south, east, north])
     }
 
     /// The part of `crs` that holds `x` and `y`:

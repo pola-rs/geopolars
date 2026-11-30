@@ -148,8 +148,10 @@ in `docs/source/geo/concepts/crs.md`.
     so it makes sense to do use those planar as it is much faster.
     Something like web Mercator (EPSG:3857) is not, as it stretches distances by 1/cos(latitude),
     about 1.6 times at 52°N.
-    A projected CRS that PROJ knows no area of use for, such as one from a PROJ string,
-    is taken to keep distances.
+    A projected CRS written without an area of use (as in WKT1 or a PROJ string)
+    tries to match it with equivalents that do have one in the PROJ database.
+    One that PROJ cannot identify is taken to keep distances
+    (then you're probably using your own projection, which you have made for this purpose)
   - An area-like measurement only uses `"planar"` in an equal-area CRS,
     and `"geodesic"` in any other.
     That includes a projected CRS that keeps distances, as it need not keep areas close.

@@ -22,7 +22,7 @@ static KEEPS_DISTANCES: SharedCache<String, bool> = SharedCache::new();
 
 /// Whether `crs` is projected so that distances on its plane are close to those on the ellipsoid
 /// (within [DISTANCE_TOLERANCE]) everywhere in its area of use.
-/// A projected CRS without a known area of use is taken to keep its distances.
+/// if none found, set to keep distance.
 ///
 /// `crs` is anything PROJ accepts.
 pub fn keeps_distances(crs: &str) -> PolarsResult<bool> {

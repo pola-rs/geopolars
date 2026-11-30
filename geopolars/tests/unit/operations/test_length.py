@@ -26,6 +26,38 @@ from tests.unit.conftest import XY, Dimension
 
 WGS84 = "EPSG:4326"
 UNIT_SPHERE = "+proj=longlat +R=1 +type=crs"
+# Web Mercator (EPSG:3857) as GDAL and ESRI write it in WKT1, which has no area of use.
+WEB_MERCATOR_WKT1_GDAL = (
+    'PROJCS["WGS 84 / Pseudo-Mercator",GEOGCS["WGS 84",DATUM["WGS_1984",'
+    'SPHEROID["WGS 84",6378137,298.257223563,AUTHORITY["EPSG","7030"]],'
+    'AUTHORITY["EPSG","6326"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
+    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4326"]],'
+    'PROJECTION["Mercator_1SP"],PARAMETER["central_meridian",0],PARAMETER["scale_factor",1],'
+    'PARAMETER["false_easting",0],PARAMETER["false_northing",0],'
+    'UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Easting",EAST],AXIS["Northing",NORTH],'
+    'AUTHORITY["EPSG","3857"]]'
+)
+WEB_MERCATOR_WKT1_ESRI = (
+    'PROJCS["WGS_1984_Web_Mercator_Auxiliary_Sphere",GEOGCS["GCS_WGS_1984",'
+    'DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],'
+    'PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]],'
+    'PROJECTION["Mercator_Auxiliary_Sphere"],PARAMETER["False_Easting",0.0],'
+    'PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",0.0],'
+    'PARAMETER["Standard_Parallel_1",0.0],PARAMETER["Auxiliary_Sphere_Type",0.0],'
+    'UNIT["Meter",1.0]]'
+)
+# LAEA Europe (EPSG:3035) as GDAL writes it, which PROJ only identifies by its `AUTHORITY`.
+LAEA_EUROPE_WKT1_GDAL = (
+    'PROJCS["ETRS89-extended / LAEA Europe",GEOGCS["ETRS89",'
+    'DATUM["European_Terrestrial_Reference_System_1989",'
+    'SPHEROID["GRS 1980",6378137,298.257222101,AUTHORITY["EPSG","7019"]],'
+    'AUTHORITY["EPSG","6258"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
+    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4258"]],'
+    'PROJECTION["Lambert_Azimuthal_Equal_Area"],PARAMETER["latitude_of_center",52],'
+    'PARAMETER["longitude_of_center",10],PARAMETER["false_easting",4321000],'
+    'PARAMETER["false_northing",3210000],UNIT["metre",1,AUTHORITY["EPSG","9001"]],'
+    'AUTHORITY["EPSG","3035"]]'
+)
 NEW_YORK = (-74.006, 40.7128)
 LONDON = (-0.1278, 51.5074)
 
@@ -430,12 +462,30 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
 
 @pytest.mark.parametrize(
     "crs",
-    ["EPSG:3857", "ESRI:54009", "EPSG:3857+5773"],
-    ids=["mercator", "mollweide", "mercator-with-heights"],
+    [
+        "EPSG:3857",
+        "ESRI:54009",
+        "EPSG:3857+5773",
+        WEB_MERCATOR_WKT1_GDAL,
+        WEB_MERCATOR_WKT1_ESRI,
+        "+proj=merc +type=crs",
+        LAEA_EUROPE_WKT1_GDAL,
+    ],
+    ids=[
+        "mercator",
+        "mollweide",
+        "mercator-with-heights",
+        "mercator-wkt1-gdal",
+        "mercator-wkt1-esri",
+        "mercator-proj-string",
+        "laea-europe-wkt1-gdal",
+    ],
 )
 def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> None:
     """Mollweide keeps areas, but not distances.
-    PROJ knows the area of use of Mercator with heights only from its horizontal part.
+    PROJ knows the area of use of Mercator with heights only from its horizontal part,
+    and that of the WKT1 and PROJ string ones only from the database
+    (EPSG:3857, World Mercator EPSG:3395, and EPSG:3035).
     """
     df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
 
@@ -443,10 +493,13 @@ def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> 
     assert _lengths(df) != _lengths(df, "planar")
 
 
-def test_auto_measures_a_projected_crs_without_an_area_of_use_on_the_plane() -> None:
-    df = _lines([[(0.0, 0.0), (0.0, 4_000_000.0)]], crs="+proj=merc +type=crs")
+def test_auto_measures_a_projected_crs_proj_cannot_identify_on_the_plane() -> None:
+    """Without an area of use, there is nowhere to check how it stretches distances."""
+    crs = "+proj=tmerc +lon_0=5 +k=0.9996 +x_0=500000 +type=crs"
+    df = _lines([[(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]], crs=crs)
 
     assert _lengths(df) == _lengths(df, "planar")
+    assert _lengths(df) != _lengths(df, "geodesic")
 
 
 def test_planar_ignores_the_crs() -> None:

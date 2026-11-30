@@ -23,6 +23,15 @@ from geopolars.datatypes import (
 
 WGS84 = "EPSG:4326"
 UTM31N = "EPSG:32631"
+# UTM zone 31N as ESRI writes it in WKT1, which has no area of use.
+UTM31N_WKT1_ESRI = (
+    'PROJCS["WGS_1984_UTM_Zone_31N",GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",'
+    'SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],'
+    'UNIT["Degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],'
+    'PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",0.0],'
+    'PARAMETER["Central_Meridian",3.0],PARAMETER["Scale_Factor",0.9996],'
+    'PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]'
+)
 # NTF (Paris): latitude first, in grads.
 NTF_PARIS = "EPSG:4807"
 
@@ -224,6 +233,15 @@ def test_a_compound_crs_takes_the_area_of_use_of_its_horizontal_part() -> None:
     points = _line((5, 52), (-100, 40))
 
     out = _fix(PointXY(crs="EPSG:4258+5773"), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
+def test_a_crs_without_an_area_of_use_takes_the_one_it_is_identified_as() -> None:
+    """PROJ identifies this UTM zone 31N as EPSG:32631, which runs from 0°E to 6°E."""
+    points = _line((500_000, 5_000_000), (2_000_000, 5_000_000))
+
+    out = _fix(PointXY(crs=UTM31N_WKT1_ESRI), *points, crs_bounds="area_of_use")
 
     assert out == [points[0], _EMPTY]
 
