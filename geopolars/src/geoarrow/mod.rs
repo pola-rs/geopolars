@@ -21,6 +21,7 @@ use std::sync::Arc;
 
 use geopolars_views::{GeoDimension, GeometryArray, Kind};
 use polars::prelude::*;
+use polars_arrow::array::{new_null_array, Array};
 use polars_core::datatypes::extension::{register_extension_type, ExtensionTypeInstance};
 
 use bbox::BoxFactory;
@@ -102,18 +103,20 @@ pub fn geometry_series(
 ) -> PolarsResult<Series> {
     let chunks = chunks
         .into_iter()
-        .map(|chunk| {
-            polars_ensure!(
-                (chunk.kind(), chunk.dim()) == (geo.kind(), geo.dim()),
-                ComputeError: "the kernel gave `{}[{}]`, but `{}[{}]` was planned",
-                chunk.kind().display(), chunk.dim().tag(), geo.kind().display(), geo.dim().tag()
-            );
-            Ok(chunk.into_storage())
-        })
+        .map(|chunk| storage_of_planned_geometry(chunk, &geo))
         .collect::<PolarsResult<Vec<_>>>()?;
     // SAFETY: every chunk is of `geo`'s kind and dimension,
     // and `into_storage` gives exactly the storage of those.
     Ok(unsafe { Series::from_chunks_and_dtype_unchecked(name, chunks, &geo.dtype()) })
+}
+
+fn storage_of_planned_geometry(chunk: GeometryArray, geo: &Geo) -> PolarsResult<ArrayRef> {
+    polars_ensure!(
+        (chunk.kind(), chunk.dim()) == (geo.kind(), geo.dim()),
+        ComputeError: "the kernel gave `{}[{}]`, but `{}[{}]` was planned",
+        chunk.kind().display(), chunk.dim().tag(), geo.kind().display(), geo.dim().tag()
+    );
+    Ok(chunk.into_storage())
 }
 
 /// Turns the chunks of storage a kernel gave back into a `dtype` column,
@@ -135,6 +138,39 @@ pub fn storage_series(
     }
     // SAFETY: every chunk is the storage of `dtype`.
     Ok(unsafe { Series::from_chunks_and_dtype_unchecked(name, chunks, dtype) })
+}
+
+/// Runs `kernel` on every chunk of a geometry column's storage,
+/// and gives the result as a `dtype` column (see [storage_series]).
+/// A chunk of only nulls skips `kernel`, and becomes a chunk of only nulls.
+pub fn per_chunk(
+    geometries: &Series,
+    dtype: &DataType,
+    mut kernel: impl FnMut(&dyn Array) -> PolarsResult<ArrayRef>,
+) -> PolarsResult<Series> {
+    let null_dtype = storage_of(dtype).to_arrow(CompatLevel::newest());
+    let chunks = (geometries.ext()?.storage().chunks().iter())
+        .map(|chunk| {
+            if chunk.null_count() == chunk.len() {
+                Ok(new_null_array(null_dtype.clone(), chunk.len()))
+            } else {
+                kernel(chunk.as_ref())
+            }
+        })
+        .collect::<PolarsResult<Vec<_>>>()?;
+    storage_series(geometries.name().clone(), chunks, dtype)
+}
+
+/// [per_chunk] for a kernel that gives `geo` geometries.
+/// Errors like [geometry_series] if a chunk is of another kind or dimension.
+pub fn geometry_per_chunk(
+    geometries: &Series,
+    geo: Geo,
+    mut kernel: impl FnMut(&dyn Array) -> PolarsResult<GeometryArray>,
+) -> PolarsResult<Series> {
+    per_chunk(geometries, &geo.clone().dtype(), |chunk| {
+        storage_of_planned_geometry(kernel(chunk)?, &geo)
+    })
 }
 
 /// `dtype` with every extension type replaced by its storage.

@@ -6,7 +6,7 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::{describe, geometry_series};
+use crate::geoarrow::{describe, geometry_per_chunk};
 
 /// The keyword arguments of the Python `reverse`.
 #[derive(Debug, Deserialize)]
@@ -28,14 +28,8 @@ fn kernel_output_type_reverse(
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_reverse)]
 fn reverse(inputs: &[Series], kwargs: ReverseKwargs) -> PolarsResult<Series> {
     let kind = NestedKind::new("reverse", describe(inputs[0].dtype())?.kind)?;
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| {
-            geopolars_core::reverse(chunk.as_ref(), kind, kwargs.reverse_holes, kwargs.nested)
-        })
-        .collect::<PolarsResult<_>>()?;
     let geo = describe(inputs[0].dtype())?.geo();
-    geometry_series(inputs[0].name().clone(), geo, chunks)
+    geometry_per_chunk(&inputs[0], geo, |chunk| {
+        geopolars_core::reverse(chunk, kind, kwargs.reverse_holes, kwargs.nested)
+    })
 }

@@ -9,7 +9,7 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::{describe, geometry_series, Geo};
+use crate::geoarrow::{describe, geometry_per_chunk, Geo};
 
 /// The type of the simplified geometries of a `dtype` column, as the Python `simplify` gives it.
 /// Also gives the input's kind.
@@ -58,20 +58,14 @@ fn simplify(inputs: &[Series], kwargs: SimplifyKwargs) -> PolarsResult<Series> {
         on_row_error,
         early_coord_check,
     } = kwargs;
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| {
-            geopolars_core::simplify(
-                chunk.as_ref(),
-                kind,
-                tolerance,
-                preserve_topology,
-                on_row_error,
-                early_coord_check,
-            )
-        })
-        .collect::<PolarsResult<_>>()?;
-    geometry_series(inputs[0].name().clone(), simplified, chunks)
+    geometry_per_chunk(&inputs[0], simplified, |chunk| {
+        geopolars_core::simplify(
+            chunk,
+            kind,
+            tolerance,
+            preserve_topology,
+            on_row_error,
+            early_coord_check,
+        )
+    })
 }

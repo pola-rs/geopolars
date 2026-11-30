@@ -13,7 +13,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::cache::{SharedCache, ThreadCache};
-use crate::geoarrow::{describe, geometry_series, Geo};
+use crate::geoarrow::{describe, geometry_per_chunk, Geo};
 use crate::proj::specifies_z;
 
 /// The keyword arguments of the Python `to_crs`.
@@ -145,12 +145,8 @@ fn to_crs(inputs: &[Series], kwargs: ToCrsKwargs) -> PolarsResult<Series> {
     let cached = transformation(inputs[0].dtype(), &kwargs.to)?;
     let z = reprojects_z(inputs[0].dtype(), &kwargs, &cached)?;
 
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| reproject(chunk.as_ref(), geo.kind, &cached.transformation, z))
-        .collect::<PolarsResult<_>>()?;
     let reprojected = reprojected_geometry_type(inputs[0].dtype(), &kwargs.to)?;
-    geometry_series(storage.name().clone(), reprojected, chunks)
+    geometry_per_chunk(&inputs[0], reprojected, |chunk| {
+        reproject(chunk, geo.kind, &cached.transformation, z)
+    })
 }

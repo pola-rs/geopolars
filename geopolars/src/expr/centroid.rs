@@ -11,7 +11,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::common_arguments::OnRowErrorDef;
-use crate::geoarrow::{describe, geometry_series, Geo};
+use crate::geoarrow::{describe, geometry_per_chunk, Geo};
 
 #[derive(Deserialize)]
 #[serde(remote = "CentroidWeighing", rename_all = "snake_case")]
@@ -57,19 +57,13 @@ fn kernel_output_type_centroid(
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_centroid)]
 fn centroid(inputs: &[Series], kwargs: CentroidKwargs) -> PolarsResult<Series> {
     let (point, kind) = centroid_of(inputs[0].dtype())?;
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| {
-            centroids(
-                chunk.as_ref(),
-                kind,
-                kwargs.weighing_method,
-                kwargs.anchor,
-                kwargs.on_row_error,
-            )
-        })
-        .collect::<PolarsResult<Vec<_>>>()?;
-    geometry_series(inputs[0].name().clone(), point, chunks)
+    geometry_per_chunk(&inputs[0], point, |chunk| {
+        centroids(
+            chunk,
+            kind,
+            kwargs.weighing_method,
+            kwargs.anchor,
+            kwargs.on_row_error,
+        )
+    })
 }

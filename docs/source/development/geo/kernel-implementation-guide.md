@@ -249,13 +249,19 @@ One such example would be for "`early_coord_check`"
 
 ## Nulls
 
-Before doing any work, a kernel must first check for two special conditions for an all-null result:
+A kernel needs no early exit for a chunk of only nulls.
+The plugin's `per_chunk` and `geometry_per_chunk` (in `src/geoarrow/mod.rs`) skip the kernel for such a chunk,
+and give a chunk of only nulls instead.
+Every expression over a single geometry column must therefore run its kernels through one of them.
+Some expressions do not:
+those that aggregate (`total_bounds`),
+those that take an argument column (`add_holes`, or `buffer` with a distance per row),
+and those that take something other than one geometry column (constructors, `join_line_strings`, `distance`).
+Their kernels still give the right result for such a chunk, only more slowly,
+as a kernel handles a null row like any other (see "Values under a null" below).
 
-- if there are no nulls (`null_count() == 0`), then it may take a faster path
-  where it does not need to check for nulls internally (`ALL_VALID` const generic dispatch).
-- if there are only nulls (`null_count == len()`), then it can simply directly return itself unchanged.
-
-This is for most kernels, but there may of course be exceptions!
+A kernel may take a faster path when there are no nulls (`null_count() == 0`),
+where it does not check for nulls internally (`ALL_VALID` const generic dispatch).
 
 A resulting row is null in only three cases:
 

@@ -10,7 +10,7 @@ use serde::Deserialize;
 
 use super::distance::{geodesic_metric_of, DistanceMethod};
 use crate::common_arguments::{EarlyCoordCheckDef, OnOutOfBoundsDef, OnRowErrorDef};
-use crate::geoarrow::describe;
+use crate::geoarrow::{describe, per_chunk};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -58,17 +58,16 @@ fn area_with_metric(
     kwargs: &AreaKwargs,
 ) -> PolarsResult<Series> {
     let kind = PolygonKind::new("area", describe(geometries.dtype())?.kind)?;
-    let storage = geometries.ext()?.storage();
-    let chunks = storage.chunks().iter().map(|chunk| {
-        areas(
-            chunk.as_ref(),
+    per_chunk(geometries, &DataType::Float64, |chunk| {
+        Ok(areas(
+            chunk,
             kind,
             metric,
             kwargs.on_row_error,
             kwargs.early_coord_check,
             kwargs.bounds,
             kwargs.on_out_of_bounds,
-        )
-    });
-    Ok(Float64Chunked::try_from_chunk_iter(geometries.name().clone(), chunks)?.into_series())
+        )?
+        .boxed())
+    })
 }

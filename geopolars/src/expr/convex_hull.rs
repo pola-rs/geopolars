@@ -11,7 +11,7 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::{describe, geometry_series, Geo};
+use crate::geoarrow::{describe, geometry_per_chunk, Geo};
 
 /// The type of the convex hulls of a `dtype` column, as the Python `convex_hull` gives it.
 /// Also gives the input's kind.
@@ -52,20 +52,14 @@ pub struct ConvexHullKwargs {
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_convex_hull)]
 fn convex_hull(inputs: &[Series], kwargs: ConvexHullKwargs) -> PolarsResult<Series> {
     let (hull, kind) = hull_type(inputs[0].dtype())?;
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| {
-            convex_hulls(
-                chunk.as_ref(),
-                kind,
-                kwargs.on_row_error,
-                kwargs.new_ring_orientation,
-                kwargs.new_holes,
-                kwargs.early_coord_check,
-            )
-        })
-        .collect::<PolarsResult<_>>()?;
-    geometry_series(inputs[0].name().clone(), hull, chunks)
+    geometry_per_chunk(&inputs[0], hull, |chunk| {
+        convex_hulls(
+            chunk,
+            kind,
+            kwargs.on_row_error,
+            kwargs.new_ring_orientation,
+            kwargs.new_holes,
+            kwargs.early_coord_check,
+        )
+    })
 }

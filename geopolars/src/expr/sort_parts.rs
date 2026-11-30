@@ -9,7 +9,7 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::{describe, geometry_series};
+use crate::geoarrow::{describe, geometry_per_chunk};
 
 /// `rings` of the Python `sort_parts`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -46,12 +46,8 @@ fn sort_parts(inputs: &[Series], kwargs: SortPartsKwargs) -> PolarsResult<Series
         rotate_rings: kwargs.rings == RingsKwarg::Rotate,
         on_row_error: kwargs.on_row_error,
     };
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| geopolars_core::sort_parts(chunk.as_ref(), kind, options))
-        .collect::<PolarsResult<_>>()?;
     let geo = describe(inputs[0].dtype())?.geo();
-    geometry_series(inputs[0].name().clone(), geo, chunks)
+    geometry_per_chunk(&inputs[0], geo, |chunk| {
+        geopolars_core::sort_parts(chunk, kind, options)
+    })
 }

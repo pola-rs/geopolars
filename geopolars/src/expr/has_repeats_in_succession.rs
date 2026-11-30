@@ -7,7 +7,7 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::describe;
+use crate::geoarrow::{describe, per_chunk};
 
 /// The keyword arguments of the Python `has_repeats_in_succession`.
 #[derive(Debug, Deserialize)]
@@ -36,15 +36,14 @@ fn has_repeats_in_succession(
     let geometries = &inputs[0];
     let kind = describe(geometries.dtype())?.kind;
     let coincidence = Coincidence::new(kwargs.abs_tol, kwargs.rel_tol);
-    let storage = geometries.ext()?.storage();
-    let chunks = storage.chunks().iter().map(|chunk| {
-        have_repeats_in_succession(
-            chunk.as_ref(),
+    per_chunk(geometries, &DataType::Boolean, |chunk| {
+        Ok(have_repeats_in_succession(
+            chunk,
             kind,
             coincidence,
             kwargs.include_z,
             kwargs.include_m,
-        )
-    });
-    Ok(BooleanChunked::try_from_chunk_iter(geometries.name().clone(), chunks)?.into_series())
+        )?
+        .boxed())
+    })
 }

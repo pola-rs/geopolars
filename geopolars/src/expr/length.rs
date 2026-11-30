@@ -11,7 +11,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use super::distance::{geodesic_metric_of, DistanceMethod};
-use crate::geoarrow::describe;
+use crate::geoarrow::{describe, per_chunk};
 
 /// The keyword arguments of the Python `length`.
 #[derive(Debug, Deserialize)]
@@ -43,12 +43,9 @@ fn measure(
     ignore_nan: bool,
 ) -> PolarsResult<Series> {
     let kind = LineKind::new("length", describe(geometries.dtype())?.kind)?;
-    let storage = geometries.ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| lengths(chunk.as_ref(), kind, metric, ignore_nan));
-    Ok(Float64Chunked::try_from_chunk_iter(geometries.name().clone(), chunks)?.into_series())
+    per_chunk(geometries, &DataType::Float64, |chunk| {
+        Ok(lengths(chunk, kind, metric, ignore_nan)?.boxed())
+    })
 }
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_length)]
