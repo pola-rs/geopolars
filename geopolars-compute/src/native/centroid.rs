@@ -126,6 +126,16 @@ impl<const Z: bool, const M: bool> Moment<Z, M> {
     }
 
     #[inline(always)]
+    fn add_scaled(&mut self, scale: f64, other: &Self) {
+        for k in 0..4 {
+            if has_axis::<Z, M>(k) {
+                self.sum[k] += scale * other.sum[k];
+            }
+        }
+        self.weight += scale * other.weight;
+    }
+
+    #[inline(always)]
     fn add_relative_to(&mut self, base: [f64; 4], relative: &Self) {
         for k in 0..4 {
             if has_axis::<Z, M>(k) {
@@ -247,11 +257,13 @@ const fn depends_on_anchor<const MEASURE_Z: bool>(k: usize) -> bool {
 }
 
 /// The triangles a ring fans out into, summed before they are projected onto a plane.
-struct RingFan {
-    /// Σ n, twice the vector area of the ring, of which the footprint only sums the z.
-    normal: [f64; 3],
-    /// Σ n[j] * (the sum of the corners)[k], for `j` in x, y, z and `k` in x, y, z, m.
-    moment: [[f64; 4]; 3],
+/// Moment `j` weighs the sum of the corners of each triangle by component `j` of its cross product.
+/// Their weights add up to twice the vector area of the ring, of which the footprint only sums the z.
+type RingFan<const Z: bool, const M: bool> = [Moment<Z, M>; 3];
+
+#[inline(always)]
+fn fan_normal<const Z: bool, const M: bool>(fan: &RingFan<Z, M>) -> [f64; 3] {
+    fan.each_ref().map(|moment| moment.weight)
 }
 
 /// Fans `ring` out from its anchor, as a [RingFan] relative to `base`.
@@ -259,11 +271,8 @@ struct RingFan {
 fn ring_fan<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR: u8>(
     ring: &ScalarLineString,
     base: [f64; 4],
-) -> RingFan {
-    let mut fan = RingFan {
-        normal: [0.0; 3],
-        moment: [[0.0; 4]; 3],
-    };
+) -> RingFan<Z, M> {
+    let mut fan = [Moment::ZERO; 3];
     let mut coordinates = ring
         .coordinates::<Z, M>()
         .map(|q| relative_to::<Z, M>(q, base));
@@ -287,21 +296,17 @@ fn ring_fan<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR: u
         if Z || M {
             anchor.add_edge(d_p, d_q, planar_segment_length::<MEASURE_Z>);
         }
+        let corners: [f64; 4] = std::array::from_fn(|k| d_p[k] + d_q[k]);
         for j in 0..3 {
             if has_normal_axis::<MEASURE_Z>(j) {
-                fan.normal[j] += n[j];
+                fan[j].add(n[j], corners);
             }
-            for k in 0..4 {
-                if !has_axis::<Z, M>(k) {
-                    continue;
-                }
-                let corners = d_p[k] + d_q[k];
-                if has_normal_axis::<MEASURE_Z>(j) {
-                    fan.moment[j][k] += n[j] * corners;
-                }
-                // On the footprint, moving the z of the normal only needs the edge moment along x and y.
-                if depends_on_anchor::<MEASURE_Z>(k) && (MEASURE_Z || j < 2) {
-                    edge_moment[j][k] += (d_q[j] - d_p[j]) * corners;
+            // On the footprint, moving the z of the normal only needs the edge moment along x and y.
+            if MEASURE_Z || j < 2 {
+                for k in 0..4 {
+                    if has_axis::<Z, M>(k) && depends_on_anchor::<MEASURE_Z>(k) {
+                        edge_moment[j][k] += (d_q[j] - d_p[j]) * corners[k];
+                    }
                 }
             }
         }
@@ -318,7 +323,7 @@ fn ring_fan<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR: u
             let shift = cross(xyz(c), edge_moment_k);
             for j in 0..3 {
                 if has_normal_axis::<MEASURE_Z>(j) {
-                    fan.moment[j][k] += c[k] * fan.normal[j] - shift[j];
+                    fan[j].sum[k] += c[k] * fan[j].weight - shift[j];
                 }
             }
         }
@@ -338,30 +343,30 @@ fn add_polygon<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR
         return;
     };
     let mut fan = ring_fan::<Z, M, MEASURE_Z, ANCHOR>(&exterior, base);
-    let exterior_normal = fan.normal;
+    let exterior_normal = fan_normal(&fan);
     for hole in rings {
         let hole = ring_fan::<Z, M, MEASURE_Z, ANCHOR>(&hole, base);
         // The hole is taken out whichever way it winds.
         // Against an exterior without area, it is taken out as it winds.
-        let sign = if dot(hole.normal, exterior_normal) < 0.0 {
+        let sign = if dot(fan_normal(&hole), exterior_normal) < 0.0 {
             -1.0
         } else {
             1.0
         };
         for j in 0..3 {
-            fan.normal[j] -= sign * hole.normal[j];
-            for k in 0..4 {
-                fan.moment[j][k] -= sign * hole.moment[j][k];
+            if has_normal_axis::<MEASURE_Z>(j) {
+                fan[j].add_scaled(-sign, &hole[j]);
             }
         }
     }
     // The polygon is measured on the plane facing along its vector area,
     // which is the x/y plane for the footprint.
     // A triangle's area on that plane is `n · normal / (2 |normal|)`, at the mean of its corners.
+    let normal = fan_normal(&fan);
     let length = if MEASURE_Z {
-        norm(fan.normal)
+        norm(normal)
     } else {
-        fan.normal[2].abs()
+        normal[2].abs()
     };
     // Normalising before projecting keeps the sums from also scaling with the area, so they underflow later.
     // A polygon without area is projected onto zero instead,
@@ -369,7 +374,7 @@ fn add_polygon<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR
     let unit = if length == 0.0 {
         [0.0; 3]
     } else {
-        fan.normal.map(|n| n / length)
+        normal.map(|n| n / length)
     };
     // Holes that take out more than the exterior flip the normal.
     // An exterior without area faces nowhere, so any hole with area takes out more than it holds.
@@ -384,7 +389,7 @@ fn add_polygon<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR
         if has_axis::<Z, M>(k) {
             let along_normal: f64 = (0..3)
                 .filter(|&j| has_normal_axis::<MEASURE_Z>(j))
-                .map(|j| unit[j] * fan.moment[j][k])
+                .map(|j| unit[j] * fan[j].sum[k])
                 .sum();
             relative.sum[k] = sign * along_normal / 6.0;
         }
