@@ -1267,7 +1267,7 @@ def test_auto_is_refused_in_a_geographic_crs(kind: str) -> None:
         _centroid_by(df, "auto")
 
 
-def test_auto_measures_a_line_planar_in_a_projected_crs() -> None:
+def test_auto_measures_a_line_planar_in_a_projected_crs_that_keeps_distances() -> None:
     df = _sample_in_crs("line", _UTM_31N)
 
     assert _centroid_by(df, "auto") == _centroid_by(df, "planar")

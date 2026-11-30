@@ -139,9 +139,10 @@ def area(
 
     {crs_without_ellipsoid}
 
-    The default, `distance_method="auto"`, only measures `"planar"` where the plane keeps areas, as that is cheaper than `"geodesic"`.
-    see :ref:`distance_method <arg-distance_method>` on the Common arguments page.
-
+    The default, `distance_method="auto"`, measures `"planar"` without a CRS or in an equal-area CRS,
+    as that is cheaper than `"geodesic"`.
+    It measures any other CRS `"geodesic"`, a UTM zone included.
+    See :ref:`distance_method <arg-distance_method>` on the Common arguments page.
 
     A hole is always subtracted from the exterior, whichever way their rings wind.
     A multipolygon gets the sum of the areas of its polygons.

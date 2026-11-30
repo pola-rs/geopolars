@@ -89,8 +89,11 @@ def distance(
     `"geodesic"`       along the CRS's ellipsoid  CRS units
     =================  =========================  ================
 
-    The default, `distance_method="auto"`, measures points without a CRS `"planar"`.
-    See :ref:`distance_method <arg-distance_method>` on the Common arguments page for more details.
+    The default, `distance_method="auto"`, measures `"planar"` without a CRS,
+    or in a projected CRS that keeps distances (such as a UTM zone, but not Web Mercator).
+    It measures points in any other CRS `"geodesic"`.
+    See :ref:`distance_method <arg-distance_method>` on the Common arguments page
+    for when a CRS keeps distances.
     {crs_without_ellipsoid}
     **Planar** ignores the CRS.
     For longitude/latitude, it therefore comes out in degrees,
@@ -102,9 +105,8 @@ def distance(
     or in metres when those are degrees.
     Points without a CRS have no ellipsoid, so `"geodesic"` refuses them.
 
-    Geometries need to be in the same CRS to be able to be compared.
-    If they are in different CRSes, or only one has a CRS, they need to be reprojected (using `to_crs`) first.
-    TODO: shared doc^
+    {same_crs_pair}
+    Bring one onto the CRS of the other with `to_crs`, or declare a missing one with `set_crs`.
 
     When both points have a `z`, the difference in height counts too:
     the distance is `sqrt(d² + Δz²)`, with `d` the distance above.

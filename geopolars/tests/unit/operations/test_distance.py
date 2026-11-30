@@ -1,4 +1,4 @@
-"""How far apart two points are: on the plane without a CRS or in a projected one,
+"""How far apart two points are: on the plane without a CRS or in a CRS that keeps distances,
 along the ellipsoid in any other."""
 
 from __future__ import annotations
@@ -232,7 +232,7 @@ def test_a_projected_crs_is_measured_on_its_own_ellipsoid() -> None:
     assert got == pytest.approx(expected, abs=1e-3)
 
 
-def test_auto_measures_a_projected_crs_on_the_plane() -> None:
+def test_auto_measures_a_crs_made_for_measuring_on_the_plane() -> None:
     amsterdam, utrecht = (4.9041, 52.3676), (5.1214, 52.0907)
     rd = _pairs([amsterdam], [utrecht], crs="EPSG:4289").select(
         geo.to_crs(pl.all(), "EPSG:28992")
