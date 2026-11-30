@@ -30,7 +30,8 @@ pub use geometry_array::GeometryArray;
 pub use geotraits::{Coord, Geometry};
 pub use kind::Kind;
 pub use linestrings::{
-    LineStringArray, MultiLineStringArray, ScalarLineString, ScalarMultiLineString,
+    LineStringArray, LineStringLists, MultiLineStringArray, MultiLineStringLists, ScalarLineString,
+    ScalarMultiLineString,
 };
 pub use lists::{List, ValidList};
 pub use points::{MultiPointArray, PointArray, ScalarMultiPoint, ScalarPoint};

@@ -18,7 +18,7 @@ pub fn exteriors(chunk: &dyn Array, kind: PolygonKind) -> PolarsResult<Box<dyn A
         }
         PolygonKind::MultiPolygon => {
             let array = MultiPolygonArray::new_untrimmed(downcast(chunk, "a list of polygons")?)?;
-            multi_polygon_exteriors(&array).boxed()
+            multi_polygon_exteriors(&array).into_list_array().boxed()
         }
     })
 }
@@ -35,7 +35,7 @@ pub fn interiors(chunk: &dyn Array, kind: PolygonKind) -> PolarsResult<Box<dyn A
         }
         PolygonKind::MultiPolygon => {
             let array = MultiPolygonArray::new_untrimmed(downcast(chunk, "a list of polygons")?)?;
-            multi_polygon_interiors(&array).boxed()
+            multi_polygon_interiors(&array).into_list_array().boxed()
         }
     })
 }

@@ -13,12 +13,10 @@
 
 use std::ops::Range;
 
-use geopolars_views::output::list_array;
 use geopolars_views::{
-    exterior_of, same_place, LineStringArray, List, MultiLineStringArray, MultiPolygonArray,
-    PolygonArray, Untrimmed, ValidCoords, ValidList,
+    exterior_of, same_place, LineStringArray, LineStringLists, List, MultiLineStringArray,
+    MultiLineStringLists, MultiPolygonArray, PolygonArray, Untrimmed, ValidCoords, ValidList,
 };
-use polars_arrow::array::ListArray;
 use polars_arrow::bitmap::Bitmap;
 
 use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
@@ -117,16 +115,6 @@ fn interiors(
     )
 }
 
-/// `parts`, one list per row of `rows`.
-fn per_multi_polygon(rows: &List, parts: ListArray<i64>) -> ListArray<i64> {
-    let rows = rows.rebased();
-    list_array(
-        parts.boxed(),
-        rows.ignoring_validity().offsets().clone(),
-        rows.validity().cloned(),
-    )
-}
-
 pub fn polygon_exteriors(array: &Untrimmed<PolygonArray>) -> LineStringArray {
     let rows = array.rows();
     let whole = has_no_holes(rows.ignoring_validity(), 0..rows.len())
@@ -151,20 +139,20 @@ pub fn polygon_interiors(array: &Untrimmed<PolygonArray>) -> MultiLineStringArra
 }
 
 /// A list of linestrings per row, one per polygon.
-pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> ListArray<i64> {
+pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> LineStringLists {
     let rows = array.rows();
     let whole = has_no_holes(array.polygons(), rows.span(0..rows.len()))
         .then(|| array.rows_vertices(0..rows.len()));
     let kept = kept_rings_of_multi_polygons(array, exterior_of);
     let parts = exteriors(array.rings(), array.coords(), kept, None, whole);
-    per_multi_polygon(array.rows(), parts.into_list_array())
+    LineStringLists::from_parts(rows.rebased(), parts)
 }
 
 /// A list of multilinestrings per row, one per polygon.
-pub fn multi_polygon_interiors(array: &Untrimmed<MultiPolygonArray>) -> ListArray<i64> {
+pub fn multi_polygon_interiors(array: &Untrimmed<MultiPolygonArray>) -> MultiLineStringLists {
     let kept = kept_rings_of_multi_polygons(array, interior_of);
     let parts = interiors(array.rings(), array.coords(), kept, None);
-    per_multi_polygon(array.rows(), parts.into_list_array())
+    MultiLineStringLists::from_parts(array.rows().rebased(), parts)
 }
 
 // TODO: Not yet converted to bitmask pass, but is a minor candidate for it.

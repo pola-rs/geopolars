@@ -195,3 +195,63 @@ impl MultiLineStringArray {
         self.lines.span(self.rows.span(rows))
     }
 }
+
+/// A column of lists of linestrings: rows of linestrings.
+#[non_exhaustive]
+pub struct LineStringLists {
+    pub rows: List,
+    pub parts: LineStringArray,
+}
+
+impl LineStringLists {
+    /// See [`LineStringArray::from_parts`].
+    pub fn from_parts(rows: List, parts: LineStringArray) -> Self {
+        let array = Self { rows, parts };
+        debug_assert!(array.is_trimmed(), "the parts of a view have to be trimmed");
+        array
+    }
+
+    /// See [`LineStringArray::is_trimmed`].
+    pub(crate) fn is_trimmed(&self) -> bool {
+        self.rows
+            .ignoring_validity()
+            .spans_all_of(self.parts.rows.len())
+            && self.parts.is_trimmed()
+    }
+
+    /// See [`LineStringArray::into_list_array`].
+    pub fn into_list_array(self) -> ListArray<i64> {
+        let (rows, validity) = self.rows.into_parts();
+        list_array(self.parts.into_list_array().boxed(), rows, validity)
+    }
+}
+
+/// A column of lists of multilinestrings: rows of multilinestrings.
+#[non_exhaustive]
+pub struct MultiLineStringLists {
+    pub rows: List,
+    pub parts: MultiLineStringArray,
+}
+
+impl MultiLineStringLists {
+    /// See [`LineStringArray::from_parts`].
+    pub fn from_parts(rows: List, parts: MultiLineStringArray) -> Self {
+        let array = Self { rows, parts };
+        debug_assert!(array.is_trimmed(), "the parts of a view have to be trimmed");
+        array
+    }
+
+    /// See [`LineStringArray::is_trimmed`].
+    pub(crate) fn is_trimmed(&self) -> bool {
+        self.rows
+            .ignoring_validity()
+            .spans_all_of(self.parts.rows.len())
+            && self.parts.is_trimmed()
+    }
+
+    /// See [`LineStringArray::into_list_array`].
+    pub fn into_list_array(self) -> ListArray<i64> {
+        let (rows, validity) = self.rows.into_parts();
+        list_array(self.parts.into_list_array().boxed(), rows, validity)
+    }
+}
