@@ -34,7 +34,9 @@ pub use linestrings::{
 };
 pub use lists::{List, ValidList};
 pub use points::{MultiPointArray, PointArray, ScalarMultiPoint, ScalarPoint};
-pub use polygons::{MultiPolygonArray, PolygonArray, ScalarMultiPolygon, ScalarPolygon};
+pub use polygons::{
+    exterior_of, MultiPolygonArray, PolygonArray, ScalarMultiPolygon, ScalarPolygon,
+};
 pub use unchecked::{UncheckedBoxes, UncheckedStorage};
 pub use untrimmed::Untrimmed;
 

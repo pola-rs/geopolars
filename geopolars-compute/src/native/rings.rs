@@ -18,8 +18,8 @@ use std::ops::Range;
 
 use geopolars_views::output::list_array;
 use geopolars_views::{
-    same_place, LineStringArray, List, MultiLineStringArray, MultiPolygonArray, PolygonArray,
-    Untrimmed, ValidCoords, ValidList,
+    exterior_of, same_place, LineStringArray, List, MultiLineStringArray, MultiPolygonArray,
+    PolygonArray, Untrimmed, ValidCoords, ValidList,
 };
 use polars_arrow::array::ListArray;
 use polars_arrow::bitmap::Bitmap;
@@ -27,11 +27,6 @@ use polars_arrow::bitmap::Bitmap;
 use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
 use crate::utils::{copy_ranges, offsets_of};
-
-#[inline(always)]
-fn exterior_of(rings: Range<usize>) -> Range<usize> {
-    rings.start..(rings.start + 1).min(rings.end)
-}
 
 #[inline(always)]
 fn interior_of(rings: Range<usize>) -> Range<usize> {

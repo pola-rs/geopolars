@@ -20,8 +20,8 @@
 use std::ops::Range;
 
 use geopolars_views::{
-    LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
-    ValidCoords, ValidList,
+    exterior_of, LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray,
+    PolygonArray, ValidCoords, ValidList,
 };
 use polars_arrow::offset::Offsets;
 
@@ -38,9 +38,7 @@ fn reverse_rings<const REVERSE_HOLES: bool>(
     if REVERSE_HOLES {
         with_ranges_reversed(coords, rings.ranges())
     } else {
-        let exteriors = polygons
-            .filter(|polygon| !polygon.is_empty())
-            .map(|polygon| rings.range(polygon.start));
+        let exteriors = polygons.map(|polygon| rings.span(exterior_of(polygon)));
         with_ranges_reversed(coords, exteriors)
     }
 }
