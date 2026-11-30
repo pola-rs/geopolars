@@ -1015,6 +1015,22 @@ def test_one_non_finite_part_makes_the_multi_centroid_nan() -> None:
     assert _all_nan(_multi_centroids(polygons)[0])
 
 
+@pytest.mark.parametrize("nan_at", range(4))
+def test_a_nan_z_in_a_part_without_footprint_area_still_makes_the_z_nan(
+    nan_at: int,
+) -> None:
+    flat = _xyz_ring((0, 0, 0), (1, 0, 0), (1, 1, 0), (0, 1, 0))
+    upright = [(10, 0, 0), (12, 0, 0), (12, 0, 2), (10, 0, 2)]
+    upright[nan_at] = (*upright[nan_at][:2], _NAN)
+    df = _multipolygons_xyz([[flat], [_xyz_ring(*upright)]])
+
+    (got,) = _centroids_of_only_column(df, "footprint")
+
+    assert got is not None
+    assert got[:2] == pytest.approx((0.5, 0.5))
+    assert math.isnan(got[2])
+
+
 def _weighted_mean_of_parts(
     multis: pl.DataFrame,
     name: str,

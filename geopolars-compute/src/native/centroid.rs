@@ -361,13 +361,14 @@ fn add_polygon<const Z: bool, const M: bool, const MEASURE_Z: bool, const ANCHOR
     } else {
         fan.normal[2].abs()
     };
-    if length == 0.0 {
-        // This adds nothing to a finite moment, but carries a NaN in `base` through to the centroid.
-        moment.add_relative_to(base, &Moment::ZERO);
-        return;
-    }
-    // Dividing by `length` first keeps the sums from underflowing as soon as the weight does.
-    let unit = fan.normal.map(|n| n / length);
+    // Normalising before projecting keeps the sums from also scaling with the area, so they underflow later.
+    // A polygon without area is projected onto zero instead,
+    // which still lets a NaN or infinity in any vertex through
+    let unit = if length == 0.0 {
+        [0.0; 3]
+    } else {
+        fan.normal.map(|n| n / length)
+    };
     // Holes that take out more than the exterior flip the normal.
     // An exterior without area faces nowhere, so any hole with area takes out more than it holds.
     // Their area then counts against the weight.
