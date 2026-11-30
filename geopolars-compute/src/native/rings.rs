@@ -29,9 +29,6 @@ use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
 use crate::utils::copy_ranges;
 
-/// Which of a polygon's rings `rings` to keep.
-type Keep = fn(Range<usize>) -> Range<usize>;
-
 #[inline(always)]
 fn exterior_of(rings: Range<usize>) -> Range<usize> {
     rings.start..(rings.start + 1).min(rings.end)
@@ -46,7 +43,7 @@ fn interior_of(rings: Range<usize>) -> Range<usize> {
 #[inline(always)]
 fn kept_rings_of_polygons<const ALL_VALID: bool>(
     array: &Untrimmed<PolygonArray>,
-    keep: Keep,
+    keep: impl Fn(Range<usize>) -> Range<usize> + Copy + 'static,
 ) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
     let rows = array.rows();
     // A null row's offsets point anywhere, so it keeps nothing.
@@ -63,7 +60,7 @@ fn kept_rings_of_polygons<const ALL_VALID: bool>(
 #[inline(always)]
 fn kept_rings_of_multi_polygons(
     array: &Untrimmed<MultiPolygonArray>,
-    keep: Keep,
+    keep: impl Fn(Range<usize>) -> Range<usize> + Copy + 'static,
 ) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
     let polygons = array.polygons();
     array
