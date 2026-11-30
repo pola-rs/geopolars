@@ -37,7 +37,7 @@ use std::cmp::Ordering;
 use std::ops::Range;
 
 use super::is_valid::is_closed_or_empty;
-use crate::utils::{copy_ranges, gathered, offsets_of, with_null_at};
+use crate::utils::{copy_ranges, copy_ranges_of_len, gathered, offsets_of, with_null_at};
 use crate::{row_or_null, GeoComputeError, GeoComputeResult, OnRowError};
 use geopolars_views::{
     LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
@@ -651,11 +651,11 @@ fn lists_in_order<E: RingEntry>(
     coords: &ValidCoords,
     order: impl Iterator<Item = E> + Clone,
 ) -> (ValidList, ValidCoords) {
+    let offsets = offsets_of(order.clone().map(|entry| lists.range(entry.ring()).len()));
+    let len = *offsets.last() as usize;
     (
-        ValidList::from_offsets(offsets_of(
-            order.clone().map(|entry| lists.range(entry.ring()).len()),
-        )),
-        copy_ranges(coords, order.flat_map(|entry| entry.pieces(lists))),
+        ValidList::from_offsets(offsets),
+        copy_ranges_of_len(coords, order.flat_map(|entry| entry.pieces(lists)), len),
     )
 }
 

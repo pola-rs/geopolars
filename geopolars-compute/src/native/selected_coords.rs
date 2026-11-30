@@ -37,7 +37,7 @@ use polars_arrow::offset::OffsetsBuffer;
 
 use super::coordinate_selection::{selected_coords, which_are_not_selected, CoordinateSelection};
 use crate::passing::valid_rows_passing;
-use crate::utils::{copy_ranges, merged_where_contiguous, offsets_of};
+use crate::utils::{copy_ranges_of_len, merged_where_contiguous, offsets_of};
 use crate::ShortLines;
 
 /// See `action` of `NonFinite` and `OutOfBounds` in Python.
@@ -169,12 +169,13 @@ fn without_selected<const CHECK_CLOSED: bool, const Z: bool>(
         .collect();
     let passing = passing.map(Bitmap::from);
     // Every list kept every vertex, so the coordinates and offsets are shared rather than copied.
-    if lengths.iter().sum::<usize>() == coords.len() {
+    let len = lengths.iter().sum();
+    if len == coords.len() {
         return (lists.offsets().clone(), coords.clone(), passing);
     }
     (
         offsets_of(lengths.into_iter()),
-        copy_ranges(coords, merged_where_contiguous(runs.iter().cloned())),
+        copy_ranges_of_len(coords, merged_where_contiguous(runs.iter().cloned()), len),
         passing,
     )
 }

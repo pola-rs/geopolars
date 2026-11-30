@@ -43,22 +43,35 @@ pub(crate) fn copy_ranges(
     coords: &ValidCoords,
     ranges: impl Iterator<Item = Range<usize>> + Clone,
 ) -> ValidCoords {
+    copy_ranges_of_len(coords, ranges.clone(), ranges_len(ranges))
+}
+
+fn ranges_len(ranges: impl Iterator<Item = Range<usize>>) -> usize {
+    ranges.map(|range| range.len()).sum()
+}
+
+/// [copy_ranges], for a caller that already knows the `len` coordinates `ranges` hold in total.
+pub(crate) fn copy_ranges_of_len(
+    coords: &ValidCoords,
+    ranges: impl Iterator<Item = Range<usize>>,
+    len: usize,
+) -> ValidCoords {
     match (coords.z().is_some(), coords.m().is_some()) {
-        (false, false) => copy_ranges_with::<false, false>(coords, ranges),
-        (true, false) => copy_ranges_with::<true, false>(coords, ranges),
-        (false, true) => copy_ranges_with::<false, true>(coords, ranges),
-        (true, true) => copy_ranges_with::<true, true>(coords, ranges),
+        (false, false) => copy_ranges_with::<false, false>(coords, ranges, len),
+        (true, false) => copy_ranges_with::<true, false>(coords, ranges, len),
+        (false, true) => copy_ranges_with::<false, true>(coords, ranges, len),
+        (true, true) => copy_ranges_with::<true, true>(coords, ranges, len),
     }
 }
 
-/// [copy_ranges], copying z only if `Z=true`, and m only if `M=true`.
+/// [copy_ranges_of_len], copying z only if `Z=true`, and m only if `M=true`.
 /// `coords` must have every axis that is copied.
 #[inline(always)]
 fn copy_ranges_with<const Z: bool, const M: bool>(
     coords: &ValidCoords,
-    ranges: impl Iterator<Item = Range<usize>> + Clone,
+    ranges: impl Iterator<Item = Range<usize>>,
+    len: usize,
 ) -> ValidCoords {
-    let len = ranges.clone().map(|range| range.len()).sum();
     let (src_x, src_y) = (coords.x(), coords.y());
     let (src_z, src_m) = (
         coords.z().filter(|_| Z).unwrap_or_default(),
@@ -77,6 +90,7 @@ fn copy_ranges_with<const Z: bool, const M: bool>(
             m.extend_from_slice(&src_m[range]);
         }
     }
+    debug_assert_eq!(x.len(), len);
     ValidCoords::from_axes((x, y, Z.then_some(z), M.then_some(m)))
 }
 

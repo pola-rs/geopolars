@@ -25,7 +25,7 @@ use geopolars_views::{
 };
 use polars_arrow::offset::Offsets;
 
-use crate::utils::{copy_ranges, offsets_of, with_ranges_reversed};
+use crate::utils::{copy_ranges_of_len, offsets_of, with_ranges_reversed};
 
 /// `coords` with the exterior of each of `polygons` reversed,
 /// or every ring if `REVERSE_HOLES=true`.
@@ -72,15 +72,18 @@ fn polygons_in_reverse_order(array: &MultiPolygonArray) -> MultiPolygonArray {
     let ring_lengths = reordered
         .clone()
         .flat_map(|j| polygons.range(j).map(|ring| rings.range(ring).len()));
+    let ring_offsets = offsets_of(ring_lengths);
+    let len = *ring_offsets.last() as usize;
     MultiPolygonArray::from_parts(
         array.rows.clone(),
         ValidList::from_offsets(offsets_of(
             reordered.clone().map(|j| polygons.range(j).len()),
         )),
-        ValidList::from_offsets(offsets_of(ring_lengths)),
-        copy_ranges(
+        ValidList::from_offsets(ring_offsets),
+        copy_ranges_of_len(
             &array.coords,
             reordered.map(|j| rings.span(polygons.range(j))),
+            len,
         ),
     )
 }
