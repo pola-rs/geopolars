@@ -383,6 +383,7 @@ def rotate_about_centroid(
     amount: float,
     unit: AngleUnit = "deg",
     axis: Literal["x", "y", "z"] = "z",
+    *,
     weighing_method: CentroidWeighing = "footprint",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
@@ -485,6 +486,7 @@ def skew_about_centroid(
     xs: float = 0.0,
     ys: float = 0.0,
     unit: AngleUnit = "deg",
+    *,
     weighing_method: CentroidWeighing = "footprint",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
@@ -608,6 +610,7 @@ def scale_about_centroid(
     xfact: float = 1.0,
     yfact: float = 1.0,
     zfact: float = 1.0,
+    *,
     weighing_method: CentroidWeighing = "footprint",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:

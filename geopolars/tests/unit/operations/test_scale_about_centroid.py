@@ -180,7 +180,11 @@ def test_the_namespace_forwards(line_coords: pl.DataFrame) -> None:
     df = XYZ.lines(line_coords)
 
     assert_frame_equal(
-        df.select(gpl.col("line").geo.scale_about_centroid(2.0, 0.5, 3.0, "3d")),
+        df.select(
+            gpl.col("line").geo.scale_about_centroid(
+                2.0, 0.5, 3.0, weighing_method="3d"
+            )
+        ),
         df.select(
             geo.scale_about_centroid("line", 2.0, 0.5, 3.0, weighing_method="3d")
         ),

@@ -156,7 +156,7 @@ def test_the_namespace_forwards(line_coords: pl.DataFrame) -> None:
     assert_frame_equal(
         df.select(
             gpl.col("line").geo.skew_about_centroid(
-                math.pi / 8, -math.pi / 4, "rad", "3d"
+                math.pi / 8, -math.pi / 4, "rad", weighing_method="3d"
             )
         ),
         df.select(geo.skew_about_centroid("line", 22.5, -45, weighing_method="3d")),
