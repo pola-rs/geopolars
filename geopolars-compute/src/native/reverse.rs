@@ -20,7 +20,7 @@
 use std::ops::Range;
 
 use geopolars_views::{
-    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
+    LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
     ValidCoords, ValidList,
 };
 use polars_arrow::offset::Offsets;
@@ -75,10 +75,7 @@ fn polygons_in_reverse_order(array: &MultiPolygonArray) -> MultiPolygonArray {
         .clone()
         .flat_map(|j| polygons.range(j).map(|ring| rings.range(ring).len()));
     MultiPolygonArray::from_parts(
-        List::from_offsets(
-            offsets_of(rows.ranges().map(|row| row.len())),
-            array.rows.validity().cloned(),
-        ),
+        array.rows.clone(),
         ValidList::from_offsets(offsets_of(
             reordered.clone().map(|j| polygons.range(j).len()),
         )),

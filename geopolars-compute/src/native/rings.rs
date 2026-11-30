@@ -114,8 +114,12 @@ fn interiors(
 
 /// `parts`, one list per row of `rows`.
 fn per_multi_polygon(rows: &List, parts: ListArray<i64>) -> ListArray<i64> {
-    let lengths = (0..rows.len()).map(|i| rows.range(i).len());
-    list_array(parts.boxed(), offsets_of(lengths), rows.validity().cloned())
+    let rows = rows.rebased();
+    list_array(
+        parts.boxed(),
+        rows.ignoring_validity().offsets().clone(),
+        rows.validity().cloned(),
+    )
 }
 
 pub fn polygon_exteriors(array: &Untrimmed<PolygonArray>) -> LineStringArray {
