@@ -100,7 +100,7 @@ docs-guide-build: docs-guide-stage
 # Only our pages are there, as building the Polars pages would run all of their examples.
 docs-guide-stage: polars-src
 	rm -rf $(GUIDE_DIR) && mkdir -p $(GUIDE_DIR)/docs/{source,assets/data}
-	cp -r $(POLARS_DIR)/docs/source/_build docs/source/{user-guide,development,src} $(GUIDE_DIR)/docs/source/
+	cp -r $(POLARS_DIR)/docs/source/_build docs/source/{geo,src} $(GUIDE_DIR)/docs/source/
 # Our API links go into the Polars `API_REFERENCE_LINKS.yml`, under `python:`.
 	grep '^  ' $(API_LINKS) | sed -i '/^python:/r /dev/stdin' $(GUIDE_DIR)/$(API_LINKS)
 # Our nav replaces the Polars nav.

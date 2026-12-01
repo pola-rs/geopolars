@@ -1,7 +1,7 @@
 // Visualisation of a typical expression call.
 // See typical-expression-flow.md for a text companion of this ^-^
 //
-// Render with: dot -Tsvg docs/source/development/geo/expression-flow.dot -o expression-flow.svg
+// Render with: dot -Tsvg docs/source/geo/development/expression-flow.dot -o expression-flow.svg
 //
 // This diagram contains only code that is part of this plugin.
 // Whatever Polars does in between is left out.

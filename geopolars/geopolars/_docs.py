@@ -89,7 +89,7 @@ A flag for an axis requires only does something if the geometry has that axis.
 If the geometry does not have the specific axis, the flag is ignored. """,
     "empty_point": """\
 The empty point has NaN on every axis it has,
-as described under "Empty geometries" in `docs/source/user-guide/geo/concepts/nulls-nan-and-empty.md`.""",
+as described under "Empty geometries" in `docs/source/geo/concepts/nulls-nan-and-empty.md`.""",
     "selected_coordinate_actions": """\
 `action` says what happens to a coordinate {selected}:
 
@@ -129,7 +129,7 @@ but it might not be valid by `is_valid_ogc`, nor simple (see `is_simple`).""",
     "null_inside_row": """\
 A null anywhere inside a row (such as a null vertex, or a null coordinate value)
 makes the whole row null,
-as described under "Nulls" in `docs/source/user-guide/geo/concepts/nulls-nan-and-empty.md`.""",
+as described under "Nulls" in `docs/source/geo/concepts/nulls-nan-and-empty.md`.""",
     "empty_and_null": """\
 An empty geometry gives an empty {output}, and a null one a null {output}.""",
     "keeps_type_dimension_and_crs": """\
@@ -262,7 +262,7 @@ goes to `on_row_error` (see `centroid` for every such case).""",
 so `dtype` names the concrete type to decode into, e.g. `PolygonXY`.
 A polygon also fits into `MultiPolygonXY` (and likewise for the other kinds),
 but any other geometry that does not fit is an error,
-as described under "One kind per column" in `docs/source/user-guide/geo/concepts/geometry-types.md`.
+as described under "One kind per column" in `docs/source/geo/concepts/geometry-types.md`.
 
 The metadata of a `{encoding_dtype}` column is carried over, and `crs` labels the result
 the same way it does for the constructors.""",
@@ -296,7 +296,7 @@ A null {input} gives a null result,
 and so does one with a null vertex, or one that is not finite in x or y.""",
     "measure": """\
 `m` is a *measure*, a value carried per vertex, such as a timestamp,
-as described under "Dimensions" in `docs/source/user-guide/geo/concepts/geometry-types.md`.""",
+as described under "Dimensions" in `docs/source/geo/concepts/geometry-types.md`.""",
 }
 
 

@@ -21,7 +21,7 @@ These describe the design and the architecture of GeoPolars.
 
 - [A high-level overview of the architecture](../architecture.md)
 - [What happens when you call an expression, at plan and execution time](../typical-expression-flow.md),
-  accompanied by [a diagram](https://github.com/pola-rs/geopolars/blob/main/docs/source/development/geo/expression-flow.dot)
+  accompanied by [a diagram](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/development/expression-flow.dot)
 - [What to consider when implementing new or editing existing expressions](../expression-implementation-guide.md)
 - [The views kernels take, in `geopolars-views`](https://github.com/pola-rs/geopolars/blob/main/geopolars-views/README.md)
 - [What to consider when writing kernels, in `geopolars-compute`](https://github.com/pola-rs/geopolars/blob/main/geopolars-compute/README.md),

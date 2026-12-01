@@ -64,7 +64,7 @@ impl ValidList {
     }
 
     /// Whether these lists hold every item of the child array, from the first one on
-    /// (see "Trimming" in docs/source/development/geo/view-types.md).
+    /// (see "Trimming" in docs/source/geo/development/view-types.md).
     #[inline]
     pub fn spans_all_of(&self, child_len: usize) -> bool {
         *self.offsets.first() == 0 && *self.offsets.last() as usize == child_len

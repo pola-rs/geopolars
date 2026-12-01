@@ -34,10 +34,10 @@ Its edges also have to be planar or spherical.
 To make sure that information is not silently lost,
 Polars refuses such a column before anything is written:
 
-{{code_block('user-guide/geo/io','refuse',['write_parquet'])}}
+{{code_block('geo/io','refuse',['write_parquet'])}}
 
-```python exec="on" result="text" session="user-guide/geo/io"
---8<-- "python/user-guide/geo/io.py:refuse"
+```python exec="on" result="text" session="geo/io"
+--8<-- "python/geo/io.py:refuse"
 ```
 
 ### Reading
@@ -47,14 +47,14 @@ A file from another tool only has the `geo` key to go on.
 The environment variable `POLARS_GEOPARQUET_READ=1` makes `read_parquet` and `scan_parquet`
 check for that metadata key.
 
-{{code_block('user-guide/geo/io','read',['scan_parquet'])}}
+{{code_block('geo/io','read',['scan_parquet'])}}
 
-```python exec="on" result="text" session="user-guide/geo/io"
---8<-- "python/user-guide/geo/io.py:write"
+```python exec="on" result="text" session="geo/io"
+--8<-- "python/geo/io.py:write"
 ```
 
-```python exec="on" result="text" session="user-guide/geo/io"
---8<-- "python/user-guide/geo/io.py:read"
+```python exec="on" result="text" session="geo/io"
+--8<-- "python/geo/io.py:read"
 ```
 
 GeoParquet stores geometries in one of two ways.
@@ -63,10 +63,10 @@ A [WKB](#wkt-and-wkb) column comes in as `Wkb`.
 Decode it with `from_wkb`, into the type you expect.
 Below, we first write the cities as WKB, and then read them back:
 
-{{code_block('user-guide/geo/io','wkb',['geo.to_wkb','geo.from_wkb'])}}
+{{code_block('geo/io','wkb',['geo.to_wkb','geo.from_wkb'])}}
 
-```python exec="on" result="text" session="user-guide/geo/io"
---8<-- "python/user-guide/geo/io.py:wkb"
+```python exec="on" result="text" session="geo/io"
+--8<-- "python/geo/io.py:wkb"
 ```
 
 ### CRS
@@ -78,7 +78,7 @@ If the key is missing, it is assumed to be in `"OGC:CRS84"`.
 A string-CRS such as `"EPSG:4326"` is valid in GeoPolars (as in GeoArrow), but not for GeoParquet.
 You'll have to convert it to its PROJJSON equivalent using `crs_to_projjson`.
 
-{{code_block('user-guide/geo/io','write',['geo.point','geo.crs_to_projjson','write_parquet'])}}
+{{code_block('geo/io','write',['geo.point','geo.crs_to_projjson','write_parquet'])}}
 
 The same holds for reading data from GeoParquet that has a CRS.
 You might now have your own column with the (string) label `"EPSG:4326"`,
@@ -87,10 +87,10 @@ As GeoPolars [compares CRSs by how they are written](concepts/crs.md#combining-c
 it no longer combines with columns that still say `"EPSG:4326"`.
 If you know both mean the same CRS, relabel the column with `set_crs(..., force=True)`:
 
-{{code_block('user-guide/geo/io','crs',['geo.set_crs','geo.distance'])}}
+{{code_block('geo/io','crs',['geo.set_crs','geo.distance'])}}
 
-```python exec="on" result="text" session="user-guide/geo/io"
---8<-- "python/user-guide/geo/io.py:crs"
+```python exec="on" result="text" session="geo/io"
+--8<-- "python/geo/io.py:crs"
 ```
 
 ### Bounding boxes
@@ -114,10 +114,10 @@ A covering must be in the same CRS as its geometry column.
 This has interplay with the `crs_to_projjson` mentioned above.
 This conversion must happen first, or convert both columns afterwards.
 
-{{code_block('user-guide/geo/io','covering',['with_covering','sink_parquet'])}}
+{{code_block('geo/io','covering',['with_covering','sink_parquet'])}}
 
-```python exec="on" result="text" session="user-guide/geo/io"
---8<-- "python/user-guide/geo/io.py:covering"
+```python exec="on" result="text" session="geo/io"
+--8<-- "python/geo/io.py:covering"
 ```
 
 When you read the file back, the covering comes in as a [box](concepts/geometry-types.md#boxes).
@@ -172,10 +172,10 @@ A WKT or WKB column can mix kinds of geometry from row to row, but a geometry co
 So you pass the [geometry type](concepts/geometry-types.md#one-kind-per-column) to decode into.
 You can also pass the CRS the coordinates are in:
 
-{{code_block('user-guide/geo/io','wkt',['read_csv','geo.from_wkt','MultiPolygonXY'])}}
+{{code_block('geo/io','wkt',['read_csv','geo.from_wkt','MultiPolygonXY'])}}
 
-```python exec="on" result="text" session="user-guide/geo/io"
---8<-- "python/user-guide/geo/io.py:wkt"
+```python exec="on" result="text" session="geo/io"
+--8<-- "python/geo/io.py:wkt"
 ```
 
 `to_wkt` and `to_wkb` go the other way.

@@ -16,10 +16,10 @@ and GeoPolars treats each of them differently:
 
 Below, we compare a square, an empty polygon and a null:
 
-{{code_block('user-guide/geo/concepts/nulls-nan-and-empty','df',['geo.is_empty','geo.area','geo.centroid'])}}
+{{code_block('geo/concepts/nulls-nan-and-empty','df',['geo.is_empty','geo.area','geo.centroid'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/nulls-nan-and-empty"
---8<-- "python/user-guide/geo/concepts/nulls-nan-and-empty.py:df"
+```python exec="on" result="text" session="geo/concepts/nulls-nan-and-empty"
+--8<-- "python/geo/concepts/nulls-nan-and-empty.py:df"
 ```
 
 See if this makes sense in your mental model:
@@ -41,10 +41,10 @@ A vertex, a ring or a single coordinate inside a geometry cannot be null
 So when you build a geometry from parts and one of them is null,
 the whole row becomes null:
 
-{{code_block('user-guide/geo/concepts/nulls-nan-and-empty','null_inside',['geo.point'])}}
+{{code_block('geo/concepts/nulls-nan-and-empty','null_inside',['geo.point'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/nulls-nan-and-empty"
---8<-- "python/user-guide/geo/concepts/nulls-nan-and-empty.py:null_inside"
+```python exec="on" result="text" session="geo/concepts/nulls-nan-and-empty"
+--8<-- "python/geo/concepts/nulls-nan-and-empty.py:null_inside"
 ```
 
 `add_parts`, `add_holes` and `polygons_from_rings_in_separate_columns` can leave the null part out instead,
@@ -64,10 +64,10 @@ and the **empty point** is stored as a point with a NaN on every axis it has.
 A point with NaN on only some axes, such as `(NaN, 3)`, is not empty.
 It is simply a point that is not finite!
 
-{{code_block('user-guide/geo/concepts/nulls-nan-and-empty','empty_point',['geo.is_empty','geo.is_valid_geoarrow'])}}
+{{code_block('geo/concepts/nulls-nan-and-empty','empty_point',['geo.is_empty','geo.is_valid_geoarrow'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/nulls-nan-and-empty"
---8<-- "python/user-guide/geo/concepts/nulls-nan-and-empty.py:empty_point"
+```python exec="on" result="text" session="geo/concepts/nulls-nan-and-empty"
+--8<-- "python/geo/concepts/nulls-nan-and-empty.py:empty_point"
 ```
 
 An empty point can also show up *inside* another geometry.
@@ -82,10 +82,10 @@ This is slower, as it has to read every coordinate.
 Below, the `gap` route has one empty point in the middle,
 and the `only gaps` route has nothing but empty points:
 
-{{code_block('user-guide/geo/concepts/nulls-nan-and-empty','nested',['geo.line_string_from_columns','geo.is_empty','geo.length'])}}
+{{code_block('geo/concepts/nulls-nan-and-empty','nested',['geo.line_string_from_columns','geo.is_empty','geo.length'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/nulls-nan-and-empty"
---8<-- "python/user-guide/geo/concepts/nulls-nan-and-empty.py:nested"
+```python exec="on" result="text" session="geo/concepts/nulls-nan-and-empty"
+--8<-- "python/geo/concepts/nulls-nan-and-empty.py:nested"
 ```
 
 ## Non-finite
@@ -123,10 +123,10 @@ GeoPolars checks for both before a row goes to GEOS,
 and raises an error if it finds one.
 With `on_row_error="null"`, such a row becomes null instead:
 
-{{code_block('user-guide/geo/concepts/nulls-nan-and-empty','geos',['geo.simplify'])}}
+{{code_block('geo/concepts/nulls-nan-and-empty','geos',['geo.simplify'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/nulls-nan-and-empty"
---8<-- "python/user-guide/geo/concepts/nulls-nan-and-empty.py:geos"
+```python exec="on" result="text" session="geo/concepts/nulls-nan-and-empty"
+--8<-- "python/geo/concepts/nulls-nan-and-empty.py:geos"
 ```
 
 The check costs an extra pass over the coordinates.
@@ -137,10 +137,10 @@ To get rid of these coordinates instead, use `filter_coordinates`.
 By default, it drops every coordinate that is NaN, infinite, or an empty point.
 It can also replace them with the empty point, or make the row null.
 
-{{code_block('user-guide/geo/concepts/nulls-nan-and-empty','filter',['geo.filter_coordinates'])}}
+{{code_block('geo/concepts/nulls-nan-and-empty','filter',['geo.filter_coordinates'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/nulls-nan-and-empty"
---8<-- "python/user-guide/geo/concepts/nulls-nan-and-empty.py:filter"
+```python exec="on" result="text" session="geo/concepts/nulls-nan-and-empty"
+--8<-- "python/geo/concepts/nulls-nan-and-empty.py:filter"
 ```
 
 Dropping vertices can leave a line too short to be a line, or a ring too short to be a ring.

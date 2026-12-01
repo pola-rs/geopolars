@@ -1,7 +1,7 @@
 """How long a linestring is, on the plane or along the ellipsoid of its CRS.
 
 Which of the two is picked by default
-is described under "Geographic and projected" in `docs/source/user-guide/geo/concepts/crs.md`.
+is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
 """
 
 from __future__ import annotations

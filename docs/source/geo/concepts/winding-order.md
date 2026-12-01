@@ -15,13 +15,13 @@ It accepts rings that run either way,
 and operations such as `area` and `intersection` do not depend on it.
 For example, a hole is always subtracted from the area, whichever way it runs:
 
-{{code_block('user-guide/geo/concepts/winding-order','df',['DataFrame','geo.from_wkt','PolygonXY'])}}
+{{code_block('geo/concepts/winding-order','df',['DataFrame','geo.from_wkt','PolygonXY'])}}
 
-{{code_block('user-guide/geo/concepts/winding-order','is_ccw',['geo.is_ccw','geo.area'])}}
+{{code_block('geo/concepts/winding-order','is_ccw',['geo.is_ccw','geo.area'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/winding-order"
---8<-- "python/user-guide/geo/concepts/winding-order.py:df"
---8<-- "python/user-guide/geo/concepts/winding-order.py:is_ccw"
+```python exec="on" result="text" session="geo/concepts/winding-order"
+--8<-- "python/geo/concepts/winding-order.py:df"
+--8<-- "python/geo/concepts/winding-order.py:is_ccw"
 ```
 
 GeoPolars also keeps rings in the order they come in, wherever it can,
@@ -50,10 +50,10 @@ GeoPolars does not read it that way, and takes the smaller side instead
 - `to_ccw` makes it follow the convention, reversing only the rings that run the wrong way.
 - `to_cw` does the opposite: a clockwise exterior, with counter-clockwise holes.
 
-{{code_block('user-guide/geo/concepts/winding-order','to_ccw',['geo.to_ccw','geo.is_ccw'])}}
+{{code_block('geo/concepts/winding-order','to_ccw',['geo.to_ccw','geo.is_ccw'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/winding-order"
---8<-- "python/user-guide/geo/concepts/winding-order.py:to_ccw"
+```python exec="on" result="text" session="geo/concepts/winding-order"
+--8<-- "python/geo/concepts/winding-order.py:to_ccw"
 ```
 
 They also take linestrings, which they treat as closed.
@@ -70,8 +70,8 @@ This costs very little:
 GeoPolars knows which way GEOS gives most rings, so it can reverse them without checking.
 The holes then run the other way, unless you pass `new_holes="same"`.
 
-{{code_block('user-guide/geo/concepts/winding-order','new_rings',['geo.buffer','geo.is_ccw'])}}
+{{code_block('geo/concepts/winding-order','new_rings',['geo.buffer','geo.is_ccw'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/winding-order"
---8<-- "python/user-guide/geo/concepts/winding-order.py:new_rings"
+```python exec="on" result="text" session="geo/concepts/winding-order"
+--8<-- "python/geo/concepts/winding-order.py:new_rings"
 ```

@@ -1,7 +1,4 @@
 # Stands in for the Polars nav in the local (verification) build `make docs-guide`.
 nav = [
-  { Polars = [
-    { "User guide" = [{ Geo = "user-guide/geo/" }] },
-    { Development = [{ Geo = "development/geo/" }] },
-  ] },
+  { Polars = [{ Geo = "geo/" }] },
 ]

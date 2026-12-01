@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 class Wkb(EncodedGeometry):
     """Geometries encoded as WKB: `geoarrow.wkb` over `Binary`.
     Operations only work on it once it is decoded with `from_wkb`,
-    as described under "WKT and WKB" in `docs/source/user-guide/geo/concepts/geometry-types.md`.
+    as described under "WKT and WKB" in `docs/source/geo/concepts/geometry-types.md`.
     """
 
     _extension_name: ClassVar[str] = "geoarrow.wkb"

@@ -485,7 +485,7 @@ impl GeometryOrientation {
     };
 
     /// A clockwise exterior with counter-clockwise holes, as GEOS gives most rings it builds itself
-    /// (see "Orientation of new rings" in `docs/source/development/geo/geos-kernel-implementation-guide.md`).
+    /// (see "Orientation of new rings" in `docs/source/geo/development/geos-kernel-implementation-guide.md`).
     pub const GEOS_BUILT: Self = Self {
         outer: Orientation::Cw,
         holes: Orientation::Ccw,

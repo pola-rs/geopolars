@@ -31,7 +31,7 @@ class PolygonXY(PolygonType):
     """A 2D polygon: `geoarrow.polygon` over `List<List<Struct<x, y: f64>>>`.
 
     One list of rings per polygon, which is empty for an empty polygon
-    (see "Empty geometries" in `docs/source/user-guide/geo/concepts/nulls-nan-and-empty.md`).
+    (see "Empty geometries" in `docs/source/geo/concepts/nulls-nan-and-empty.md`).
     """
 
     _dimension: ClassVar[Dimension] = XY

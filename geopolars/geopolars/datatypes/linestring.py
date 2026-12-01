@@ -21,7 +21,7 @@ class LineStringXY(LineStringType):
     """A 2D linestring: `geoarrow.linestring` over `List<Struct<x: f64, y: f64>>`.
 
     One list of vertices per linestring, which is empty for an empty linestring
-    (see "Empty geometries" in `docs/source/user-guide/geo/concepts/nulls-nan-and-empty.md`).
+    (see "Empty geometries" in `docs/source/geo/concepts/nulls-nan-and-empty.md`).
     """
 
     _dimension: ClassVar[Dimension] = XY

@@ -180,7 +180,7 @@ For example, an intersection with an empty row is empty, whatever its partner is
 
 ## Orientation of new rings
 
-Which way GEOS runs the rings it builds is described under [New rings](../../user-guide/geo/concepts/winding-order.md#new-rings) in the user guide.
+Which way GEOS runs the rings it builds is described under [New rings](../concepts/winding-order.md#new-rings) in the user guide.
 
 The takeaway is that it is not consistent,
 which is why every operation must therefore set the `orientation` of its output `GeosGeometries`.

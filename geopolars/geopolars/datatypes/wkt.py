@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 class Wkt(EncodedGeometry):
     """Geometries encoded as WKT: `geoarrow.wkt` over `String`.
     Operations only work on it once it is decoded with `from_wkt`,
-    as described under "WKT and WKB" in `docs/source/user-guide/geo/concepts/geometry-types.md`.
+    as described under "WKT and WKB" in `docs/source/geo/concepts/geometry-types.md`.
     """
 
     _extension_name: ClassVar[str] = "geoarrow.wkt"

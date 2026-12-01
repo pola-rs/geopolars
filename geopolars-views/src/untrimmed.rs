@@ -6,7 +6,7 @@ use crate::{
     ValidCoords, ValidList,
 };
 
-/// A view that may hold lists and coordinates outside its rows (see "Trimming" in docs/source/development/geo/view-types.md).
+/// A view that may hold lists and coordinates outside its rows (see "Trimming" in docs/source/geo/development/view-types.md).
 /// A kernel has to reach the levels below the rows through the offsets of the rows,
 /// and can only pass it on as a plain view once it is `trimmed`.
 pub struct Untrimmed<T>(pub(crate) T);
