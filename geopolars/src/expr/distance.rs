@@ -5,7 +5,7 @@
 use std::fmt::Display;
 use std::rc::Rc;
 
-use geopolars_compute::native::{Bounds, CheckedPlanar, DistanceMetric};
+use geopolars_compute::native::{Bounds, CheckedPlanar, DistanceMetric, Outside};
 use geopolars_compute::proj::Transformation;
 use geopolars_compute::{GeodesicMetric, Planar};
 use geopolars_core::{distances_to_one, pairwise_distances};
@@ -15,7 +15,7 @@ use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::cache::ThreadCache;
+use crate::cache::{SharedCache, ThreadCache};
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
@@ -74,11 +74,13 @@ pub(crate) enum DistanceMethod {
 
 /// `distance_method="strict"` or `"adaptive"` for a column in a projected CRS.
 /// Each chunk is measured on the plane, unless a coordinate of the chunk lies outside the region
-/// where the plane measures within [DISTORTION_TOLERANCE].
+/// where the plane measures within [DISTORTION_TOLERANCE],
+/// or, for [checking_pairs](Self::checking_pairs), two points lie further apart than [max_planar_separation].
 /// `"strict"` then raises, and `"adaptive"` measures that chunk along the ellipsoid instead.
 pub(crate) struct CheckedMethod {
     adaptive: bool,
     region: Bounds,
+    max_separation: f64,
     measuring: Measuring,
     crs: String,
     crs_label: String,
@@ -101,21 +103,34 @@ impl CheckedMethod {
         Ok(Self {
             adaptive: matches!(method, DistanceMethod::Adaptive),
             region,
+            max_separation: f64::INFINITY,
             measuring,
             crs: crs.to_owned(),
             crs_label: metadata.crs_label().unwrap_or(crs).to_owned(),
         })
     }
 
+    /// Also checks that the two points of a distance lie close enough together.
+    /// A line or a polygon is not checked like this:
+    /// on the plane, it is measured along the straight edges it is drawn with,
+    /// and those stay within the region.
+    pub(crate) fn checking_pairs(self) -> PolarsResult<Self> {
+        let max_separation = max_planar_separation(&self.crs, self.region)?;
+        Ok(Self {
+            max_separation,
+            ..self
+        })
+    }
+
     /// Measures one chunk with `planar`, or with `geodesic` where [CheckedMethod] says.
-    /// `"strict"` measures the chunk again with `locating` to name the coordinate in its error.
+    /// `"strict"` measures the chunk again with `locating` to name the coordinate or pair in its error.
     pub(crate) fn measure_chunk<A>(
         &self,
         planar: impl FnOnce(&CheckedPlanar<false>) -> PolarsResult<A>,
         locating: impl FnOnce(&CheckedPlanar<true>) -> PolarsResult<A>,
         geodesic: impl FnOnce(&GeodesicMetric) -> PolarsResult<A>,
     ) -> PolarsResult<A> {
-        let checked = CheckedPlanar::new(self.region);
+        let checked = CheckedPlanar::with_max_separation(self.region, self.max_separation);
         let measured = planar(&checked)?;
         if !checked.is_any_outside() {
             return Ok(measured);
@@ -123,24 +138,128 @@ impl CheckedMethod {
         if self.adaptive {
             return geodesic(&*geodesic_metric(&self.crs)?);
         }
-        let located = CheckedPlanar::new(self.region);
+        let located = CheckedPlanar::with_max_separation(self.region, self.max_separation);
         locating(&located)?;
-        let coordinate = match located.first_outside() {
-            Some((x, y)) => format!("the coordinate ({x}, {y})"),
-            None => "a coordinate".to_owned(),
-        };
+        let crs = &self.crs_label;
+        let tolerance = DISTORTION_TOLERANCE * 100.0;
         let measuring = match self.measuring {
             Measuring::Lengths => "lengths",
             Measuring::Areas => "areas",
         };
+        let outside_the_region = |coordinate: &str| {
+            format!(
+                "{coordinate} lies outside the region where {crs} measures {measuring} \
+                on its plane to within {tolerance}%, or outside its area of use"
+            )
+        };
+        let problem = match located.first_outside() {
+            Some(Outside::Pair((ax, ay), (bx, by))) => format!(
+                "the points ({ax}, {ay}) and ({bx}, {by}) lie too far apart for {crs} \
+                to measure the distance between them on its plane to within {tolerance}%"
+            ),
+            Some(Outside::Coordinate(x, y)) => outside_the_region(&format!("the coordinate ({x}, {y})")),
+            None => outside_the_region("a coordinate"),
+        };
         polars_bail!(
-            ComputeError: "{coordinate} lies outside the region where {} measures {measuring} \
-            on its plane to within {}%, or outside its area of use; \
+            ComputeError: "{problem}; \
             pass `distance_method=\"adaptive\"` to measure such chunks along the ellipsoid instead, \
-            `\"geodesic\"` to measure everything along it, or `\"planar\"` to measure on the plane anyway",
-            self.crs_label, DISTORTION_TOLERANCE * 100.0
+            `\"geodesic\"` to measure everything along it, or `\"planar\"` to measure on the plane anyway"
         )
     }
+}
+
+static MAX_SEPARATIONS: SharedCache<String, f64> = SharedCache::new();
+
+/// The points per axis of the region from which [max_planar_separation] tries pairs.
+const SEPARATION_STARTS_PER_AXIS: usize = 9;
+
+/// The directions, over half a turn, in which [max_planar_separation] tries pairs.
+const SEPARATION_DIRECTIONS: usize = 8;
+
+/// How often [max_planar_separation] halves the separation down from the diagonal of the region.
+const SEPARATION_HALVINGS: usize = 12;
+
+/// How often [max_planar_separation] bisects between the last separation that holds and the first that does not.
+const SEPARATION_REFINE_STEPS: usize = 16;
+
+/// How far apart two points within `region` of `crs` may lie
+/// for their distance on its plane to stay within [DISTORTION_TOLERANCE] of the geodesic between them,
+/// found by trying pairs from points across `region` in several directions.
+/// Further apart, the geodesic can stray from the straight line between them on the plane,
+/// or even run the other way round the world, across the antimeridian.
+/// Infinite if every pair tried holds.
+fn max_planar_separation(crs: &str, region: Bounds) -> PolarsResult<f64> {
+    MAX_SEPARATIONS.with_or_build(
+        crs,
+        || max_planar_separation_uncached(crs, region),
+        |&max_separation| Ok(max_separation),
+    )
+}
+
+fn max_planar_separation_uncached(crs: &str, region: Bounds) -> PolarsResult<f64> {
+    let metric = geodesic_metric(crs)?;
+    let [xmin, ymin, xmax, ymax] = region;
+    let steps = (SEPARATION_STARTS_PER_AXIS - 1) as f64;
+    let starts: Vec<[f64; 2]> = (0..SEPARATION_STARTS_PER_AXIS)
+        .flat_map(|i| {
+            (0..SEPARATION_STARTS_PER_AXIS).map(move |j| {
+                [
+                    xmin + (xmax - xmin) * i as f64 / steps,
+                    ymin + (ymax - ymin) * j as f64 / steps,
+                ]
+            })
+        })
+        .collect();
+    let directions: Vec<[f64; 2]> = (0..SEPARATION_DIRECTIONS)
+        .map(|k| {
+            let angle = std::f64::consts::PI * k as f64 / SEPARATION_DIRECTIONS as f64;
+            [angle.cos(), angle.sin()]
+        })
+        .collect();
+    let is_within = |x: f64, y: f64| (xmin..=xmax).contains(&x) && (ymin..=ymax).contains(&y);
+    // A pair that does not fit in the region is skipped, as its far point fails the region check anyway.
+    // A pair PROJ cannot reproject fails.
+    let holds_at = |separation: f64| {
+        starts.iter().all(|&[x, y]| {
+            directions.iter().all(|&[dx, dy]| {
+                let [far_x, far_y] = [x + dx * separation, y + dy * separation];
+                if !is_within(far_x, far_y) {
+                    return true;
+                }
+                let (Ok(start), Ok(far)) =
+                    (metric.vertex([x, y, 0.0]), metric.vertex([far_x, far_y, 0.0]))
+                else {
+                    return false;
+                };
+                let geodesic = metric.segment::<false>(start, far);
+                (separation / geodesic - 1.0).abs() <= DISTORTION_TOLERANCE
+            })
+        })
+    };
+    // Up from a short separation, as a pair only strays further from the geodesic the further apart it lies.
+    let diagonal = (xmax - xmin).hypot(ymax - ymin);
+    let mut holds = 0.0;
+    let mut fails = None;
+    for halvings in (0..=SEPARATION_HALVINGS).rev() {
+        let separation = diagonal / 2f64.powi(halvings as i32);
+        if !holds_at(separation) {
+            fails = Some(separation);
+            break;
+        }
+        holds = separation;
+    }
+    let Some(mut fails) = fails else {
+        return Ok(f64::INFINITY);
+    };
+    for _ in 0..SEPARATION_REFINE_STEPS {
+        let middle = (holds + fails) / 2.0;
+        if holds_at(middle) {
+            holds = middle;
+        } else {
+            fails = middle;
+        }
+    }
+    Ok(holds)
 }
 
 /// The keyword arguments of the Python `distance`.
@@ -271,7 +390,8 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
                 kwargs.region,
                 Measuring::Lengths,
                 &fields[0],
-            )?;
+            )?
+            .checking_pairs()?;
             measure(inputs, |pair| {
                 checked.measure_chunk(
                     |planar| pair.distances(planar),

@@ -154,8 +154,16 @@ and an area-like measurement at how it scales areas,
 as a CRS that keeps lengths close need not keep areas close.
 Both then measure on the plane, as that is much faster,
 and check every coordinate against the rectangle on the way.
-When a chunk has a coordinate outside it,
-`"strict"` raises an error that names that coordinate,
+`distance` also checks that the two points lie close enough together
+for their distance on the plane to stay within 0.5% of the geodesic between them,
+which can stray far from the straight line on the plane,
+or even run the other way round the world, across the antimeridian.
+How close is worked out once for each CRS, from pairs across the rectangle:
+a UTM zone or a national grid has no limit, World Mercator one of about 37 km.
+`length` and `area` need no such check,
+as on the plane they measure along the straight edges a geometry is drawn with.
+When a chunk has a coordinate outside the rectangle, or two points too far apart,
+`"strict"` raises an error that names them,
 and `"adaptive"` measures that whole chunk `"geodesic"` instead.
 An `"adaptive"` result can therefore change with how the rows are split into chunks,
 though never by more than 0.5%.

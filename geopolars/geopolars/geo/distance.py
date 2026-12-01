@@ -84,6 +84,8 @@ def distance(
     =================  ======================================  ================
 
     {distance_method_default}
+    `"strict"` and `"adaptive"` also check that the two points lie close enough together
+    for the straight line between them on the plane to be within 0.5% of the geodesic.
     {crs_without_ellipsoid}
     **Planar** ignores the CRS.
     For longitude/latitude, it therefore comes out in degrees,

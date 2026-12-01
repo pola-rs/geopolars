@@ -293,6 +293,52 @@ def test_strict_does_not_check_a_null_point() -> None:
     assert _distances(df) == [None, 100_000.0]
 
 
+_WORLD_MERCATOR = "EPSG:3395"
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+@pytest.mark.parametrize("with_null", [False, True], ids=["all-valid", "with-a-null"])
+def test_strict_refuses_points_on_either_side_of_the_antimeridian(
+    against_one: bool, with_null: bool
+) -> None:
+    """Both lie on the equator of World Mercator, inside its region,
+    341° apart on the plane but only about 19° apart across the antimeridian."""
+    west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
+    a = [west, None] if with_null else [west]
+    df = _pairs(a, [east] * len(a), crs=_WORLD_MERCATOR)
+    other = df["b"].head(1) if against_one else "b"
+
+    def by(distance_method: DistanceMethod) -> list[float | None]:
+        out = df.select(geo.distance("a", other, distance_method=distance_method))
+        return out.to_series().to_list()
+
+    with pytest.raises(
+        ComputeError, match=r"\(-?19000000, 0\) and \(-?19000000, 0\) lie too far apart"
+    ):
+        by("strict")
+    assert by("adaptive") == by("geodesic")
+
+
+def test_strict_refuses_points_whose_geodesic_leaves_the_band() -> None:
+    """At about 4.5°N in World Mercator, inside its region, but 170° apart:
+    the geodesic between them bends far north of the band, so the plane is about 2% off."""
+    df = _pairs(
+        [(-9_500_000.0, 500_000.0)], [(9_500_000.0, 500_000.0)], crs=_WORLD_MERCATOR
+    )
+
+    with pytest.raises(ComputeError, match="lie too far apart"):
+        _distances(df)
+    assert _distances(df, "adaptive") == _distances(df, "geodesic")
+
+
+def test_strict_measures_points_far_apart_in_a_utm_zone_on_the_plane() -> None:
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)], [(500_000.0, 5_400_000.0)], crs="EPSG:32631"
+    )
+
+    assert _distances(df) == _distances(df, "planar") == [400_000.0]
+
+
 def test_the_ellipsoid_is_the_one_the_crs_declares() -> None:
     """On a unit sphere, a quarter of the equator is a quarter turn long."""
     sphere = "+proj=longlat +R=1 +type=crs"

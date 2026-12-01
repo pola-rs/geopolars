@@ -536,6 +536,15 @@ def test_adaptive_measures_a_line_where_the_crs_stretches_distances_geodesically
     assert _lengths(df, "adaptive") != _lengths(df, "planar")
 
 
+def test_strict_measures_a_line_along_its_edges_on_the_plane() -> None:
+    """Drawn along the equator of World Mercator from about 171°W to 171°E,
+    the line is 38,000 km long, although its ends lie only about 19° apart across the antimeridian.
+    Unlike `distance`, `length` therefore does not check how far apart its vertices lie."""
+    df = _lines([[(-19_000_000.0, 0.0), (19_000_000.0, 0.0)]], crs="EPSG:3395")
+
+    assert _lengths(df) == _lengths(df, "planar") == [38_000_000.0]
+
+
 def test_strict_names_the_first_coordinate_outside_the_region() -> None:
     """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
     df = _lines(

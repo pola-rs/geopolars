@@ -50,6 +50,12 @@ pub trait DistanceMetric: BaseMetric {
     fn vertex(&self, position: [f64; 3]) -> Result<Self::Vertex, Self::Error>;
     /// How long the segment `ab` is.
     fn segment<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64;
+    /// How far apart the points `a` and `b` are, which [pairwise] and [against_one] measure with.
+    /// Unlike a [segment](Self::segment) of a line, this is the shortest distance between them.
+    #[inline(always)]
+    fn pair<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64 {
+        self.segment::<Z>(a, b)
+    }
     /// The distance between the points on every row of `a` and `b` at once,
     /// for a metric that can measure them straight from their coordinates, so that it vectorises.
     /// `None` makes [pairwise] go row by row instead.
@@ -100,7 +106,7 @@ impl DistanceMetric for Planar {
         a: &ValidCoords,
         b: &ValidCoords,
     ) -> Option<Vec<f64>> {
-        Some(planar_pairwise_values::<Z, false>(a, b, &Bounds::default()).0)
+        Some(planar_pairwise_values::<Z, false>(a, b, &Bounds::default(), f64::INFINITY).0)
     }
 
     #[inline(always)]
@@ -109,18 +115,19 @@ impl DistanceMetric for Planar {
         one: [f64; 3],
         many: &ValidCoords,
     ) -> Option<Vec<f64>> {
-        Some(planar_against_one_values::<Z, false>(one, many, &Bounds::default()).0)
+        Some(planar_against_one_values::<Z, false>(one, many, &Bounds::default(), f64::INFINITY).0)
     }
 }
 
 /// [Planar] distances between the points on the same row of `a` and `b`, straight from their coordinates,
-/// and whether a point of either lies outside `region`.
+/// and whether a point of either lies outside `region`, or a pair more than `max_separation` apart.
 /// The check is skipped, and always `false`, if `CHECK=false`.
 #[inline(always)]
 pub(super) fn planar_pairwise_values<const Z: bool, const CHECK: bool>(
     a: &ValidCoords,
     b: &ValidCoords,
     region: &Bounds,
+    max_separation: f64,
 ) -> (Vec<f64>, bool) {
     let n = a.len();
     let [az, bz] = [a.z(), b.z()].map(|axis| z_up_to::<Z>(axis, n));
@@ -136,7 +143,9 @@ pub(super) fn planar_pairwise_values<const Z: bool, const CHECK: bool>(
     let mut outside = false;
     for (i, (((value, &ax), &ay), (&bx, &by))) in rows.enumerate() {
         if CHECK {
-            outside |= is_outside(region, ax, ay) | is_outside(region, bx, by);
+            outside |= is_outside(region, ax, ay)
+                | is_outside(region, bx, by)
+                | is_too_far_apart([ax, ay, 0.0], [bx, by, 0.0], max_separation);
         }
         let here = [ax, ay, if Z { az[i] } else { 0.0 }];
         let there = [bx, by, if Z { bz[i] } else { 0.0 }];
@@ -145,12 +154,13 @@ pub(super) fn planar_pairwise_values<const Z: bool, const CHECK: bool>(
     (values, outside)
 }
 
-/// [planar_pairwise_values], against the single point `one`, which is not checked.
+/// [planar_pairwise_values], against the single point `one`, which [against_one] has already checked against `region`.
 #[inline(always)]
 pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
     one: [f64; 3],
     many: &ValidCoords,
     region: &Bounds,
+    max_separation: f64,
 ) -> (Vec<f64>, bool) {
     let n = many.len();
     let z = z_up_to::<Z>(many.z(), n);
@@ -160,11 +170,18 @@ pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
     let mut outside = false;
     for (i, ((value, &x), &y)) in rows.enumerate() {
         if CHECK {
-            outside |= is_outside(region, x, y);
+            outside |= is_outside(region, x, y) | is_too_far_apart(one, [x, y, 0.0], max_separation);
         }
         *value = Planar.segment::<Z>(one, [x, y, if Z { z[i] } else { 0.0 }]);
     }
     (values, outside)
+}
+
+/// Whether `a` and `b` lie more than `max_separation` apart in `x` and `y`. A NaN never does.
+#[inline(always)]
+pub(super) fn is_too_far_apart(a: [f64; 3], b: [f64; 3], max_separation: f64) -> bool {
+    let [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    dx * dx + dy * dy > max_separation * max_separation
 }
 
 /// The first `n` z values if `Z=true`, which needs a z axis, and nothing otherwise.
@@ -270,7 +287,7 @@ where
         ) {
             let distance = metric
                 .vertex(here)
-                .and_then(|here| Ok(metric.segment::<Z>(here, metric.vertex(there)?)));
+                .and_then(|here| Ok(metric.pair::<Z>(here, metric.vertex(there)?)));
             match row_or_null(distance.map(Some), on_row_error)? {
                 Some(distance) => *value = distance,
                 None => failed.push(i),
@@ -353,7 +370,7 @@ where
         // empty points are assumed rare enough not to warrant an extra check on every valid point.
         if let Some(there) = many.get(i).position::<NULLS, Z>() {
             match row_or_null(metric.vertex(there).map(Some), on_row_error)? {
-                Some(there) => *value = metric.segment::<Z>(one, there),
+                Some(there) => *value = metric.pair::<Z>(one, there),
                 None => failed.push(i),
             }
         }
