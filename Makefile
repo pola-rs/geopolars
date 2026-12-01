@@ -92,6 +92,9 @@ docs-guide-serve: install
 docs-guide-build: docs-guide-stage
 	set -o pipefail; cd $(GUIDE_DIR) && $(ZENSICAL) build 2>&1 | tee build.log
 	@if grep -E '$(GUIDE_PROBLEMS)' $(GUIDE_DIR)/build.log; then echo "The guides have the problems above." >&2; exit 1; fi
+	# check for dead links, as zensical does not pick them up
+	@if grep -rhoE 'href="[^":#]*\.md[#"]' $(GUIDE_DIR)/site | sort -u | grep .; then \
+		echo "A .nav.md links to the missing pages above." >&2; exit 1; fi
 
 # Lays out the guides as in the Polars repo, with the zensical config and `_build` from Polars.
 # Only our pages are there, as building the Polars pages would run all of their examples.
@@ -107,6 +110,9 @@ docs-guide-stage: polars-src
 		-e '/^\[project.plugins.redirects/,$$d' \
 		-e '/^\[project.plugins.macros\]/a on_error_fail = true' \
 		$(POLARS_DIR)/zensical.toml > $(GUIDE_DIR)/zensical.toml
+# FIXME: Drop once the Polars commit in POLARS_REV has literate-nav in its zensical.toml.
+	grep -q '^literate-nav' $(GUIDE_DIR)/zensical.toml \
+		|| sed -i '/^\[project.plugins\]$$/a literate-nav = { nav_file = ".nav.md" }' $(GUIDE_DIR)/zensical.toml
 
 ## Check out POLARS_REV into POLARS_DIR, if it isn't already.
 polars-src: $(POLARS_STAMP)
