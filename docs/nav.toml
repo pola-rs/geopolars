@@ -1,6 +1,4 @@
-# Stands in for the Polars nav when `make docs-guide` builds only our pages.
-# The page order lives in the `.nav.md` file of each Geo folder,
-# which the Polars build reads directly.
+# Stands in for the Polars nav in the local (verification) build `make docs-guide`.
 nav = [
   { Polars = [
     { "User guide" = [{ Geo = "user-guide/geo/" }] },
