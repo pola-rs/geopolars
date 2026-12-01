@@ -97,7 +97,6 @@ def add_holes(
     {null_parts}
 
     An empty list adds no holes.
-    The polygon's own rings are still checked, as described below.
     {empty_polygon_exterior}
     With `"empty"`, none of the holes of its row are added, so such a polygon stays as it is.
     With `"keep"`, a polygon stored without rings first gets an empty exterior,
@@ -105,12 +104,10 @@ def add_holes(
     A polygon with an empty exterior that only gets empty holes takes them,
     and stays an empty polygon.
 
-    A polygon is null if any of its rings is not a ring (see :func:`~geopolars.geo.is_ring`),
-    its existing rings included.
-    A polygon whose rings are all empty is the exception, and stays as it is.
-    With `empty_polygon_exterior="keep"`, so does one with an empty exterior
-    whose holes are all rings or empty.
-    Passing `close=CloseRings(...)` first closes every open ring, as `close_rings` does.
+    A polygon is null if any of the holes it gets is neither empty
+    nor a ring (see :func:`~geopolars.geo.is_ring`).
+    The polygon's own rings are kept as they are, without being checked or closed.
+    Passing `close=CloseRings(...)` first closes every open hole, as `close_rings` does.
 
     {closing_rings}
 

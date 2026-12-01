@@ -15,7 +15,7 @@ fn null_count(validity: &Option<Bitmap>) -> usize {
 
 /// Adds `holes` to `polygons` as [polygons_with_added_holes] does,
 /// treating a polygon with an empty exterior as `empty_polygon_exterior` asks.
-/// Implements the Python `add_holes`, up to closing and checking the rings.
+/// Implements the Python `add_holes`, once its holes are closed and checked.
 ///
 /// The arguments must uphold the preconditions of [polygons_with_added_holes].
 pub fn holes_added_to_polygons(

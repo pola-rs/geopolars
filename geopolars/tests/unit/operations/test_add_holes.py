@@ -314,14 +314,24 @@ def test_an_open_hole_nulls_the_polygon_unless_closed() -> None:
     assert closed.ext.storage().to_list() == [[_EXTERIOR, _HOLE]]
 
 
-def test_an_open_ring_already_in_the_polygon_is_checked_and_closed_too() -> None:
-    polygons, holes = _polygons([_EXTERIOR, _OPEN]), _listed_lines([])
+@pytest.mark.parametrize("close", [None, geo.CloseRings()])
+def test_the_polygons_own_rings_are_kept_as_they_are(
+    close: geo.CloseRings | None,
+) -> None:
+    out = _added(
+        _polygons([_EXTERIOR, _OPEN], [[], _HOLE]),
+        _listed_lines([], []),
+        empty_polygon_exterior="error",
+        close=close,
+    )
 
-    checked = _added(polygons, holes)
-    closed = _added(polygons, holes, close=geo.CloseRings())
+    assert out.ext.storage().to_list() == [[_EXTERIOR, _OPEN], [[], _HOLE]]
 
-    assert checked.is_null().to_list() == [True]
-    assert closed.ext.storage().to_list() == [[_EXTERIOR, _HOLE]]
+
+def test_an_empty_hole_is_added() -> None:
+    out = _added(_polygons([_EXTERIOR]), _lines([]))
+
+    assert out.ext.storage().to_list() == [[_EXTERIOR, []]]
 
 
 def test_the_namespace_forwards() -> None:

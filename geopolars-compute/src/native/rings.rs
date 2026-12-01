@@ -9,7 +9,7 @@
 //!
 //! ## `Z`
 //!
-//! [close_open_rings] is generic over `Z`.
+//! [close_open_rings] and [close_open_lines] are generic over `Z`.
 //! See [same_place] for `Z`.
 
 use std::ops::Range;
@@ -214,6 +214,24 @@ pub fn close_open_rings<const Z: bool>(
             coords.m().map(|m| closed(m, snap_m)),
         )),
     ))
+}
+
+/// Closes every open linestring of `lines` as [close_open_rings] does, keeping their mask.
+pub fn close_open_lines<const Z: bool>(
+    lines: MaskedParts<MultiLineStringArray>,
+    snap_z: bool,
+    snap_m: bool,
+) -> MaskedParts<MultiLineStringArray> {
+    let MaskedParts { view, keep } = lines;
+    let Some(closed) = close_open_rings::<Z>(&view.lines, &view.coords, snap_z, snap_m) else {
+        return MaskedParts { view, keep };
+    };
+    let view = MultiLineStringArray::from_parts(
+        view.rows,
+        closed.rows.ignoring_validity().clone(),
+        closed.coords,
+    );
+    MaskedParts { view, keep }
 }
 
 /// Appends the linestrings of `holes` to the polygon on the same row of `polygons`, as holes.

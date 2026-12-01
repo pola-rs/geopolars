@@ -82,8 +82,8 @@ pub use is_equal::{
     multi_polygons_are_equal, points_are_equal, polygons_are_equal,
 };
 pub use is_ring::{
-    line_strings_are_rings, multi_line_strings_are_rings, multi_polygons_have_only_rings,
-    polygons_have_only_rings,
+    kept_lines_are_rings_or_empty, line_strings_are_rings, multi_line_strings_are_rings,
+    multi_polygons_have_only_rings, polygons_have_only_rings,
 };
 pub use is_simple::{multi_points_are_simple, points_are_simple};
 pub(crate) use is_valid::rings_are_closed;
@@ -102,7 +102,7 @@ pub use reverse::{
     reverse_polygons,
 };
 pub use rings::{
-    close_open_rings, multi_polygon_exteriors, multi_polygon_interiors, polygon_exteriors,
+    close_open_lines, close_open_rings, multi_polygon_exteriors, multi_polygon_interiors, polygon_exteriors,
     polygon_interiors, polygons_with_added_holes,
 };
 pub use selected_coords::{
