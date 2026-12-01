@@ -268,7 +268,7 @@ def test_strict_refuses_web_mercator() -> None:
         geo.to_crs(pl.all(), "EPSG:3857")
     )
 
-    with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
+    with pytest.raises(ComputeError, match="by more than 0.4% everywhere"):
         _distances(mercator)
 
 
@@ -348,6 +348,30 @@ def test_strict_refuses_points_whose_geodesic_leaves_the_band() -> None:
     )
 
     with pytest.raises(ComputeError, match="lie too far apart"):
+        _distances(df)
+
+
+@pytest.mark.parametrize("km", [40, 1_000])
+def test_strict_measures_points_far_apart_along_the_equator_of_world_mercator(
+    km: int,
+) -> None:
+    """On the equator, World Mercator keeps distances exactly, and the equator is itself a geodesic.
+    Before the points were held to 0.4%, a pair on the edge of the band left no room to stray,
+    which refused any two points further apart than about 37 km."""
+    df = _pairs([(0.0, 0.0)], [(km * 1_000.0, 0.0)], crs=_WORLD_MERCATOR)
+
+    assert _distances(df) == _distances(df, "planar") == [km * 1_000.0]
+    assert _distances(df, "geodesic") == pytest.approx([km * 1_000.0], rel=1e-9)
+
+
+def test_strict_holds_points_to_less_than_lines() -> None:
+    """At about 5.4°N, World Mercator stretches lengths by 0.45%:
+    within 0.5% for a line, but not within the 0.4% that leaves a distance room to stray."""
+    df = _pairs([(0.0, 600_000.0)], [(1_000.0, 600_000.0)], crs=_WORLD_MERCATOR)
+
+    with pytest.raises(
+        ComputeError, match=r"\(0, 600000\) lies outside the region where .* distances"
+    ):
         _distances(df)
 
 

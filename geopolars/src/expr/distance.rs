@@ -99,10 +99,6 @@ pub(crate) fn resolve_distance_method(
     }
     let crs = metadata.crs()?;
     let crs_label = metadata.crs_label().unwrap_or(crs);
-    let measured = match measuring {
-        Measuring::Lengths => "lengths",
-        Measuring::Areas => "areas",
-    };
     let reason = match low_distortion_region(crs, measuring)? {
         Region::Unbounded => return Ok(Resolved::Method(DistanceMethod::Planar, None)),
         Region::NotProjected => return Ok(Resolved::Method(DistanceMethod::Geodesic, None)),
@@ -113,8 +109,8 @@ pub(crate) fn resolve_distance_method(
             "PROJ knows no area of use for it to check the coordinates against".to_owned()
         }
         Region::Distorted => format!(
-            "it distorts {measured} by more than {}% everywhere in its area of use",
-            DISTORTION_TOLERANCE * 100.0
+            "it distorts {measuring} by more than {}% everywhere in its area of use",
+            measuring.tolerance() * 100.0
         ),
     };
     Ok(Resolved::Refused(format!(
@@ -133,7 +129,7 @@ pub(crate) fn strict_region(region: Option<Bounds>) -> PolarsResult<Bounds> {
 
 /// `distance_method="strict"` for a column in a projected CRS.
 /// Each chunk is measured on the plane.
-/// A row fails if a coordinate lies outside the region where the plane measures within [DISTORTION_TOLERANCE],
+/// A row fails if a coordinate lies outside the region where the plane measures within [Measuring::tolerance],
 /// or, for [checking_pairs](Self::checking_pairs), if two points lie further apart than [max_planar_separation].
 pub(crate) struct CheckedMethod {
     region: Bounds,
@@ -200,19 +196,17 @@ impl CheckedMethod {
             return Err(error);
         };
         let crs = &self.crs_label;
-        let tolerance = DISTORTION_TOLERANCE * 100.0;
-        let measuring = match self.measuring {
-            Measuring::Lengths => "lengths",
-            Measuring::Areas => "areas",
-        };
+        let measuring = self.measuring;
         let problem = match outside {
             Outside::Pair((ax, ay), (bx, by)) => format!(
                 "the points ({ax}, {ay}) and ({bx}, {by}) lie too far apart for {crs} \
-                to measure the distance between them on its plane to within {tolerance}%"
+                to measure the distance between them on its plane to within {}%",
+                DISTORTION_TOLERANCE * 100.0
             ),
             Outside::Coordinate(x, y) => format!(
                 "the coordinate ({x}, {y}) lies outside the region where {crs} measures {measuring} \
-                on its plane to within {tolerance}%"
+                on its plane to within {}%",
+                measuring.tolerance() * 100.0
             ),
         };
         polars_bail!(
@@ -244,6 +238,10 @@ const SEPARATION_REFINE_STEPS: usize = 16;
 /// Further apart, the geodesic can stray from the straight line between them on the plane,
 /// or even run the other way round the world, across the antimeridian.
 /// Infinite if every pair tried holds.
+///
+/// `region` must be the one for [Measuring::Distances].
+/// The scale there is off by at most [Measuring::tolerance], which leaves every pair the rest of [DISTORTION_TOLERANCE] to stray,
+/// so that the separation follows from how the geodesic strays, and not from how close the scale already is to the tolerance.
 fn max_planar_separation(crs: &str, region: Bounds) -> PolarsResult<f64> {
     MAX_SEPARATIONS.with_or_build(
         crs,
@@ -450,7 +448,7 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
         }
         DistanceMethod::Strict => {
             geodesic_crs(&fields)?;
-            let checked = CheckedMethod::new(kwargs.region, Measuring::Lengths, &fields[0])?
+            let checked = CheckedMethod::new(kwargs.region, Measuring::Distances, &fields[0])?
                 .checking_pairs()?;
             measure(inputs, |pair| {
                 checked.measure_chunk(

@@ -144,10 +144,11 @@ fn resolve_distance_method(
     };
     let measuring = match measuring {
         "lengths" => proj::Measuring::Lengths,
+        "distances" => proj::Measuring::Distances,
         "areas" => proj::Measuring::Areas,
         _ => {
             return Err(PyValueError::new_err(format!(
-                "`measuring` must be \"lengths\" or \"areas\", got {measuring:?}"
+                "`measuring` must be \"lengths\", \"distances\" or \"areas\", got {measuring:?}"
             )))
         }
     };

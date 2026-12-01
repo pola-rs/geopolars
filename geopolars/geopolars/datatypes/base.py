@@ -112,7 +112,7 @@ class GeoArrowType(pl.datatypes.BaseExtension):
     def _resolve_distance_method(
         self,
         distance_method: Literal["strict", "planar", "geodesic"],
-        measuring: Literal["lengths", "areas"],
+        measuring: Literal["lengths", "distances", "areas"],
     ) -> tuple[Literal["strict", "planar", "geodesic"], list[float] | None, str | None]:
         """What `distance_method` measures this geometry with,
         see `expr::distance::resolve_distance_method` in Rust:

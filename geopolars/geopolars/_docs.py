@@ -220,7 +220,7 @@ Ask for `"planar"` to measure it on its `x` and `y` anyway.""",
     "distance_method_default": """\
 The default, `distance_method="strict"`, measures `"planar"` without a CRS,
 and `"geodesic"` in a geographic CRS.
-In a projected CRS, it measures `"planar"` where the CRS keeps {measured} within 0.5%,
+In a projected CRS, it measures `"planar"` where the CRS keeps {measured} within {tolerance},
 and fails a row with a coordinate anywhere else (see `on_row_error`).
 Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead.
 See :ref:`distance_method <arg-distance_method>` on the Common arguments page for where that is.""",

@@ -2,6 +2,7 @@
 //! which decides where `distance_method="strict"` measures on the plane.
 
 use std::ffi::CString;
+use std::fmt;
 use std::ptr;
 
 use polars::prelude::*;
@@ -18,6 +19,11 @@ use crate::cache::SharedCache;
 /// UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
 pub const DISTORTION_TOLERANCE: f64 = 0.005;
 
+/// The part of [DISTORTION_TOLERANCE] that [Measuring::Distances] keeps back
+/// for the geodesic between two points straying from the straight line between them on the plane.
+/// Without it, two points where the scale is already at the tolerance could not stray at all.
+pub const STRAY_TOLERANCE: f64 = 0.001;
+
 const SAMPLES_PER_AXIS: usize = 41;
 
 /// How often an edge of the region is halved towards the first distorted sample beyond it.
@@ -27,10 +33,32 @@ const REFINE_STEPS: usize = 20;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Measuring {
     Lengths,
+    /// Lengths, measured between two separate points rather than along a line, see [STRAY_TOLERANCE].
+    Distances,
     Areas,
 }
 
-/// Where a CRS measures within [DISTORTION_TOLERANCE] on its plane, see [low_distortion_region].
+impl Measuring {
+    /// The largest relative error the plane may make in what is measured, at any point of the region.
+    pub fn tolerance(self) -> f64 {
+        match self {
+            Self::Distances => DISTORTION_TOLERANCE - STRAY_TOLERANCE,
+            Self::Lengths | Self::Areas => DISTORTION_TOLERANCE,
+        }
+    }
+}
+
+impl fmt::Display for Measuring {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Lengths => "lengths",
+            Self::Distances => "distances",
+            Self::Areas => "areas",
+        })
+    }
+}
+
+/// Where a CRS measures within [Measuring::tolerance] on its plane, see [low_distortion_region].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Region {
     NotProjected,
@@ -44,10 +72,11 @@ pub enum Region {
 }
 
 static LENGTH_REGIONS: SharedCache<String, Region> = SharedCache::new();
+static DISTANCE_REGIONS: SharedCache<String, Region> = SharedCache::new();
 static AREA_REGIONS: SharedCache<String, Region> = SharedCache::new();
 
 /// The largest rectangle within the bounds of the area of use of `crs` on its plane
-/// in which its plane measures within [DISTORTION_TOLERANCE].
+/// in which its plane measures within [Measuring::tolerance].
 /// A CRS without an area of use of its own takes one as the Python `fix_out_of_bounds` describes
 /// under `crs_bounds="area_of_use"`.
 ///
@@ -55,6 +84,7 @@ static AREA_REGIONS: SharedCache<String, Region> = SharedCache::new();
 pub fn low_distortion_region(crs: &str, measuring: Measuring) -> PolarsResult<Region> {
     let regions = match measuring {
         Measuring::Lengths => &LENGTH_REGIONS,
+        Measuring::Distances => &DISTANCE_REGIONS,
         Measuring::Areas => &AREA_REGIONS,
     };
     regions.with_or_build(
@@ -113,13 +143,13 @@ fn low_distortion_region_uncached(crs: &str, measuring: Measuring) -> PolarsResu
             let error = match measuring {
                 // The Tissot semi-axes are the largest and smallest scale at this point,
                 // so a short length in any direction is off by at most this much.
-                Measuring::Lengths => f64::max(
+                Measuring::Lengths | Measuring::Distances => f64::max(
                     factors.tissot_semimajor - 1.0,
                     1.0 - factors.tissot_semiminor,
                 ),
                 Measuring::Areas => (factors.areal_scale - 1.0).abs(),
             };
-            error <= DISTORTION_TOLERANCE
+            error <= measuring.tolerance()
         };
         Ok(match largest_close_region(extent, is_close) {
             Some(region) => Region::Within(region),
@@ -322,5 +352,14 @@ mod tests {
         // The scale reaches 1.005 at about 5.7° north and south.
         assert!((550_000.0..700_000.0).contains(&-ymin), "{ymin}");
         assert!((550_000.0..700_000.0).contains(&ymax), "{ymax}");
+    }
+
+    #[test]
+    fn mercator_holds_distances_to_a_narrower_band_than_lengths() {
+        let [_, ymin, _, ymax] = region("EPSG:3395", Measuring::Distances);
+
+        // The scale reaches 1.004 at about 5.1° north and south.
+        assert!((530_000.0..600_000.0).contains(&-ymin), "{ymin}");
+        assert!((530_000.0..600_000.0).contains(&ymax), "{ymax}");
     }
 }

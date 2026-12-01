@@ -51,7 +51,7 @@ def _distance(
         msg = "a geodesic distance needs a CRS to measure on, but neither point declares one"
         raise TypeError(msg)
     distance_method, region = _resolve_distance_method(
-        a_dtype, distance_method, "lengths"
+        a_dtype, distance_method, "distances"
     )
 
     # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
@@ -69,7 +69,7 @@ def _distance(
     )
 
 
-@doc(measured="lengths")
+@doc(measured="distances", tolerance="0.4%")
 def distance(
     a: IntoExprColumn,
     b: IntoExprColumn,
@@ -90,6 +90,8 @@ def distance(
     {distance_method_default}
     `"strict"` also checks that the two points lie close enough together
     for the straight line between them on the plane to be within 0.5% of the geodesic.
+    It holds the points to 0.4% rather than 0.5%,
+    so that the geodesic has 0.1% left to stray from the straight line.
     {crs_without_ellipsoid}
     **Planar** ignores the CRS.
     For longitude/latitude, it therefore comes out in degrees,

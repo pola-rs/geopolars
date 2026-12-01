@@ -90,7 +90,7 @@ def _area(
     )
 
 
-@doc(measured="areas")
+@doc(measured="areas", tolerance="0.5%")
 def area(
     geometry: IntoExprColumn,
     *,

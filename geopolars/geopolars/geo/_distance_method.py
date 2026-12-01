@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from geopolars._typing import DistanceMethod
     from geopolars.datatypes import GeoArrowType
 
-Measuring = Literal["lengths", "areas"]
+Measuring = Literal["lengths", "distances", "areas"]
 Bounds = list[float]
 
 
