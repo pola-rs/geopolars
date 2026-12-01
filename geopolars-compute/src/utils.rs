@@ -270,6 +270,46 @@ pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
             "the arrays differ in dimension"
         );
     }
+    with_const_flags!(
+        FILTER_BASE = base_keep.is_some(), FILTER_PARTS = parts_keep.is_some();
+        parts_concatenated_onto_geometry::<N, FILTER_BASE, FILTER_PARTS>(
+            base_geometry,
+            base_keep,
+            parts_added,
+            parts_keep,
+            output_validity,
+        )
+    )
+}
+
+/// The loop of [concatenate_parts_onto_geometry].
+///
+/// # Const generic flags
+///
+/// ## `FILTER_BASE`
+///
+/// If `FILTER_BASE=true`, only the items of `base_geometry` set in `base_keep` are kept.
+/// If `FILTER_BASE=false`, `base_keep` is not read.
+///
+/// ## `FILTER_PARTS`
+///
+/// If `FILTER_PARTS=true`, only the parts set in `parts_keep` are added.
+/// If `FILTER_PARTS=false`, `parts_keep` is not read.
+fn parts_concatenated_onto_geometry<
+    const N: usize,
+    const FILTER_BASE: bool,
+    const FILTER_PARTS: bool,
+>(
+    base_geometry: Nested<N>,
+    base_keep: Option<&Bitmap>,
+    parts_added: Option<Nested<N>>,
+    parts_keep: Option<&Bitmap>,
+    output_validity: Option<Bitmap>,
+) -> Built<N> {
+    let len = base_geometry.rows.len();
+    let no_mask = Bitmap::new();
+    let base_keep = base_keep.unwrap_or(&no_mask);
+    let parts_keep = parts_keep.unwrap_or(&no_mask);
     let is_valid = |i: usize| {
         output_validity
             .as_ref()
@@ -297,31 +337,29 @@ pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
         let items = base_geometry.rows.range(i);
         let mut item_count = 0;
         let mut copy = CopiedVertices::default();
-        match base_keep {
-            None => {
-                item_count = items.len();
+        if !FILTER_BASE {
+            item_count = items.len();
+            copy.base = copied_offsets(&base_geometry.levels, items, &mut offsets);
+        }
+        // A single item, as every row of a single geometry has, needs no search for runs.
+        else if items.len() == 1 {
+            if base_keep.get_bit(items.start) {
+                item_count = 1;
                 copy.base = copied_offsets(&base_geometry.levels, items, &mut offsets);
             }
-            // A single item, as every row of a single geometry has, needs no search for runs.
-            Some(keep) if items.len() == 1 => {
-                if keep.get_bit(items.start) {
-                    item_count = 1;
-                    copy.base = copied_offsets(&base_geometry.levels, items, &mut offsets);
+        }
+        // As for the added items below, every run is a slice of its own.
+        // The last run shares its `CopiedVertices` with the first run of the added items.
+        // Untested, as nothing masks a base of more than one item per row yet.
+        // It is there for dropping parts of a multi base, such as its empty ones.
+        else {
+            for run in kept_runs(base_keep, items) {
+                if item_count > 0 {
+                    coords_len += copy.base.len();
+                    copies.push(mem::take(&mut copy));
                 }
-            }
-            // As for the added items below, every run is a slice of its own.
-            // The last run shares its `CopiedVertices` with the first run of the added items.
-            // Untested, as nothing masks a base of more than one item per row yet.
-            // It is there for dropping parts of a multi base, such as its empty ones.
-            Some(keep) => {
-                for run in kept_runs(keep, items) {
-                    if item_count > 0 {
-                        coords_len += copy.base.len();
-                        copies.push(mem::take(&mut copy));
-                    }
-                    item_count += run.len();
-                    copy.base = copied_offsets(&base_geometry.levels, run, &mut offsets);
-                }
+                item_count += run.len();
+                copy.base = copied_offsets(&base_geometry.levels, run, &mut offsets);
             }
         }
         let added = parts_added.as_ref().filter(|added| added.rows.is_valid(i));
@@ -331,7 +369,7 @@ pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
             copies.push(copy);
             continue;
         };
-        let Some(keep) = parts_keep else {
+        if !FILTER_PARTS {
             let items = added.rows.range(i);
             item_count += items.len();
             copy.added = copied_offsets(&added.levels, items, &mut offsets);
@@ -339,11 +377,12 @@ pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
             coords_len += copy.base.len() + copy.added.len();
             copies.push(copy);
             continue;
-        };
-        // The vertices of the items unset in `keep` lie between the runs, and must not be copied.
+        }
+        // The vertices of the items unset in `parts_keep` lie between the runs,
+        // and must not be copied.
         // So every run is a slice of its own.
         // The first run shares the base's `CopiedVertices`, every later run gets one of its own.
-        let mut runs = kept_runs(keep, added.rows.range(i));
+        let mut runs = kept_runs(parts_keep, added.rows.range(i));
         if let Some(run) = runs.next() {
             item_count += run.len();
             copy.added = copied_offsets(&added.levels, run, &mut offsets);
