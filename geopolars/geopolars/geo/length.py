@@ -12,7 +12,8 @@ from typing import TYPE_CHECKING
 import polars as pl
 from polars.plugins import register_plugin_function
 
-from geopolars._typing import DistanceMethod
+from geopolars._docs import doc
+from geopolars._typing import DistanceMethod, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.geo._dispatch import on_geometry
@@ -47,6 +48,7 @@ def _length(
     distance_method: DistanceMethod,
     allow_non_lines: bool,
     ignore_nan: bool,
+    on_row_error: OnRowError,
 ) -> pl.Expr:
     if distance_method == "geodesic" and not geometry._declares_crs():
         msg = "a geodesic length needs a CRS to measure on, but the geometry declares none"
@@ -66,17 +68,20 @@ def _length(
             "distance_method": distance_method,
             "region": region,
             "ignore_nan": ignore_nan,
+            "on_row_error": on_row_error,
         },
         is_elementwise=True,
     )
 
 
+@doc()
 def length(
     geometry: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "strict",
     allow_non_lines: bool = False,
     ignore_nan: bool = False,
+    on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
     For details on `distance_method`, see the description in `distance`.
@@ -107,12 +112,17 @@ def length(
     `MultiPolygonXY[ZM]`     refused
     =======================  ============
 
+    {on_row_error}
+    A row fails when `"strict"` finds one of its vertices where the plane is not accurate enough,
+    or when `"geodesic"` cannot take one of them to longitude/latitude.
+
     .. code-block:: python
 
         df.select(geo.length("route"))
         df.select(geo.length("route", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
+    validate_one_of("on_row_error", on_row_error, OnRowError)
     return on_geometry(
         geometry,
         partial(
@@ -120,5 +130,6 @@ def length(
             distance_method=distance_method,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
+            on_row_error=on_row_error,
         ),
     )

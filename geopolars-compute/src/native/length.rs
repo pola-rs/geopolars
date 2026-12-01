@@ -13,12 +13,12 @@
 //! Every function here is generic over `IGNORE_NAN`.
 //! If `IGNORE_NAN=true`, a vertex with a NaN is skipped, so the line runs on to the next one.
 
-use geopolars_views::{LineStringArray, MultiLineStringArray, ScalarLineString};
+use geopolars_views::{LineStringArray, List, MultiLineStringArray, ScalarLineString};
 use polars_arrow::array::PrimitiveArray;
 
 use super::DistanceMetric;
-use crate::per_row::per_row;
-use crate::{GeodesicMetric, Planar};
+use crate::per_row::{per_row, per_row_or_null};
+use crate::{GeodesicMetric, OnRowError, Planar};
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
 pub trait LengthMetric: DistanceMetric {}
@@ -55,8 +55,9 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
 pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     metric: &M,
     array: &LineStringArray,
+    on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
-    per_row(&array.rows, |i| {
+    lengths_per_row(&array.rows, on_row_error, |i| {
         line_length::<Z, IGNORE_NAN, _>(metric, &array.get(i))
     })
 }
@@ -65,12 +66,26 @@ pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetri
 pub fn multi_line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     metric: &M,
     array: &MultiLineStringArray,
+    on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
-    per_row(&array.rows, |i| {
+    lengths_per_row(&array.rows, on_row_error, |i| {
         array
             .get(i)
             .line_strings()
             .map(|line| line_length::<Z, IGNORE_NAN, _>(metric, &line))
             .sum()
     })
+}
+
+#[inline(always)]
+fn lengths_per_row<E>(
+    rows: &List,
+    on_row_error: OnRowError,
+    measure: impl Fn(usize) -> Result<f64, E>,
+) -> Result<PrimitiveArray<f64>, E> {
+    // `Raise` stops at the first error, so it keeps the loop of `per_row`, which never nulls a row.
+    match on_row_error {
+        OnRowError::Raise => per_row(rows, measure),
+        OnRowError::Null => per_row_or_null(rows, on_row_error, |i| measure(i).map(Some)),
+    }
 }

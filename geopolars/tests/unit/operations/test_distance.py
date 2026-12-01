@@ -359,6 +359,54 @@ def test_strict_measures_points_far_apart_in_a_utm_zone_on_the_plane() -> None:
     assert _distances(df) == _distances(df, "planar") == [400_000.0]
 
 
+def _distances_or_null(
+    df: pl.DataFrame, other: str | pl.Series = "b"
+) -> list[float | None]:
+    out = df.select(geo.distance("a", other, on_row_error="null"))
+    return out.to_series().to_list()
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+@pytest.mark.parametrize("with_null", [False, True], ids=["all-valid", "with-a-null"])
+def test_strict_nulls_only_the_row_with_a_point_outside_the_region(
+    against_one: bool, with_null: bool
+) -> None:
+    near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+    a = [far, (500_000.0, 5_100_000.0), *([None] if with_null else [])]
+    df = _pairs(a, [near] * len(a), crs="EPSG:32631")
+    other = df["b"].head(1) if against_one else "b"
+
+    expected = [None, 100_000.0, *([None] if with_null else [])]
+    assert _distances_or_null(df, other) == expected
+
+
+def test_strict_nulls_only_the_row_with_points_too_far_apart() -> None:
+    west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
+    df = _pairs([west, (0.0, 0.0)], [east, (1_000.0, 0.0)], crs=_WORLD_MERCATOR)
+
+    assert _distances_or_null(df) == [None, 1_000.0]
+
+
+def test_strict_nulls_every_row_when_the_single_point_lies_outside_the_region() -> None:
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)] * 2,
+        [(2_500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        crs="EPSG:32631",
+    )
+
+    assert _distances_or_null(df, df["b"].head(1)) == [None, None]
+
+
+def test_strict_measures_a_chunk_without_a_point_outside_the_region_as_usual() -> None:
+    near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+    clean = _pairs([(500_000.0, 5_100_000.0)], [near], crs="EPSG:32631")
+    outside = _pairs([far, (500_000.0, 5_200_000.0)], [near] * 2, crs="EPSG:32631")
+    df = pl.concat([clean, outside], rechunk=False)
+
+    assert df.n_chunks() == 2
+    assert _distances_or_null(df) == [100_000.0, None, 200_000.0]
+
+
 def test_the_ellipsoid_is_the_one_the_crs_declares() -> None:
     """On a unit sphere, a quarter of the equator is a quarter turn long."""
     sphere = "+proj=longlat +R=1 +type=crs"
@@ -414,6 +462,11 @@ def test_geodesic_without_a_crs_is_refused() -> None:
 def test_an_unknown_distance_method_is_refused() -> None:
     with pytest.raises(ValueError, match="`distance_method` must be one of"):
         geo.distance("a", "b", distance_method="Geodesic")  # type: ignore[arg-type]
+
+
+def test_an_unknown_on_row_error_is_refused() -> None:
+    with pytest.raises(ValueError, match="`on_row_error` must be one of"):
+        geo.distance("a", "b", on_row_error="ignore")  # type: ignore[arg-type]
 
 
 def test_points_in_different_crss_are_refused_while_resolving_the_schema() -> None:

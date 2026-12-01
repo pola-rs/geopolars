@@ -795,6 +795,26 @@ def test_strict_refuses_a_polygon_outside_the_region() -> None:
         _areas(geo.area, df)
 
 
+def test_strict_nulls_only_the_polygon_outside_the_region() -> None:
+    df = _polygons([[_utm_square(x=2_500_000.0)], None, [_utm_square()]], crs=_UTM_31N)
+    area = partial(geo.area, on_row_error="null")
+
+    assert _areas(area, df) == [None, None, 16.0]
+
+
+def test_strict_nulls_a_multipolygon_with_one_polygon_outside_the_region() -> None:
+    df = _multipolygons(
+        [
+            [[_utm_square()], [_utm_square(x=2_500_000.0)]],
+            [[_utm_square()], [_utm_square(y=5_000_100.0)]],
+        ],
+        crs=_UTM_31N,
+    )
+    area = partial(geo.area, on_row_error="null")
+
+    assert _areas(area, df, "multipolygon") == [None, 32.0]
+
+
 def test_strict_ignores_the_bounds_by_default() -> None:
     """`on_out_of_bounds="auto"` ignores the bounds when measuring on the plane, as `"strict"` does,
     so the region check catches the square, not the area of use."""

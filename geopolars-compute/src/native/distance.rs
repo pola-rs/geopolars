@@ -52,9 +52,10 @@ pub trait DistanceMetric: BaseMetric {
     fn segment<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64;
     /// How far apart the points `a` and `b` are, which [pairwise] and [against_one] measure with.
     /// Unlike a [segment](Self::segment) of a line, this is the shortest distance between them.
+    /// An error fails the row.
     #[inline(always)]
-    fn pair<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64 {
-        self.segment::<Z>(a, b)
+    fn pair<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> Result<f64, Self::Error> {
+        Ok(self.segment::<Z>(a, b))
     }
     /// The distance between the points on every row of `a` and `b` at once,
     /// for a metric that can measure them straight from their coordinates, so that it vectorises.
@@ -288,7 +289,7 @@ where
         ) {
             let distance = metric
                 .vertex(here)
-                .and_then(|here| Ok(metric.pair::<Z>(here, metric.vertex(there)?)));
+                .and_then(|here| metric.pair::<Z>(here, metric.vertex(there)?));
             match row_or_null(distance.map(Some), on_row_error)? {
                 Some(distance) => *value = distance,
                 None => failed.push(i),
@@ -370,8 +371,11 @@ where
         // An empty point (NaN coordinates) does go through, and comes out as a NaN distance:
         // empty points are assumed rare enough not to warrant an extra check on every valid point.
         if let Some(there) = many.get(i).position::<NULLS, Z>() {
-            match row_or_null(metric.vertex(there).map(Some), on_row_error)? {
-                Some(there) => *value = metric.pair::<Z>(one, there),
+            let distance = metric
+                .vertex(there)
+                .and_then(|there| metric.pair::<Z>(one, there));
+            match row_or_null(distance.map(Some), on_row_error)? {
+                Some(distance) => *value = distance,
                 None => failed.push(i),
             }
         }

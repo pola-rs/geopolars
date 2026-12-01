@@ -13,7 +13,7 @@ import polars as pl
 from polars.plugins import register_plugin_function
 
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod
+from geopolars._typing import DistanceMethod, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import PointType
 from geopolars.geo._dispatch import ensure_same_crs, on_geometry_pair
@@ -35,6 +35,7 @@ def _distance(
     b_dtype: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    on_row_error: OnRowError,
 ) -> pl.Expr:
     # TODO: for other shapes, calculate centroid, and take distance on that.
     if not (isinstance(a_dtype, PointType) and isinstance(b_dtype, PointType)):
@@ -59,7 +60,11 @@ def _distance(
         plugin_path=LIB,
         args=[a, b],
         function_name="distance",
-        kwargs={"distance_method": distance_method, "region": region},
+        kwargs={
+            "distance_method": distance_method,
+            "region": region,
+            "on_row_error": on_row_error,
+        },
         is_elementwise=True,
     )
 
@@ -70,16 +75,17 @@ def distance(
     b: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "strict",
+    on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
 
-    =================  ======================================  ================
-    `distance_method`  measured                                in
-    =================  ======================================  ================
-    `"planar"`         Pythagorean                             coordinate units
-    `"geodesic"`       along the CRS's ellipsoid               CRS units
-    `"strict"`         planar where accurate, else an error    CRS units
-    =================  ======================================  ================
+    =================  ========================================  ================
+    `distance_method`  measured                                  in
+    =================  ========================================  ================
+    `"planar"`         Pythagorean                               coordinate units
+    `"geodesic"`       along the CRS's ellipsoid                 CRS units
+    `"strict"`         planar where accurate, else a row error   CRS units
+    =================  ========================================  ================
 
     {distance_method_default}
     `"strict"` also checks that the two points lie close enough together
@@ -109,10 +115,21 @@ def distance(
     An empty point gives a NaN distance.
     Either side may be a single point, in which case its distance to all the other points is measured.
 
+    {on_row_error}
+    A row fails when `"strict"` finds one of its points where the plane is not accurate enough,
+    or the two points too far apart,
+    and when `"geodesic"` cannot take one of its points to longitude/latitude.
+    When the single point fails, every row does.
+
     .. code-block:: python
 
         df.select(geo.distance("home", "work"))
         df.select(geo.distance("home", "work", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
-    return on_geometry_pair(a, b, partial(_distance, distance_method=distance_method))
+    validate_one_of("on_row_error", on_row_error, OnRowError)
+    return on_geometry_pair(
+        a,
+        b,
+        partial(_distance, distance_method=distance_method, on_row_error=on_row_error),
+    )

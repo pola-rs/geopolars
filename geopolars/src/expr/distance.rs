@@ -5,9 +5,9 @@
 use std::fmt::Display;
 use std::rc::Rc;
 
-use geopolars_compute::native::{Bounds, CheckedPlanar, DistanceMetric, Outside};
+use geopolars_compute::native::{Bounds, CheckedPlanar, DistanceMetric, Outside, RowCheckedPlanar};
 use geopolars_compute::proj::Transformation;
-use geopolars_compute::{GeodesicMetric, Planar};
+use geopolars_compute::{GeodesicMetric, OnRowError, Planar};
 use geopolars_core::{distances_to_one, pairwise_distances};
 use geopolars_views::Kind;
 use polars::prelude::*;
@@ -16,6 +16,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::cache::{SharedCache, ThreadCache};
+use crate::common_arguments::OnRowErrorDef;
 use crate::geoarrow::crs::ExtensionMetadata;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
@@ -132,8 +133,7 @@ pub(crate) fn strict_region(region: Option<Bounds>) -> PolarsResult<Bounds> {
 
 /// `distance_method="strict"` for a column in a projected CRS.
 /// Each chunk is measured on the plane.
-/// It raises if a coordinate of the chunk lies outside the region
-/// where the plane measures within [DISTORTION_TOLERANCE],
+/// A row fails if a coordinate lies outside the region where the plane measures within [DISTORTION_TOLERANCE],
 /// or, for [checking_pairs](Self::checking_pairs), if two points lie further apart than [max_planar_separation].
 pub(crate) struct CheckedMethod {
     region: Bounds,
@@ -175,46 +175,49 @@ impl CheckedMethod {
         })
     }
 
-    /// Measures one chunk with `planar`, and raises where [CheckedMethod] says.
-    /// Before raising, it measures the chunk again with `locating`, to name the coordinate or pair in the error.
+    /// Measures one chunk with `planar`.
+    /// Only a chunk where something fails the check of [CheckedMethod] is measured again, with `row_checked`,
+    /// which sends each row that fails to `on_row_error`.
     pub(crate) fn measure_chunk<A>(
         &self,
-        planar: impl FnOnce(&CheckedPlanar<false>) -> PolarsResult<A>,
-        locating: impl FnOnce(&CheckedPlanar<true>) -> PolarsResult<A>,
+        planar: impl FnOnce(&CheckedPlanar) -> PolarsResult<A>,
+        row_checked: impl FnOnce(&RowCheckedPlanar) -> PolarsResult<A>,
     ) -> PolarsResult<A> {
-        let checked = CheckedPlanar::with_max_separation(self.region, self.max_separation);
+        let checked = CheckedPlanar::new(self.region, self.max_separation);
         let measured = planar(&checked)?;
         if !checked.is_any_outside() {
             return Ok(measured);
         }
-        let located = CheckedPlanar::with_max_separation(self.region, self.max_separation);
-        locating(&located)?;
+        let checked_per_row = RowCheckedPlanar::new(self.region, self.max_separation);
+        let error = match row_checked(&checked_per_row) {
+            Ok(measured) => return Ok(measured),
+            Err(error) => error,
+        };
+        // Any other error already failed `planar`, so this is the row that failed the check.
+        let Some(outside) = checked_per_row.first_outside() else {
+            return Err(error);
+        };
         let crs = &self.crs_label;
         let tolerance = DISTORTION_TOLERANCE * 100.0;
         let measuring = match self.measuring {
             Measuring::Lengths => "lengths",
             Measuring::Areas => "areas",
         };
-        let outside_the_region = |coordinate: &str| {
-            format!(
-                "{coordinate} lies outside the region where {crs} measures {measuring} \
-                on its plane to within {tolerance}%, or outside its area of use"
-            )
-        };
-        let problem = match located.first_outside() {
-            Some(Outside::Pair((ax, ay), (bx, by))) => format!(
+        let problem = match outside {
+            Outside::Pair((ax, ay), (bx, by)) => format!(
                 "the points ({ax}, {ay}) and ({bx}, {by}) lie too far apart for {crs} \
                 to measure the distance between them on its plane to within {tolerance}%"
             ),
-            Some(Outside::Coordinate(x, y)) => {
-                outside_the_region(&format!("the coordinate ({x}, {y})"))
-            }
-            None => outside_the_region("a coordinate"),
+            Outside::Coordinate(x, y) => format!(
+                "the coordinate ({x}, {y}) lies outside the region where {crs} measures {measuring} \
+                on its plane to within {tolerance}%, or outside its area of use"
+            ),
         };
         polars_bail!(
             ComputeError: "{problem}; \
             pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
-            or `\"planar\"` to measure on the plane anyway"
+            `\"planar\"` to measure on the plane anyway, \
+            or `on_row_error=\"null\"` to make such a row null"
         )
     }
 }
@@ -321,6 +324,8 @@ pub(crate) struct DistanceKwargs {
     pub(crate) distance_method: DistanceMethod,
     /// Only for `"strict"`, see [CheckedMethod::new].
     pub(crate) region: Option<Bounds>,
+    #[serde(with = "OnRowErrorDef")]
+    pub(crate) on_row_error: OnRowError,
     // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
     // Should be false by default (which raises plan-time error)
 }
@@ -397,10 +402,11 @@ impl ChunkPair<'_> {
     fn distances(
         &self,
         metric: &impl DistanceMetric<Error: Display>,
+        on_row_error: OnRowError,
     ) -> PolarsResult<PrimitiveArray<f64>> {
         match *self {
-            ChunkPair::Pairwise(a, b) => pairwise_distances(a, b, metric),
-            ChunkPair::ToOne { one, many } => distances_to_one(one, many, metric),
+            ChunkPair::Pairwise(a, b) => pairwise_distances(a, b, metric, on_row_error),
+            ChunkPair::ToOne { one, many } => distances_to_one(one, many, metric, on_row_error),
         }
     }
 }
@@ -430,14 +436,15 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
         inputs[0].field().into_owned(),
         inputs[1].field().into_owned(),
     ];
+    let on_row_error = kwargs.on_row_error;
     match kwargs.distance_method {
         DistanceMethod::Planar => {
             shared_crs(&fields)?;
-            measure(inputs, |pair| pair.distances(&Planar))
+            measure(inputs, |pair| pair.distances(&Planar, on_row_error))
         }
         DistanceMethod::Geodesic => {
             let metric = geodesic_metric(&geodesic_crs(&fields)?)?;
-            measure(inputs, |pair| pair.distances(&*metric))
+            measure(inputs, |pair| pair.distances(&*metric, on_row_error))
         }
         DistanceMethod::Strict => {
             geodesic_crs(&fields)?;
@@ -445,8 +452,8 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
                 .checking_pairs()?;
             measure(inputs, |pair| {
                 checked.measure_chunk(
-                    |planar| pair.distances(planar),
-                    |locating| pair.distances(locating),
+                    |planar| pair.distances(planar, on_row_error),
+                    |row_checked| pair.distances(row_checked, on_row_error),
                 )
             })
         }

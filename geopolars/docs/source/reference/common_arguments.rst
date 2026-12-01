@@ -163,7 +163,10 @@ as they measure along the straight edges on the plane.
 `"geodesic"` takes edges to be geodesics instead,
 so for edges hundreds of kilometres long, the two can differ by more than 0.5%.
 When a coordinate lies outside the rectangle, or two points lie too far apart,
-`"strict"` raises an error that names them.
+`"strict"` fails that row, which goes to `on_row_error`.
+By default, that raises an error that names them.
+With `on_row_error="null"`, only that row is null.
+A chunk with such a row is measured a second time, row by row, to find it.
 
 CRSes made for measuring keep lengths within 0.5% across their whole area of use,
 such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).

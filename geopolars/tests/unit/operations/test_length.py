@@ -538,6 +538,29 @@ def test_strict_names_the_first_coordinate_outside_the_region() -> None:
         _lengths(df)
 
 
+def test_strict_nulls_only_the_line_with_a_coordinate_outside_the_region() -> None:
+    df = _lines(
+        [
+            [(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)],
+            None,
+            [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        ],
+        crs="EPSG:32631",
+    )
+
+    out = df.select(geo.length("line", on_row_error="null"))
+    assert out.to_series().to_list() == [None, None, 100_000.0]
+
+
+def test_strict_nulls_a_multilinestring_with_one_part_outside_the_region() -> None:
+    inside = [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)]
+    outside = [(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]
+    df = _multilines([[inside, outside], [inside, inside]], crs="EPSG:32631")
+
+    out = df.select(geo.length("multi", on_row_error="null"))
+    assert out.to_series().to_list() == [None, 200_000.0]
+
+
 def test_strict_refuses_a_crs_that_distorts_lengths_everywhere_at_plan_time() -> None:
     lf = _lines([[(0.0, 0.0), (1.0, 1.0)]], crs="EPSG:3857").lazy()
 
@@ -608,6 +631,11 @@ def test_geodesic_refuses_a_geometry_without_a_crs_at_plan_time() -> None:
 def test_an_unknown_distance_method_is_refused() -> None:
     with pytest.raises(ValueError, match="`distance_method` must be one of"):
         geo.length("line", distance_method="Geodesic")  # type: ignore[arg-type]
+
+
+def test_an_unknown_on_row_error_is_refused() -> None:
+    with pytest.raises(ValueError, match="`on_row_error` must be one of"):
+        geo.length("line", on_row_error="ignore")  # type: ignore[arg-type]
 
 
 def test_planar_lines_up_across_chunks_and_slices() -> None:

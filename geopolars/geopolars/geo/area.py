@@ -108,13 +108,13 @@ def area(
     {requires_ogc_validity}  {unexpected_results}
     {validity_table_end}
 
-    ===================  ====================================  ==========================
-    `distance_method`    measured                              in
-    ===================  ====================================  ==========================
-    `"planar"`           shoelace formula                      coordinate units²
-    `"geodesic"`         along the CRS's ellipsoid             CRS units², m² for degrees
-    `"strict"`           planar where accurate, else an error  CRS units², m² for degrees
-    ===================  ====================================  ==========================
+    ===================  ========================================  ==========================
+    `distance_method`    measured                                  in
+    ===================  ========================================  ==========================
+    `"planar"`           shoelace formula                          coordinate units²
+    `"geodesic"`         along the CRS's ellipsoid                 CRS units², m² for degrees
+    `"strict"`           planar where accurate, else a row error   CRS units², m² for degrees
+    ===================  ========================================  ==========================
 
 
     **Planar** measures the area straight from the coordinates.
@@ -196,6 +196,7 @@ def area(
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
+    A `"strict"` row fails when one of its vertices lies where the plane is not accurate enough.
     By default, it also fails when it holds a coordinate outside the bounds of its CRS (see below).
 
     {early_coord_check}

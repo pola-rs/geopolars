@@ -1,5 +1,10 @@
 //! Measuring on the plane while checking that the coordinates lie where the plane is close enough,
 //! for `distance_method="strict"`.
+//!
+//! A chunk is first measured with [CheckedPlanar], which only notes whether anything failed the check,
+//! so that measuring stays as fast as [Planar].
+//! Only a chunk where something did is measured again with [RowCheckedPlanar],
+//! which fails the rows that do.
 
 use std::cell::Cell;
 use std::convert::Infallible;
@@ -7,26 +12,24 @@ use std::ops::Range;
 
 use geopolars_views::{ScalarLineString, ValidCoords};
 
-use super::area::twice_signed_area_checking;
+use super::area::{twice_signed_area, twice_signed_area_checking};
 use super::coordinate_selection::{first_outside, is_outside};
 use super::distance::{is_too_far_apart, planar_against_one_values, planar_pairwise_values};
 use super::{AreaMetric, Bounds, DistanceMetric, LengthMetric};
-use crate::{BaseMetric, Planar};
+use crate::{BaseMetric, GeoComputeError, Planar};
 
 /// [Planar], which also notes whether it measures a vertex outside a region,
 /// or the distance between two points further apart than its maximum separation.
 /// A null row is never measured, so it is never checked either.
-/// Only `LOCATE=true` also notes the first such vertex or pair, which costs a branch per vertex.
 ///
 /// Make a new one for every chunk, so that it only covers that chunk.
-pub struct CheckedPlanar<const LOCATE: bool> {
+pub struct CheckedPlanar {
     region: Bounds,
     max_separation: f64,
     any_outside: Cell<bool>,
-    first_outside: Cell<Option<Outside>>,
 }
 
-/// What [CheckedPlanar] measured outside the region or the maximum separation.
+/// What [RowCheckedPlanar] failed a row on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Outside {
     Coordinate(f64, f64),
@@ -34,21 +37,25 @@ pub enum Outside {
     Pair((f64, f64), (f64, f64)),
 }
 
-impl<const LOCATE: bool> BaseMetric for CheckedPlanar<LOCATE> {}
-
-impl<const LOCATE: bool> CheckedPlanar<LOCATE> {
-    /// Without a maximum separation, so for lengths and areas.
-    pub fn new(region: Bounds) -> Self {
-        Self::with_max_separation(region, f64::INFINITY)
+impl From<Outside> for GeoComputeError {
+    fn from(outside: Outside) -> Self {
+        match outside {
+            Outside::Coordinate(x, y) => Self::OutsidePlanarRegion { position: (x, y) },
+            Outside::Pair(a, b) => Self::TooFarApartForPlane { a, b },
+        }
     }
+}
 
-    /// Also notes the distance between two points that lie more than `max_separation` apart in `x` and `y`.
-    pub fn with_max_separation(region: Bounds, max_separation: f64) -> Self {
+impl BaseMetric for CheckedPlanar {}
+
+impl CheckedPlanar {
+    /// `max_separation` is how far apart in `x` and `y` the two points of a distance may lie.
+    /// It is infinite for lengths and areas.
+    pub fn new(region: Bounds, max_separation: f64) -> Self {
         Self {
             region,
             max_separation,
             any_outside: Cell::new(false),
-            first_outside: Cell::new(None),
         }
     }
 
@@ -58,22 +65,14 @@ impl<const LOCATE: bool> CheckedPlanar<LOCATE> {
         self.any_outside.get()
     }
 
-    /// The first `x` and `y` or pair measured outside. Always `None` if `LOCATE=false`.
-    pub fn first_outside(&self) -> Option<Outside> {
-        self.first_outside.get()
-    }
-
     #[inline(always)]
-    fn note_if_outside(&self, outside: bool, locate: impl FnOnce() -> Option<Outside>) {
-        // A plain OR, so that the measuring loop has no branch unless `LOCATE=true`.
+    fn note_if_outside(&self, outside: bool) {
+        // A plain OR, so that the measuring loop has no branch.
         self.any_outside.set(self.any_outside.get() | outside);
-        if LOCATE && outside && self.first_outside.get().is_none() {
-            self.first_outside.set(locate());
-        }
     }
 }
 
-impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
+impl DistanceMetric for CheckedPlanar {
     type Vertex = [f64; 3];
     type Error = Infallible;
     // A null slot can hold anything, including a coordinate outside the region.
@@ -82,17 +81,14 @@ impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
     #[inline(always)]
     fn vertex(&self, position: [f64; 3]) -> Result<[f64; 3], Infallible> {
         let [x, y, _] = position;
-        self.note_if_outside(is_outside(&self.region, x, y), || {
-            Some(Outside::Coordinate(x, y))
-        });
+        self.note_if_outside(is_outside(&self.region, x, y));
         Ok(position)
     }
 
     #[inline(always)]
-    fn pair<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> f64 {
-        let too_far = is_too_far_apart(a, b, self.max_separation);
-        self.note_if_outside(too_far, || Some(Outside::Pair((a[0], a[1]), (b[0], b[1]))));
-        Planar.segment::<Z>(a, b)
+    fn pair<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> Result<f64, Infallible> {
+        self.note_if_outside(is_too_far_apart(a, b, self.max_separation));
+        Ok(Planar.segment::<Z>(a, b))
     }
 
     #[inline(always)]
@@ -100,19 +96,16 @@ impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
         Planar.segment::<Z>(a, b)
     }
 
-    // Only `LOCATE=false`: noting the first point outside needs the row-by-row loop.
     #[inline(always)]
     fn pairwise_all_rows<const Z: bool>(
         &self,
         a: &ValidCoords,
         b: &ValidCoords,
     ) -> Option<Vec<f64>> {
-        (!LOCATE).then(|| {
-            let (values, outside) =
-                planar_pairwise_values::<Z, true>(a, b, &self.region, self.max_separation);
-            self.note_if_outside(outside, || None);
-            values
-        })
+        let (values, outside) =
+            planar_pairwise_values::<Z, true>(a, b, &self.region, self.max_separation);
+        self.note_if_outside(outside);
+        Some(values)
     }
 
     #[inline(always)]
@@ -121,18 +114,16 @@ impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
         one: [f64; 3],
         many: &ValidCoords,
     ) -> Option<Vec<f64>> {
-        (!LOCATE).then(|| {
-            let (values, outside) =
-                planar_against_one_values::<Z, true>(one, many, &self.region, self.max_separation);
-            self.note_if_outside(outside, || None);
-            values
-        })
+        let (values, outside) =
+            planar_against_one_values::<Z, true>(one, many, &self.region, self.max_separation);
+        self.note_if_outside(outside);
+        Some(values)
     }
 }
 
-impl<const LOCATE: bool> LengthMetric for CheckedPlanar<LOCATE> {}
+impl LengthMetric for CheckedPlanar {}
 
-impl<const LOCATE: bool> AreaMetric for CheckedPlanar<LOCATE> {
+impl AreaMetric for CheckedPlanar {
     type Error = Infallible;
     type Chunk = ();
     const CHECKS_COORDS_EARLY: bool = false;
@@ -152,11 +143,100 @@ impl<const LOCATE: bool> AreaMetric for CheckedPlanar<LOCATE> {
     #[inline(always)]
     fn ring_area(&self, _chunk: &(), ring: &ScalarLineString) -> f64 {
         let (twice_signed, outside) = twice_signed_area_checking::<true>(ring, &self.region);
-        self.note_if_outside(outside, || {
-            let x = &ring.coords.x()[ring.vertices.clone()];
-            let y = &ring.coords.y()[ring.vertices.clone()];
-            first_outside(&self.region, x, y).map(|(x, y)| Outside::Coordinate(x, y))
-        });
+        self.note_if_outside(outside);
         twice_signed.abs() / 2.0
+    }
+}
+
+/// [CheckedPlanar], which fails the row instead of noting it,
+/// so that the row goes to `on_row_error`.
+/// It goes row by row, and branches on every vertex, so it is slower.
+///
+/// It keeps the first [Outside] it failed on, as [first_outside](Self::first_outside).
+pub struct RowCheckedPlanar {
+    region: Bounds,
+    max_separation: f64,
+    first_outside: Cell<Option<Outside>>,
+}
+
+impl BaseMetric for RowCheckedPlanar {}
+
+impl RowCheckedPlanar {
+    /// See [CheckedPlanar::new].
+    pub fn new(region: Bounds, max_separation: f64) -> Self {
+        Self {
+            region,
+            max_separation,
+            first_outside: Cell::new(None),
+        }
+    }
+
+    pub fn first_outside(&self) -> Option<Outside> {
+        self.first_outside.get()
+    }
+
+    #[inline(always)]
+    fn fail(&self, outside: Outside) -> GeoComputeError {
+        if self.first_outside.get().is_none() {
+            self.first_outside.set(Some(outside));
+        }
+        outside.into()
+    }
+}
+
+impl DistanceMetric for RowCheckedPlanar {
+    type Vertex = [f64; 3];
+    type Error = GeoComputeError;
+    const MEASURES_NULL_SLOTS: bool = false;
+
+    #[inline(always)]
+    fn vertex(&self, position: [f64; 3]) -> Result<[f64; 3], GeoComputeError> {
+        let [x, y, _] = position;
+        if is_outside(&self.region, x, y) {
+            return Err(self.fail(Outside::Coordinate(x, y)));
+        }
+        Ok(position)
+    }
+
+    #[inline(always)]
+    fn pair<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> Result<f64, GeoComputeError> {
+        if is_too_far_apart(a, b, self.max_separation) {
+            return Err(self.fail(Outside::Pair((a[0], a[1]), (b[0], b[1]))));
+        }
+        Ok(Planar.segment::<Z>(a, b))
+    }
+
+    #[inline(always)]
+    fn segment<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> f64 {
+        Planar.segment::<Z>(a, b)
+    }
+}
+
+impl LengthMetric for RowCheckedPlanar {}
+
+impl AreaMetric for RowCheckedPlanar {
+    type Error = GeoComputeError;
+    type Chunk = ();
+    const CHECKS_COORDS_EARLY: bool = false;
+
+    fn prepare_chunk(&self, _coords: &ValidCoords, _vertices: Range<usize>) {}
+
+    #[inline(always)]
+    fn check_row(
+        &self,
+        _chunk: &(),
+        coords: &ValidCoords,
+        vertices: Range<usize>,
+    ) -> Result<(), GeoComputeError> {
+        let (x, y) = (&coords.x()[vertices.clone()], &coords.y()[vertices]);
+        match first_outside(&self.region, x, y) {
+            Some((x, y)) => Err(self.fail(Outside::Coordinate(x, y))),
+            None => Ok(()),
+        }
+    }
+
+    #[inline(always)]
+    fn ring_area(&self, _chunk: &(), ring: &ScalarLineString) -> f64 {
+        twice_signed_area(ring).abs() / 2.0
     }
 }

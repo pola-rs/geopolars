@@ -2,7 +2,7 @@
 //! Implements the Python `length`.
 
 use geopolars_compute::native::Bounds;
-use geopolars_compute::Planar;
+use geopolars_compute::{OnRowError, Planar};
 use geopolars_core::{lengths, LineKind};
 use polars::prelude::*;
 use polars_arrow::array::{Array, PrimitiveArray};
@@ -10,6 +10,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use super::distance::{geodesic_metric_of, strict_region, CheckedMethod, DistanceMethod};
+use crate::common_arguments::OnRowErrorDef;
 use crate::geoarrow::{describe, per_chunk};
 use crate::proj::Measuring;
 
@@ -21,6 +22,8 @@ struct LengthKwargs {
     /// Only for `"strict"`, see [CheckedMethod::new].
     region: Option<Bounds>,
     ignore_nan: bool,
+    #[serde(with = "OnRowErrorDef")]
+    on_row_error: OnRowError,
 }
 
 /// Refuses every kind but linestrings and multilinestrings,
@@ -57,15 +60,15 @@ fn measure(
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_length)]
 fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
-    let ignore_nan = kwargs.ignore_nan;
+    let (ignore_nan, on_row_error) = (kwargs.ignore_nan, kwargs.on_row_error);
     match kwargs.distance_method {
         DistanceMethod::Planar => measure(&inputs[0], |chunk, kind| {
-            lengths(chunk, kind, &Planar, ignore_nan)
+            lengths(chunk, kind, &Planar, ignore_nan, on_row_error)
         }),
         DistanceMethod::Geodesic => {
             let metric = geodesic_metric_of(&inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
-                lengths(chunk, kind, &*metric, ignore_nan)
+                lengths(chunk, kind, &*metric, ignore_nan, on_row_error)
             })
         }
         DistanceMethod::Strict => {
@@ -73,8 +76,8 @@ fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
                 CheckedMethod::new(kwargs.region, Measuring::Lengths, &inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
                 checked.measure_chunk(
-                    |planar| lengths(chunk, kind, planar, ignore_nan),
-                    |locating| lengths(chunk, kind, locating, ignore_nan),
+                    |planar| lengths(chunk, kind, planar, ignore_nan, on_row_error),
+                    |row_checked| lengths(chunk, kind, row_checked, ignore_nan, on_row_error),
                 )
             })
         }
