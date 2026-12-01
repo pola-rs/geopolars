@@ -13,6 +13,16 @@ fn null_count(validity: &Option<Bitmap>) -> usize {
     validity.as_ref().map_or(0, Bitmap::unset_bits)
 }
 
+/// Makes the rows of `holes` that are unset in `rows` null too.
+fn holes_only_on_rows(
+    mut holes: MaskedParts<MultiLineStringArray>,
+    rows: &Bitmap,
+) -> MaskedParts<MultiLineStringArray> {
+    let validity = combine_validities_and(holes.view.rows.validity(), Some(rows));
+    holes.view.rows = holes.view.rows.with_validity(validity);
+    holes
+}
+
 /// Adds `holes` to `polygons` as [polygons_with_added_holes] does,
 /// treating a polygon with an empty exterior as `empty_polygon_exterior` asks.
 /// Implements the Python `add_holes`, once its holes are closed and checked.
@@ -39,7 +49,7 @@ pub fn holes_added_to_polygons(
             }
             (holes, output_validity)
         }
-        EmptyPolygonExterior::Empty => (holes.only_on_rows(&room), output_validity),
+        EmptyPolygonExterior::Empty => (holes_only_on_rows(holes, &room), output_validity),
         mode @ (EmptyPolygonExterior::Null | EmptyPolygonExterior::Error) => {
             let with_room = combine_validities_and(output_validity.as_ref(), Some(&room));
             // A row that is null already has no exterior to complain about.
@@ -117,15 +127,18 @@ fn holes_added_to_polygons_have_room(
     holes: &MaskedParts<MultiLineStringArray>,
 ) -> Bitmap {
     let (rows, lines) = (&holes.view.rows, &holes.view.lines);
-    let is_kept = |line: usize| holes.keep.as_ref().is_none_or(|keep| keep.get_bit(line));
+    let has_no_kept_vertices = |i: usize| match &holes.keep {
+        None => holes.view.row_vertices(i).is_empty(),
+        Some(keep) => rows
+            .range(i)
+            .all(|line| !keep.get_bit(line) || lines.range(line).is_empty()),
+    };
     (0..polygons.rows.len())
         .map(|i| {
             !polygons.rows.is_valid(i)
                 || !polygons.get(i).has_empty_exterior()
                 || !rows.is_valid(i)
-                || rows
-                    .range(i)
-                    .all(|line| !is_kept(line) || lines.range(line).is_empty())
+                || has_no_kept_vertices(i)
         })
         .collect()
 }

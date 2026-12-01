@@ -7,7 +7,6 @@ use geopolars_views::{
     PointArray, PolygonArray, UncheckedBoxes, UncheckedStorage, ValidCoords, ValidList,
 };
 use polars_arrow::bitmap::Bitmap;
-use polars_arrow::compute::utils::combine_validities_and;
 
 use crate::passing::rows_passing;
 
@@ -159,13 +158,6 @@ impl MaskedParts<MultiLineStringArray> {
     #[inline(always)]
     pub fn rows(&self) -> &List {
         &self.view.rows
-    }
-
-    /// Makes the rows unset in `rows` null too.
-    pub fn only_on_rows(mut self, rows: &Bitmap) -> Self {
-        let validity = combine_validities_and(self.view.rows.validity(), Some(rows));
-        self.view.rows = self.view.rows.with_validity(validity);
-        self
     }
 }
 
