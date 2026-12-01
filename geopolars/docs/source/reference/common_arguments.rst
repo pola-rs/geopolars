@@ -161,12 +161,13 @@ or even run the other way round the world, across the antimeridian.
 How close is worked out once for each CRS, from pairs across the rectangle:
 a UTM zone or a national grid has no limit, World Mercator one of about 37 km.
 `length` and `area` need no such check,
-as on the plane they measure along the straight edges a geometry is drawn with.
+as they measure along the straight edges on the plane.
+`"geodesic"` takes edges to be geodesics instead,
+so for edges hundreds of kilometres long, the two can differ by more than 0.5%.
 When a chunk has a coordinate outside the rectangle, or two points too far apart,
 `"strict"` raises an error that names them,
 and `"adaptive"` measures that whole chunk `"geodesic"` instead.
-An `"adaptive"` result can therefore change with how the rows are split into chunks,
-though never by more than 0.5%.
+An `"adaptive"` result can therefore change with how the rows are split into chunks.
 
 CRSes made for measuring keep lengths within 0.5% across their whole area of use,
 such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
