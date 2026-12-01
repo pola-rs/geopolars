@@ -3,6 +3,7 @@
 use geopolars_views::{List, MultiLineStringArray, PolygonArray, ValidList};
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
+use polars_arrow::offset::Offsets;
 
 use super::rings::polygons_with_added_holes;
 use crate::inner_nulls::MaskedParts;
@@ -29,12 +30,15 @@ pub fn holes_added_to_polygons(
     let (holes, output_validity) = match empty_polygon_exterior {
         EmptyPolygonExterior::Keep => {
             // A polygon without rings would take its first hole as its exterior.
-            let polygons = holes_added_to_polygons_with_empty_exteriors(polygons, &!&room);
-            return Ok(polygons_with_added_holes(
-                &polygons,
-                Some(&holes),
-                output_validity,
-            ));
+            if room.unset_bits() > 0 {
+                let polygons = holes_added_to_polygons_with_empty_exteriors(polygons, &!&room);
+                return Ok(polygons_with_added_holes(
+                    &polygons,
+                    Some(&holes),
+                    output_validity,
+                ));
+            }
+            (holes, output_validity)
         }
         EmptyPolygonExterior::Empty => (holes.only_on_rows(&room), output_validity),
         mode @ (EmptyPolygonExterior::Null | EmptyPolygonExterior::Error) => {
@@ -75,9 +79,14 @@ fn holes_added_to_polygons_with_empty_exteriors(
             .into_iter()
             .chain(rows.range(i).map(|j| rings.range(j).len()))
     });
+    // At most one exterior is added per marked row.
+    let mut ring_offsets = Offsets::<i64>::with_capacity(rings.len() + marked.set_bits());
+    ring_offsets
+        .try_extend_from_lengths(ring_lengths)
+        .expect("no more items than the input");
     PolygonArray::from_parts(
         List::from_offsets(offsets_of(ring_counts), rows.validity().cloned()),
-        ValidList::from_offsets(offsets_of(ring_lengths)),
+        ValidList::from_offsets(ring_offsets.into()),
         polygons.coords.clone(),
     )
 }
