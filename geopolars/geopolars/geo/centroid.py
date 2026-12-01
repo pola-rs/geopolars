@@ -133,8 +133,8 @@ def centroid(
     (see :ref:`distance_method <arg-distance_method>` on the Common arguments page).
     Only planar measurement is supported for now, which is why `"planar"` is the default.
     A `distance_method` that would measure geodesically raises a `NotImplementedError`.
-    So does `"strict"` where it would have to check the coordinates,
-    which leaves it only for a geometry without a CRS, or a polygon in an equal-area CRS.
+    `"strict"` raises one too, unless the geometry is a point, has no CRS, or is a polygon in an equal-area CRS.
+    Anywhere else, it would measure geodesically, check the coordinates, or refuse the CRS.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.

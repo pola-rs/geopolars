@@ -137,4 +137,5 @@ This is useful for:
 - early exits (e.g. for counting coordinates,
   'return row count if counting points (native), or use my kernel x otherwise' ).
 - switching kernels based on geometry or metadata (e.g. `area` with `distance_method="strict"`
-  measures planar in an equal-area CRS, and geodesic in a geographic one)
+  measures geodesic in a geographic CRS, planar in an equal-area one,
+  and planar with a check on every coordinate in any other projected one)

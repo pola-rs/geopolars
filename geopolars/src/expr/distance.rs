@@ -174,6 +174,8 @@ impl CheckedMethod {
     /// Measures one chunk with `planar`.
     /// Only a chunk where something fails the check of [CheckedMethod] is measured again, with `row_checked`,
     /// which sends each row that fails to `on_row_error`.
+    ///
+    /// `planar` and `row_checked` must measure the same chunk in the same way, with only the metric differing.
     pub(crate) fn measure_chunk<A>(
         &self,
         planar: impl FnOnce(&CheckedPlanar) -> PolarsResult<A>,
@@ -191,7 +193,7 @@ impl CheckedMethod {
             Ok(measured) => return Ok(measured),
             Err(error) => error,
         };
-        // Any other error already failed `planar`, so this is the row that failed the check.
+        // `planar` measured the same rows without failing, so this error comes from the check.
         let Some(outside) = first_outside else {
             return Err(error);
         };
@@ -291,7 +293,9 @@ fn max_planar_separation_uncached(crs: &str, region: Bounds) -> PolarsResult<f64
             })
         })
     };
-    // Up from a short separation, as a pair only strays further from the geodesic the further apart it lies.
+    // Up from a short separation, assuming that a separation that holds also holds for every shorter one.
+    // That need not be exact, as a pair whose far point leaves the region is skipped,
+    // so the longest separations are tried with the fewest pairs.
     let diagonal = (xmax - xmin).hypot(ymax - ymin);
     let mut holds = 0.0;
     let mut fails = None;

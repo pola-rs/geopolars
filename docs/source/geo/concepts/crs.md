@@ -79,9 +79,9 @@ By default (`distance_method="strict"`), a geometry in a projected CRS is theref
 as that is much faster.
 While measuring, it checks that the coordinates lie where the CRS keeps distances within 0.5%,
 and raises an error for those that do not.
-That catches data far outside the area a CRS is meant for,
-and CRSes that you *can't* measure on anywhere,
-such as Web Mercator (EPSG:3857), which stretches distances by 0.67% even on the equator.
+That catches data outside the area a CRS is meant for, even data just past it.
+It also catches CRSes that you *can't* measure on anywhere,
+such as Web Mercator (EPSG:3857), which stretches distances north-south by 0.67% even on the equator.
 Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead.
 
 `area` checks how much the CRS stretches areas instead,

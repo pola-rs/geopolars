@@ -79,13 +79,13 @@ def distance(
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
 
-    =================  ========================================  ================
+    =================  ========================================  ========================
     `distance_method`  measured                                  in
-    =================  ========================================  ================
+    =================  ========================================  ========================
     `"planar"`         Pythagorean                               coordinate units
-    `"geodesic"`       along the CRS's ellipsoid                 CRS units
-    `"strict"`         planar where accurate, else a row error   CRS units
-    =================  ========================================  ================
+    `"geodesic"`       along the CRS's ellipsoid                 CRS units, m for degrees
+    `"strict"`         planar where accurate, else a row error   CRS units, m for degrees
+    =================  ========================================  ========================
 
     {distance_method_default}
     `"strict"` also checks that the two points lie close enough together

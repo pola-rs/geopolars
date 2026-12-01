@@ -221,8 +221,8 @@ Infinite values will be caught by `early_coord_check` instead if the expression 
 as that runs before this check.
 
 - `on_out_of_bounds="auto"` (default) is `"error"` when measuring geodesic,
-  and `"ignore"` when measuring planar, `"strict"` included,
-  which then does not ask PROJ for any bounds.
+  and `"ignore"` when measuring on the plane, as `"strict"` does in a projected CRS.
+  `"ignore"` does not ask PROJ for any bounds.
 - `on_out_of_bounds="error"` fails the row, and `on_row_error` handles it.
 - `on_out_of_bounds="null"` makes the row null, whatever `on_row_error` says.
 - `on_out_of_bounds="ignore"` skips the check, and its extra pass over the coordinates.

@@ -22,7 +22,8 @@ use crate::{BaseMetric, GeoComputeError, Planar};
 /// or the distance between two points further apart than its maximum separation.
 /// A null row is never measured, so it is never checked either.
 ///
-/// Only [measure](Self::measure) makes one, so that it never outlives what it checks.
+/// Only [measure](Self::measure) makes one,
+/// so that each measurement starts unflagged, and its flag is read once the measuring is done.
 pub struct CheckedPlanar {
     region: Bounds,
     max_separation: f64,
@@ -156,7 +157,8 @@ impl AreaMetric for CheckedPlanar {
 /// so that the row goes to `on_row_error`.
 /// It goes row by row, and branches on every vertex, so it is slower.
 ///
-/// Only [measure](Self::measure) makes one, so that it never outlives what it checks.
+/// Only [measure](Self::measure) makes one,
+/// so that each measurement starts without a failure, and its first failure is read once the measuring is done.
 pub struct RowCheckedPlanar {
     region: Bounds,
     max_separation: f64,

@@ -58,10 +58,12 @@ pub trait DistanceMetric: BaseMetric {
         Ok(self.segment::<Z>(a, b))
     }
     /// The distance between the points on every row of `a` and `b` at once,
-    /// for a metric that can measure them straight from their coordinates, so that it vectorises.
-    /// `None` makes [pairwise] go row by row instead.
+    /// straight from their coordinates, so that it vectorises.
+    /// It cannot fail a row, so a metric whose [vertex](Self::vertex) or [pair](Self::pair) can fail
+    /// returns `None`, which makes [pairwise] go row by row instead.
     ///
-    /// Only called when every point is measured, null slots included (see [MEASURES_NULL_SLOTS](Self::MEASURES_NULL_SLOTS)).
+    /// Only called where no point has to be skipped,
+    /// as with [MEASURES_NULL_SLOTS](Self::MEASURES_NULL_SLOTS) or when every point is valid.
     #[inline(always)]
     fn pairwise_all_rows<const Z: bool>(
         &self,
