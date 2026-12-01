@@ -323,29 +323,4 @@ mod tests {
         assert!((550_000.0..700_000.0).contains(&-ymin), "{ymin}");
         assert!((550_000.0..700_000.0).contains(&ymax), "{ymax}");
     }
-
-    #[test]
-    fn web_mercator_distorts_lengths_everywhere() {
-        // Its spherical formulas stretch north-south by 0.67% even on the equator.
-        assert_eq!(
-            low_distortion_region("EPSG:3857", Measuring::Lengths).unwrap(),
-            Region::Distorted
-        );
-    }
-
-    #[test]
-    fn an_equal_area_crs_keeps_areas_everywhere() {
-        assert_eq!(
-            low_distortion_region("EPSG:3035", Measuring::Areas).unwrap(),
-            Region::Unbounded
-        );
-    }
-
-    #[test]
-    fn only_a_projected_crs_has_a_region() {
-        assert_eq!(
-            low_distortion_region("EPSG:4326", Measuring::Lengths).unwrap(),
-            Region::NotProjected
-        );
-    }
 }

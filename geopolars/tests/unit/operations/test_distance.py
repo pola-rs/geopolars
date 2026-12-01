@@ -119,6 +119,24 @@ def test_without_a_crs_z_is_pythagoras_in_space() -> None:
     assert _distances(df) == [13.0]
 
 
+@pytest.mark.parametrize(
+    ("crs", "distance_method"),
+    [(None, "planar"), ("EPSG:32631", "strict")],
+    ids=["planar", "strict"],
+)
+def test_the_height_of_every_row_counts_when_measured_all_at_once(
+    crs: str | None, distance_method: DistanceMethod
+) -> None:
+    """Each row its own height, so that a row taking another's would show."""
+    first = _heights(
+        (500_000.0, 5_000_000.0, 0.0), (503_000.0, 5_004_000.0, 12_000.0), crs
+    )
+    second = _heights((500_000.0, 5_000_000.0, 7.0), (500_000.0, 5_000_000.0, 7.0), crs)
+    df = pl.concat([first, second], rechunk=True)
+
+    assert _distances(df, distance_method) == [13_000.0, 0.0]
+
+
 def test_with_a_crs_straight_up_is_the_difference_in_height() -> None:
     df = _heights((*NEW_YORK, 10.0), (*NEW_YORK, 110.0), crs=WGS84)
 
@@ -254,16 +272,23 @@ def test_strict_refuses_web_mercator() -> None:
         _distances(mercator)
 
 
-def test_strict_refuses_a_point_outside_the_region() -> None:
-    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
-    df = _pairs(
-        [(500_000.0, 5_000_000.0)], [(2_500_000.0, 5_000_000.0)], crs="EPSG:32631"
-    )
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+@pytest.mark.parametrize("with_null", [False, True], ids=["all-valid", "with-a-null"])
+def test_strict_refuses_a_point_outside_the_region(
+    against_one: bool, with_null: bool
+) -> None:
+    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use.
+    With a null, the points are measured one row at a time, and otherwise all at once.
+    Against one point, the far one is among the many."""
+    near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+    a = [far, None] if with_null else [far]
+    df = _pairs(a, [near] * len(a), crs="EPSG:32631")
+    other = df["b"].head(1) if against_one else "b"
 
     with pytest.raises(
         ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
     ):
-        _distances(df)
+        df.select(geo.distance("a", other))
 
 
 def test_strict_checks_the_single_point_too() -> None:

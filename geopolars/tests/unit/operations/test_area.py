@@ -795,6 +795,16 @@ def test_strict_refuses_a_polygon_outside_the_region() -> None:
         _areas(geo.area, df)
 
 
+def test_strict_ignores_the_bounds_by_default() -> None:
+    """`on_out_of_bounds="auto"` ignores the bounds when measuring on the plane, as `"strict"` does,
+    so the region check catches the square, not the area of use."""
+    df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
+    area = partial(geo.area, crs_bounds="area_of_use")
+
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _areas(area, df)
+
+
 def test_strict_refuses_web_mercator() -> None:
     df = _rings([_utm_square()], crs="EPSG:3857")
 
@@ -818,6 +828,25 @@ def test_strict_checks_every_vertex_of_a_ring(axis: str, vertex: int) -> None:
     if vertex in (0, 12):
         circle[0] = circle[12] = circle[vertex]
     df = _rings([circle], crs=_UTM_31N)
+
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _areas(geo.area, df)
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+@pytest.mark.parametrize("vertex", [0, 11])
+def test_strict_checks_both_ends_of_an_unclosed_ring(axis: str, vertex: int) -> None:
+    """In a closed ring, the last vertex repeats the first, so only an unclosed one shows
+    that the vertices at both ends are checked."""
+    ring = [
+        {
+            "x": 500_000.0 + 100.0 * math.cos(2 * math.pi * i / 12),
+            "y": 5_000_000.0 + 100.0 * math.sin(2 * math.pi * i / 12),
+        }
+        for i in range(12)
+    ]
+    ring[vertex] = {**ring[vertex], axis: -10_000_000.0}
+    df = _relabelled([ring], crs=_UTM_31N)
 
     with pytest.raises(ComputeError, match="lies outside the region"):
         _areas(geo.area, df)

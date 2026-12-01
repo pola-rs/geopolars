@@ -22,7 +22,7 @@ from geopolars.datatypes import (
     PointXY,
     PolygonXY,
 )
-from tests.unit.conftest import XY, Dimension
+from tests.unit.conftest import LAEA_EUROPE_WKT1_GDAL, XY, Dimension
 
 WGS84 = "EPSG:4326"
 UNIT_SPHERE = "+proj=longlat +R=1 +type=crs"
@@ -45,18 +45,6 @@ WEB_MERCATOR_WKT1_ESRI = (
     'PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",0.0],'
     'PARAMETER["Standard_Parallel_1",0.0],PARAMETER["Auxiliary_Sphere_Type",0.0],'
     'UNIT["Meter",1.0]]'
-)
-# LAEA Europe (EPSG:3035) as GDAL writes it, which PROJ only identifies by its `AUTHORITY`.
-LAEA_EUROPE_WKT1_GDAL = (
-    'PROJCS["ETRS89-extended / LAEA Europe",GEOGCS["ETRS89",'
-    'DATUM["European_Terrestrial_Reference_System_1989",'
-    'SPHEROID["GRS 1980",6378137,298.257222101,AUTHORITY["EPSG","7019"]],'
-    'AUTHORITY["EPSG","6258"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
-    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4258"]],'
-    'PROJECTION["Lambert_Azimuthal_Equal_Area"],PARAMETER["latitude_of_center",52],'
-    'PARAMETER["longitude_of_center",10],PARAMETER["false_easting",4321000],'
-    'PARAMETER["false_northing",3210000],UNIT["metre",1,AUTHORITY["EPSG","9001"]],'
-    'AUTHORITY["EPSG","3035"]]'
 )
 NEW_YORK = (-74.006, 40.7128)
 LONDON = (-0.1278, 51.5074)
@@ -481,27 +469,32 @@ def test_strict_measures_a_crs_made_for_measuring_on_the_plane(
     assert _lengths(df) != _lengths(df, "geodesic")
 
 
+_DISTORTED_EVERYWHERE = "by more than 0.5% everywhere"
+_OUTSIDE_THE_REGION = "lies outside the region"
+
+
 @pytest.mark.parametrize(
-    "crs",
+    ("crs", "error"),
     [
         # Web Mercator stretches north-south by 0.67% even on the equator,
         # so it distorts lengths everywhere.
-        "EPSG:3857",
+        ("EPSG:3857", _DISTORTED_EVERYWHERE),
         # Mollweide keeps areas, but not distances.
-        "ESRI:54009",
+        ("ESRI:54009", _OUTSIDE_THE_REGION),
         # Conus Albers, about 1.4% off at the edges of its area of use, well outside the tolerance.
-        "EPSG:5070",
+        ("EPSG:5070", _OUTSIDE_THE_REGION),
         # Mercator with heights, whose area of use PROJ only knows from its horizontal part.
-        "EPSG:3857+5773",
+        ("EPSG:3857+5773", _DISTORTED_EVERYWHERE),
         # PROJ only knows the area of use of these from the database
         # (EPSG:3857, World Mercator EPSG:3395, and EPSG:3035).
-        WEB_MERCATOR_WKT1_GDAL,
-        WEB_MERCATOR_WKT1_ESRI,
-        "+proj=merc +type=crs",
-        LAEA_EUROPE_WKT1_GDAL,
+        # Without it, they would be refused as having none.
+        (WEB_MERCATOR_WKT1_GDAL, _DISTORTED_EVERYWHERE),
+        (WEB_MERCATOR_WKT1_ESRI, _DISTORTED_EVERYWHERE),
+        ("+proj=merc +type=crs", _OUTSIDE_THE_REGION),
+        (LAEA_EUROPE_WKT1_GDAL, _OUTSIDE_THE_REGION),
         # Monte Mario (Rome) / Italy zone 1 puts its central meridian 9° east of Rome (21.45°E),
         # so the west of its area of use is stretched by over 1.5%.
-        "EPSG:26591",
+        ("EPSG:26591", _DISTORTED_EVERYWHERE),
     ],
     ids=[
         "mercator",
@@ -515,10 +508,12 @@ def test_strict_measures_a_crs_made_for_measuring_on_the_plane(
         "monte-mario-italy-1",
     ],
 )
-def test_strict_refuses_a_line_where_the_crs_stretches_distances(crs: str) -> None:
+def test_strict_refuses_a_line_where_the_crs_stretches_distances(
+    crs: str, error: str
+) -> None:
     df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
 
-    with pytest.raises(ComputeError, match='pass `distance_method="geodesic"`'):
+    with pytest.raises(ComputeError, match=error):
         _lengths(df)
 
 
