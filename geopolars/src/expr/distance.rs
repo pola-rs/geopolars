@@ -183,18 +183,20 @@ impl CheckedMethod {
         planar: impl FnOnce(&CheckedPlanar) -> PolarsResult<A>,
         row_checked: impl FnOnce(&RowCheckedPlanar) -> PolarsResult<A>,
     ) -> PolarsResult<A> {
-        let checked = CheckedPlanar::new(self.region, self.max_separation);
-        let measured = planar(&checked)?;
-        if !checked.is_any_outside() {
+        let (measured, any_outside) =
+            CheckedPlanar::measure(self.region, self.max_separation, planar);
+        let measured = measured?;
+        if !any_outside {
             return Ok(measured);
         }
-        let checked_per_row = RowCheckedPlanar::new(self.region, self.max_separation);
-        let error = match row_checked(&checked_per_row) {
+        let (measured, first_outside) =
+            RowCheckedPlanar::measure(self.region, self.max_separation, row_checked);
+        let error = match measured {
             Ok(measured) => return Ok(measured),
             Err(error) => error,
         };
         // Any other error already failed `planar`, so this is the row that failed the check.
-        let Some(outside) = checked_per_row.first_outside() else {
+        let Some(outside) = first_outside else {
             return Err(error);
         };
         let crs = &self.crs_label;

@@ -22,7 +22,7 @@ use crate::{BaseMetric, GeoComputeError, Planar};
 /// or the distance between two points further apart than its maximum separation.
 /// A null row is never measured, so it is never checked either.
 ///
-/// Make a new one for every chunk, so that it only covers that chunk.
+/// Only [measure](Self::measure) makes one, so that it never outlives what it checks.
 pub struct CheckedPlanar {
     region: Bounds,
     max_separation: f64,
@@ -49,20 +49,24 @@ impl From<Outside> for GeoComputeError {
 impl BaseMetric for CheckedPlanar {}
 
 impl CheckedPlanar {
-    /// `max_separation` is how far apart in `x` and `y` the two points of a distance may lie.
-    /// It is infinite for lengths and areas.
-    pub fn new(region: Bounds, max_separation: f64) -> Self {
-        Self {
+    /// What `measure` measures with a new [CheckedPlanar],
+    /// and whether any `x` and `y` it measured lie outside `region`,
+    /// or the two points of any distance more than `max_separation` apart in `x` and `y`.
+    /// A NaN never lies outside either.
+    /// `max_separation` is infinite for lengths and areas.
+    #[inline(always)]
+    pub fn measure<A>(
+        region: Bounds,
+        max_separation: f64,
+        measure: impl FnOnce(&Self) -> A,
+    ) -> (A, bool) {
+        let metric = Self {
             region,
             max_separation,
             any_outside: Cell::new(false),
-        }
-    }
-
-    /// Whether any `x` and `y` measured lie outside the region, or any pair beyond the maximum separation.
-    /// A NaN never lies outside either.
-    pub fn is_any_outside(&self) -> bool {
-        self.any_outside.get()
+        };
+        let measured = measure(&metric);
+        (measured, metric.any_outside.get())
     }
 
     #[inline(always)]
@@ -152,7 +156,7 @@ impl AreaMetric for CheckedPlanar {
 /// so that the row goes to `on_row_error`.
 /// It goes row by row, and branches on every vertex, so it is slower.
 ///
-/// It keeps the first [Outside] it failed on, as [first_outside](Self::first_outside).
+/// Only [measure](Self::measure) makes one, so that it never outlives what it checks.
 pub struct RowCheckedPlanar {
     region: Bounds,
     max_separation: f64,
@@ -162,17 +166,21 @@ pub struct RowCheckedPlanar {
 impl BaseMetric for RowCheckedPlanar {}
 
 impl RowCheckedPlanar {
-    /// See [CheckedPlanar::new].
-    pub fn new(region: Bounds, max_separation: f64) -> Self {
-        Self {
+    /// What `measure` measures with a new [RowCheckedPlanar], and the first [Outside] it failed a row on,
+    /// as [CheckedPlanar::measure] checks.
+    #[inline(always)]
+    pub fn measure<A>(
+        region: Bounds,
+        max_separation: f64,
+        measure: impl FnOnce(&Self) -> A,
+    ) -> (A, Option<Outside>) {
+        let metric = Self {
             region,
             max_separation,
             first_outside: Cell::new(None),
-        }
-    }
-
-    pub fn first_outside(&self) -> Option<Outside> {
-        self.first_outside.get()
+        };
+        let measured = measure(&metric);
+        (measured, metric.first_outside.get())
     }
 
     #[inline(always)]
