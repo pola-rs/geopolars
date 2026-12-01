@@ -125,7 +125,7 @@ impl PolygonArray {
         self.rings.span(self.rows.span(rows))
     }
 
-    /// The range of rings of every polygon, null or not.
+    /// The range of rings of every polygon (row), null or not.
     #[inline(always)]
     pub fn rings_per_polygon(&self) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
         self.rows.ignoring_validity().ranges()
@@ -238,7 +238,9 @@ impl MultiPolygonArray {
         self.rings.span(self.polygons.span(self.rows.span(rows)))
     }
 
-    /// The range of rings of every polygon, including those of null rows.
+    /// The range of rings of every polygon of the rows, null or not.
+    /// Reached through the rows rather than `polygons.ranges()`,
+    /// so that an [`Untrimmed`](crate::Untrimmed) view skips the polygons outside its rows.
     #[inline(always)]
     pub fn rings_per_polygon(&self) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
         self.rows

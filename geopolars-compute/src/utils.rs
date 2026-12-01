@@ -83,8 +83,9 @@ fn copy_ranges_with<const Z: bool, const M: bool>(
     ValidCoords::from_axes((x, y, Z.then_some(z), M.then_some(m)))
 }
 
-/// Copies the rings of each of `runs` into new buffers, in order:
-/// the offsets of the runs, the ring offsets and the coordinates.
+/// Copies the rings of each of `runs` (a range of `rings`) into new buffers,
+/// one list of rings per run, in the order of `runs`.
+/// Gives the offsets of those lists, the offsets of the copied rings, and the copied coordinates.
 /// The rings of a run sit next to each other, so its coordinates are one slice per axis.
 pub(crate) fn copy_ring_runs(
     rings: &ValidList,
