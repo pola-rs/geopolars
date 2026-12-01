@@ -16,7 +16,7 @@ pub struct GeometryPairs {
     chunks: Vec<(ArrayRef, ArrayRef)>,
 }
 
-/// How the chunks `a` and `b` of a [`GeometryPairs`] line up.
+/// How the chunks associated to a [`GeometryPairs`] line up.
 #[derive(Clone, Copy)]
 pub enum Pairing {
     /// Chunks of the same length, to pair row by row.
@@ -81,12 +81,14 @@ fn against_one_pairs(a: &Series, b: &Series) -> PolarsResult<GeometryPairs> {
     Ok(GeometryPairs { pairing, chunks })
 }
 
-/// Runs `kernel` on every pair of chunks, and gives the result as a `dtype` column
-/// (see [storage_series]).
-/// A pair where either side has only nulls skips `kernel` and becomes a chunk of only nulls,
+/// Runs `kernel` on every pair of chunks.
+/// the result is given as a `dtype` column (see [storage_series]).
+///
+/// A pair where either side has only nulls skips `kernel`,
+/// and instead becomes a chunk of only nulls,
 /// so this only suits an operation where a null on either side gives a null row.
-/// The single geometry of [Pairing::OneAgainstMany] or [Pairing::ManyAgainstOne]
-/// is therefore never null when `kernel` sees it.
+/// This means that the single geometry of [Pairing::OneAgainstMany] or [Pairing::ManyAgainstOne]
+/// is therefore never null when passed on to a kernel.
 pub fn pairs_per_chunk(
     name: PlSmallStr,
     pairs: GeometryPairs,
@@ -112,7 +114,6 @@ pub fn pairs_per_chunk(
 }
 
 /// [pairs_per_chunk] for a kernel that gives `geo` geometries.
-/// Errors like [geometry_series](super::geometry_series) if a chunk is of another kind or dimension.
 pub fn geometry_pairs_per_chunk(
     name: PlSmallStr,
     pairs: GeometryPairs,

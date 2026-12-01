@@ -176,7 +176,8 @@ fn overlaid(
     let (a_kind, b_kind) = (kind_of(a)?, kind_of(b)?);
     let (kind, z) = (geo.kind(), geo.dim().has_z());
     let pairs = single_chunk_pairs(a, b)?;
-    // `OverlayPairs` broadcasts a single geometry itself, so the pairing does not matter.
+    // `OverlayPairs` broadcasts a single geometry itself,
+    // so the pairing does not matter.
     geometry_pairs_per_chunk(a.name().clone(), pairs, geo, |a, b, _| {
         geopolars_core::overlay(a, a_kind, b, b_kind, overlay, kind, z, options)
     })

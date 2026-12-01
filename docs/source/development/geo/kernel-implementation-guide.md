@@ -249,10 +249,10 @@ One such example would be for "`early_coord_check`"
 
 ## Nulls
 
-Most expressions skip the kernel for a chunk of only nulls
+If dispatched through `per_chunk` or `geometry_per_chunk`,
+or `pairs_per_chunk` or `geometry_pairs_per_chunk`,
+there is no need to check for 'is everything null'.
 (see the [Expression implementation guide](expression-implementation-guide.md)).
-This only saves time, as some expressions still hand such a chunk to their kernel.
-A kernel must therefore still give the right result for it.
 
 A kernel may take a faster path when there are no nulls (`null_count() == 0`),
 where it does not check for nulls internally (`ALL_VALID` const generic dispatch).
