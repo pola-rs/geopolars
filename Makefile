@@ -92,6 +92,9 @@ docs-guide-serve: install
 docs-guide-build: docs-guide-stage
 	set -o pipefail; cd $(GUIDE_DIR) && $(ZENSICAL) build 2>&1 | tee build.log
 	@if grep -E '$(GUIDE_PROBLEMS)' $(GUIDE_DIR)/build.log; then echo "The guides have the problems above." >&2; exit 1; fi
+	# check for dead links, as zensical does not pick them up
+	@if grep -rhoE 'href="[^":]*\.md"' $(GUIDE_DIR)/site | sort -u | grep .; then \
+		echo "A .nav.md links to the missing pages above." >&2; exit 1; fi
 
 # Lays out the guides as in the Polars repo, with the zensical config and `_build` from Polars.
 # Only our pages are there, as building the Polars pages would run all of their examples.
