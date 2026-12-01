@@ -127,8 +127,7 @@ fn buffer(inputs: &[Series], kwargs: BufferKwargs) -> PolarsResult<Series> {
 }
 
 /// [geometry_per_chunk] over the geometries (the first input), at a constant `distance`.
-/// `distance=None` takes the distances from a column (the second input) instead,
-/// which the geometries are rechunked to line up with.
+/// `distance=None` takes the distances from a column (the second input) instead.
 pub(super) fn geometry_per_chunk_by_distance(
     inputs: &[Series],
     geo: Geo,

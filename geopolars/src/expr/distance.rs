@@ -130,7 +130,6 @@ fn kernel_output_type_distance(
     ))
 }
 
-/// Measures the distance between the points of `inputs[0]` and `inputs[1]` with `metric`.
 fn measure(
     metric: &impl DistanceMetric<Error: Display>,
     inputs: &[Series],

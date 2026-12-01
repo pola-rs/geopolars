@@ -28,8 +28,9 @@ pub enum Pairing {
 }
 
 /// Lines up `a` and `b`, splitting columns of the same length at the same rows.
-/// `a` and `b` must both be points (or something stored as a list).
 /// This only copies when both have several chunks that do not line up.
+///
+/// `a` and `b` must both be points, or both be stored as a list.
 pub fn aligned_pairs(a: &Series, b: &Series) -> PolarsResult<GeometryPairs> {
     if a.len() != b.len() {
         return against_one_pairs(a, b);

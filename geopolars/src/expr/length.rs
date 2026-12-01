@@ -36,7 +36,6 @@ fn kernel_output_type_length(input_fields: &[Field], kwargs: LengthKwargs) -> Po
     length_dtype(&input_fields[0])
 }
 
-/// The length of every geometry in `geometries`, as `metric` measures it.
 fn measure(
     metric: &impl LengthMetric<Error: Display>,
     geometries: &Series,

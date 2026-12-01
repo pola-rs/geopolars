@@ -34,14 +34,12 @@ What remains in the plugin is a thin layer per expression in `src/expr/`.
   An expression that only takes some kinds narrows the `Kind` (e.g. to a `LineKind`) at plan time,
   which refuses any other kind.
 - It hands every chunk of the storage (plus its kind) to the function for the expression in `../geopolars-core`.
-  Most expressions do so through `per_chunk` or `geometry_per_chunk` in `src/geoarrow/mod.rs`
-  (or `pairs_per_chunk` or `geometry_pairs_per_chunk` in `src/geoarrow/pairs.rs` for two geometry columns).
+  Most expressions do so through `per_chunk` or `geometry_per_chunk` in `src/geoarrow/mod.rs`.
   These skip a chunk of only nulls,
   and turn the chunks the function gives back into a `Series` of the output type.
-  The pair drivers skip a pair where either side has only nulls,
-  so they only suit an operation where a null on either side gives a null row.
-  Other expressions, such as `to_wkb`, `add_parts`, or `buffer` with a distance column,
-  hand their chunks to the function themselves.
+  An expression on two geometry columns uses `pairs_per_chunk` or `geometry_pairs_per_chunk` in `src/geoarrow/pairs.rs` instead,
+  whose doc comments say which pairs they skip.
+  A few expressions, such as `to_wkb` and `add_parts`, hand their chunks to the function themselves.
 - That function wraps the chunk in the views from `geopolars-views` (`List`, `ValidCoords`, ...),
   and calls the kernel for that kind.
 

@@ -163,9 +163,9 @@ pub fn per_chunk(
     storage_series(geometries.name().clone(), chunks, dtype)
 }
 
-/// `chunk`, or an error if its arrow dtype is not exactly `planned`.
-/// [storage_series] only compares polars dtypes,
-/// which let through e.g. a `LargeUtf8` chunk for a `String` column, whose chunks must be `Utf8View`.
+/// Checks that a kernel's chunk has exactly the `planned` arrow dtype, and gives it back.
+/// [storage_series] cannot catch this, as it only compares polars dtypes.
+/// It lets through a `LargeUtf8` chunk for a `String` column, for example, though that needs `Utf8View`.
 fn chunk_of_planned_dtype(chunk: ArrayRef, planned: &ArrowDataType) -> PolarsResult<ArrayRef> {
     polars_ensure!(
         chunk.dtype() == planned,
