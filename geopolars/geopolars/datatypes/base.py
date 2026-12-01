@@ -109,14 +109,19 @@ class GeoArrowType(pl.datatypes.BaseExtension):
             within_area_of_use=within_area_of_use,
         )
 
-    def _low_distortion_region(
-        self, measuring: Literal["lengths", "areas"]
-    ) -> tuple[str, tuple[float, float, float, float] | None]:
-        """Where the CRS measures lengths or areas closely enough on its plane,
-        see `proj::low_distortion_region` in Rust.
-        Gives the kind of region by name, and its `(xmin, ymin, xmax, ymax)` for `"within"`.
+    def _resolve_distance_method(
+        self,
+        distance_method: Literal["strict", "planar", "geodesic"],
+        measuring: Literal["lengths", "areas"],
+    ) -> tuple[Literal["strict", "planar", "geodesic"], list[float] | None, str | None]:
+        """What `distance_method` measures this geometry with,
+        see `expr::distance::resolve_distance_method` in Rust:
+        the method, the `[xmin, ymin, xmax, ymax]` `"strict"` checks against,
+        and why `"strict"` cannot measure in the CRS, if it cannot.
         """
-        return _rust.low_distortion_region(self.ext_metadata(), measuring=measuring)
+        return _rust.resolve_distance_method(
+            self.ext_metadata(), distance_method, measuring=measuring
+        )
 
     def __repr__(self) -> str:
         # `PointXY`, or `PointXY({"crs":"EPSG:4326"})` with metadata

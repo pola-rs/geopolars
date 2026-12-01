@@ -91,9 +91,7 @@ impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
     #[inline(always)]
     fn pair<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> f64 {
         let too_far = is_too_far_apart(a, b, self.max_separation);
-        self.note_if_outside(too_far, || {
-            Some(Outside::Pair((a[0], a[1]), (b[0], b[1])))
-        });
+        self.note_if_outside(too_far, || Some(Outside::Pair((a[0], a[1]), (b[0], b[1]))));
         Planar.segment::<Z>(a, b)
     }
 
@@ -110,7 +108,8 @@ impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
         b: &ValidCoords,
     ) -> Option<Vec<f64>> {
         (!LOCATE).then(|| {
-            let (values, outside) = planar_pairwise_values::<Z, true>(a, b, &self.region, self.max_separation);
+            let (values, outside) =
+                planar_pairwise_values::<Z, true>(a, b, &self.region, self.max_separation);
             self.note_if_outside(outside, || None);
             values
         })
@@ -123,7 +122,8 @@ impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
         many: &ValidCoords,
     ) -> Option<Vec<f64>> {
         (!LOCATE).then(|| {
-            let (values, outside) = planar_against_one_values::<Z, true>(one, many, &self.region, self.max_separation);
+            let (values, outside) =
+                planar_against_one_values::<Z, true>(one, many, &self.region, self.max_separation);
             self.note_if_outside(outside, || None);
             values
         })

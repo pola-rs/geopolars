@@ -170,7 +170,8 @@ pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
     let mut outside = false;
     for (i, ((value, &x), &y)) in rows.enumerate() {
         if CHECK {
-            outside |= is_outside(region, x, y) | is_too_far_apart(one, [x, y, 0.0], max_separation);
+            outside |=
+                is_outside(region, x, y) | is_too_far_apart(one, [x, y, 0.0], max_separation);
         }
         *value = Planar.segment::<Z>(one, [x, y, if Z { z[i] } else { 0.0 }]);
     }

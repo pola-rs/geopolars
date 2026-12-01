@@ -115,17 +115,33 @@ fn crs_bounds(
         .map_err(|e| polars_exception(py, e))
 }
 
-/// See `GeoArrowType._low_distortion_region`.
-/// Gives the kind of region by its name, with its bounds for `"within"`.
+/// What [resolve_distance_method] gives Python:
+/// the method by its name, the region `"strict"` checks against, and why `"strict"` is refused.
+type ResolvedForPython = (&'static str, Option<[f64; 4]>, Option<String>);
+
+/// See `GeoArrowType._resolve_distance_method`.
 #[pyfunction]
-#[pyo3(signature = (metadata, *, measuring))]
-fn low_distortion_region(
+#[pyo3(signature = (metadata, distance_method, *, measuring))]
+fn resolve_distance_method(
     py: Python<'_>,
     metadata: Option<&str>,
+    distance_method: &str,
     measuring: &str,
-) -> PyResult<(&'static str, Option<[f64; 4]>)> {
+) -> PyResult<ResolvedForPython> {
+    use expr::distance::{DistanceMethod, Resolved};
+
     let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
+    let method = match distance_method {
+        "strict" => DistanceMethod::Strict,
+        "planar" => DistanceMethod::Planar,
+        "geodesic" => DistanceMethod::Geodesic,
+        _ => {
+            return Err(PyValueError::new_err(format!(
+                "`distance_method` must be \"strict\", \"planar\" or \"geodesic\", got {distance_method:?}"
+            )))
+        }
+    };
     let measuring = match measuring {
         "lengths" => proj::Measuring::Lengths,
         "areas" => proj::Measuring::Areas,
@@ -135,19 +151,13 @@ fn low_distortion_region(
             )))
         }
     };
-    if !metadata.declares_crs() {
-        return Ok(("no_crs", None));
-    }
-    let region = metadata
-        .crs()
-        .and_then(|crs| proj::low_distortion_region(crs, measuring))
+    let resolved = expr::distance::resolve_distance_method(method, &metadata, measuring)
         .map_err(|e| polars_exception(py, e))?;
-    Ok(match region {
-        proj::Region::NotProjected => ("not_projected", None),
-        proj::Region::NoAreaOfUse => ("no_area_of_use", None),
-        proj::Region::Distorted => ("distorted", None),
-        proj::Region::Unbounded => ("unbounded", None),
-        proj::Region::Within(bounds) => ("within", Some(bounds)),
+    Ok(match resolved {
+        Resolved::Method(DistanceMethod::Strict, region) => ("strict", region, None),
+        Resolved::Method(DistanceMethod::Planar, _) => ("planar", None, None),
+        Resolved::Method(DistanceMethod::Geodesic, _) => ("geodesic", None, None),
+        Resolved::Refused(why) => ("strict", None, Some(why)),
     })
 }
 
@@ -179,7 +189,7 @@ fn geopolars(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(with_crs, m)?)?;
     m.add_function(wrap_pyfunction!(with_projjson_crs, m)?)?;
     m.add_function(wrap_pyfunction!(longitude_turn, m)?)?;
-    m.add_function(wrap_pyfunction!(low_distortion_region, m)?)?;
+    m.add_function(wrap_pyfunction!(resolve_distance_method, m)?)?;
     m.add_function(wrap_pyfunction!(crs_bounds, m)?)?;
     geoarrow::register().map_err(|e| {
         pyo3::exceptions::PyRuntimeError::new_err(format!(

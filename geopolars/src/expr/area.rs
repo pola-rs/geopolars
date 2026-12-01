@@ -9,7 +9,7 @@ use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::distance::{geodesic_metric_of, CheckedMethod, DistanceMethod};
+use super::distance::{geodesic_metric_of, strict_region, CheckedMethod, DistanceMethod};
 use crate::common_arguments::{EarlyCoordCheckDef, OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{describe, per_chunk};
 use crate::proj::Measuring;
@@ -38,9 +38,15 @@ fn area_dtype(field: &Field) -> PolarsResult<Field> {
 }
 
 fn kernel_output_type_area(input_fields: &[Field], kwargs: AreaKwargs) -> PolarsResult<Field> {
-    if let DistanceMethod::Geodesic = kwargs.distance_method {
-        // Builds the metric, so that a CRS PROJ cannot measure in fails while the plan is built.
-        geodesic_metric_of(&input_fields[0])?;
+    match kwargs.distance_method {
+        DistanceMethod::Geodesic => {
+            // Builds the metric, so that a CRS PROJ cannot measure in fails while the plan is built.
+            geodesic_metric_of(&input_fields[0])?;
+        }
+        DistanceMethod::Strict => {
+            strict_region(kwargs.region)?;
+        }
+        DistanceMethod::Planar => {}
     }
     area_dtype(&input_fields[0])
 }

@@ -16,10 +16,11 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::cache::{SharedCache, ThreadCache};
+use crate::geoarrow::crs::ExtensionMetadata;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
-use crate::proj::{GeodeticCrs, Measuring, DISTORTION_TOLERANCE};
+use crate::proj::{low_distortion_region, GeodeticCrs, Measuring, Region, DISTORTION_TOLERANCE};
 
 thread_local! {
     /// Per thread, because a [`Transformation`] can't be shared between threads.
@@ -57,8 +58,8 @@ fn build(crs: &str) -> PolarsResult<GeodesicMetric> {
 }
 
 /// The `distance_method` of the Python `distance`, `length`, and `area`.
-/// The Python side resolves `"strict"` to `"planar"` or `"geodesic"`
-/// for a CRS that needs no check, so only a projected CRS gets here with it.
+/// The Python side resolves it with [resolve_distance_method] while building the plan,
+/// so `"strict"` only gets here for a projected CRS, with its region.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum DistanceMethod {
@@ -68,6 +69,65 @@ pub(crate) enum DistanceMethod {
     Geodesic,
     /// See [CheckedMethod].
     Strict,
+}
+
+/// What `distance_method` measures a geometry with, see [resolve_distance_method].
+pub(crate) enum Resolved {
+    /// `Strict` only with the region to check against.
+    Method(DistanceMethod, Option<Bounds>),
+    /// `"strict"` cannot measure in this CRS: why, as the message of the error to raise.
+    Refused(String),
+}
+
+/// What `method` measures a geometry with `metadata` with,
+/// as described under `distance_method` on the Common arguments page.
+/// `"strict"` measures without a CRS, and in a CRS that keeps what is `measuring` everywhere, `"planar"`,
+/// in a CRS that is not projected `"geodesic"`,
+/// and in any other CRS on the plane, checked against the region [low_distortion_region] finds,
+/// unless there is none.
+pub(crate) fn resolve_distance_method(
+    method: DistanceMethod,
+    metadata: &ExtensionMetadata,
+    measuring: Measuring,
+) -> PolarsResult<Resolved> {
+    let DistanceMethod::Strict = method else {
+        return Ok(Resolved::Method(method, None));
+    };
+    if !metadata.declares_crs() {
+        return Ok(Resolved::Method(DistanceMethod::Planar, None));
+    }
+    let crs = metadata.crs()?;
+    let crs_label = metadata.crs_label().unwrap_or(crs);
+    let measured = match measuring {
+        Measuring::Lengths => "lengths",
+        Measuring::Areas => "areas",
+    };
+    let reason = match low_distortion_region(crs, measuring)? {
+        Region::Unbounded => return Ok(Resolved::Method(DistanceMethod::Planar, None)),
+        Region::NotProjected => return Ok(Resolved::Method(DistanceMethod::Geodesic, None)),
+        Region::Within(region) => {
+            return Ok(Resolved::Method(DistanceMethod::Strict, Some(region)))
+        }
+        Region::NoAreaOfUse => {
+            "PROJ knows no area of use for it to check the coordinates against".to_owned()
+        }
+        Region::Distorted => format!(
+            "it distorts {measured} by more than {}% everywhere in its area of use",
+            DISTORTION_TOLERANCE * 100.0
+        ),
+    };
+    Ok(Resolved::Refused(format!(
+        "`distance_method=\"strict\"` cannot measure on the plane of {crs_label}, as {reason}; \
+        pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
+        or `\"planar\"` to measure on the plane anyway"
+    )))
+}
+
+/// The region `distance_method="strict"` checks against, which [resolve_distance_method] gave the Python side.
+pub(crate) fn strict_region(region: Option<Bounds>) -> PolarsResult<Bounds> {
+    region.ok_or_else(|| {
+        polars_err!(ComputeError: "`distance_method=\"strict\"` needs the region to check against")
+    })
 }
 
 /// `distance_method="strict"` for a column in a projected CRS.
@@ -91,9 +151,7 @@ impl CheckedMethod {
         measuring: Measuring,
         field: &Field,
     ) -> PolarsResult<Self> {
-        let region = region.ok_or_else(|| {
-            polars_err!(ComputeError: "`distance_method=\"strict\"` needs the region to check against")
-        })?;
+        let region = strict_region(region)?;
         let metadata = describe(field.dtype())?.metadata;
         let crs = metadata.crs()?;
         Ok(Self {
@@ -308,8 +366,12 @@ fn kernel_output_type_distance(
     kwargs: DistanceKwargs,
 ) -> PolarsResult<Field> {
     match kwargs.distance_method {
-        DistanceMethod::Planar | DistanceMethod::Strict => {
+        DistanceMethod::Planar => {
             shared_crs(input_fields)?;
+        }
+        DistanceMethod::Strict => {
+            shared_crs(input_fields)?;
+            strict_region(kwargs.region)?;
         }
         DistanceMethod::Geodesic => {
             // So a CRS PROJ cannot measure in fails while the plan is built.

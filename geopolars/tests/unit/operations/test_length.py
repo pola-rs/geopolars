@@ -545,6 +545,17 @@ def test_strict_refuses_a_crs_that_distorts_lengths_everywhere_at_plan_time() ->
         lf.select(geo.length("line")).collect_schema()
 
 
+def test_strict_names_a_crs_it_refuses_by_its_label() -> None:
+    """A PROJJSON CRS by its id, rather than by all of its JSON."""
+    mercator = _lines([[(0.0, 0.0), (1.0, 1.0)]], crs="EPSG:3857")
+    df = mercator.select(geo.crs_to_projjson("line"))
+
+    with pytest.raises(
+        ComputeError, match="cannot measure on the plane of EPSG:3857, as it distorts"
+    ):
+        _lengths(df)
+
+
 def test_strict_measures_mercator_near_the_equator_on_the_plane() -> None:
     """World Mercator stretches lengths by less than 0.5% within about 5.7° of the equator."""
     df = _lines([[(0.0, 0.0), (300_000.0, 400_000.0)]], crs="EPSG:3395")

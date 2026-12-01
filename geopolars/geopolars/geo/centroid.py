@@ -74,14 +74,12 @@ def _centroid_refuse_geodesic(
     else:
         polygonal = isinstance(geometry, PolygonType | MultiPolygonType)
         measuring = "areas" if polygonal else "lengths"
-        if not geometry._declares_crs():
+        # Not through `_resolve_distance_method`, which raises its own error
+        # for a CRS `"strict"` cannot measure in, pointing at methods centroid refuses too.
+        resolved, _, _ = geometry._resolve_distance_method(distance_method, measuring)
+        if resolved == "planar":
             return
-        # Asked directly rather than through `_resolve_distance_method`,
-        # which raises its own error for a CRS it cannot check, pointing at methods centroid refuses too.
-        kind, _ = geometry._low_distortion_region(measuring)
-        if kind == "unbounded":
-            return
-        if kind == "not_projected":
+        if resolved == "geodesic":
             like = "area" if polygonal else "length"
             reason = (
                 f'`distance_method="{distance_method}"` measures {geometry!r} geodesically,'
