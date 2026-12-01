@@ -338,6 +338,12 @@ def _from_polygons(
     )
 
 
+def test_a_polygon_may_have_an_empty_hole() -> None:
+    out = _from_polygons([[*_SQUARE_POLYGON, []]])
+
+    assert out.ext.storage().to_list() == [[[*_SQUARE_POLYGON, []]]]
+
+
 def test_one_polygon_with_a_ring_that_is_no_ring_nulls_the_multipolygon() -> None:
     out = _from_polygons(
         [_SQUARE_POLYGON, _OPEN_POLYGON], [_SQUARE_POLYGON], [[]], [], None

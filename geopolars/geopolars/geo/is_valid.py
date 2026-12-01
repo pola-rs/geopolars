@@ -201,6 +201,7 @@ def is_valid_ogc(
 
     A vertex is distinct when it lies elsewhere in x and y than the one before it.
     So the same vertex twice in a row is fine, as long as there are enough others.
+    A polygon may also have empty holes next to its exterior, as for GEOS.
     A linestring may cross itself (see `is_simple`).
 
     A polygon's rings also have to fit together, in x and y:

@@ -32,12 +32,16 @@ pub fn meet_only_at_points_and_no_overlap(polygons: &[Geometry]) -> GeoComputeRe
 /// Whether every hole of `polygon` lies inside the exterior,
 /// and no two rings overlap or touch along a line.
 /// Each ring is related as the polygon it encloses.
+/// An empty hole fits anywhere.
+/// `polygon` must not have an empty exterior.
 pub fn polygon_rings_fit(polygon: &ScalarPolygon) -> GeoComputeResult<bool> {
     let axes = axes(polygon.coords);
     let rings = polygon
         .parts
         .clone()
-        .map(|j| polygon_enclosed_by_ring_to_geos(&axes, polygon.rings.range(j)))
+        .map(|j| polygon.rings.range(j))
+        .filter(|ring| !ring.is_empty())
+        .map(|ring| polygon_enclosed_by_ring_to_geos(&axes, ring))
         .collect::<GeoComputeResult<Vec<_>>>()?;
     let [exterior, holes @ ..] = rings.as_slice() else {
         return Ok(true);

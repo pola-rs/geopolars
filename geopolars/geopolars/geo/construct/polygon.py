@@ -42,7 +42,8 @@ def polygons_from_rings_in_single_column(
     Every ring has to be a ring (see :func:`~geopolars.geo.is_ring`):
     at least 4 vertices, the last one repeating the first.
     A polygon with a ring that is not one is null in the result.
-    The exception is a polygon whose rings are all empty, which is the empty polygon.
+    An empty hole is accepted next to an exterior that is a ring,
+    and a polygon whose rings are all empty is the empty polygon.
     With `close=CloseRings(...)`, an open ring is first closed as `close_rings` does.
     A ring that is still too short after that stays refused.
 

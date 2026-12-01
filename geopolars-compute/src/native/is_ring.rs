@@ -60,10 +60,11 @@ fn has_only_rings<const Z: bool>(polygon: &ScalarPolygon) -> bool {
     }
     polygon
         .rings()
-        .all(|ring| is_ring::<Z>(ring.coords, ring.vertices))
+        .all(|ring| ring.vertices.is_empty() || is_ring::<Z>(ring.coords, ring.vertices))
 }
 
-/// Whether every ring of each polygon is a ring, or every one is empty (the empty polygon).
+/// Whether the exterior of each polygon is a ring and every hole a ring or empty,
+/// or every ring is empty (the empty polygon).
 pub fn polygons_have_only_rings<const Z: bool>(array: &PolygonArray) -> BooleanArray {
     per_row_bool(&array.rows, |i| has_only_rings::<Z>(&array.get(i)))
 }

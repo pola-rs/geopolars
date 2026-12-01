@@ -159,7 +159,7 @@ def test_a_multilinestring_with_one_invalid_line_is_invalid() -> None:
     ]
 
 
-# Polygons: all rings empty, or each with at least 4 distinct vertices.
+# Polygons: all rings empty, or each non-empty ring with at least 4 distinct vertices.
 
 
 def test_a_polygon_with_a_hole_is_valid() -> None:
@@ -190,8 +190,36 @@ def test_an_empty_exterior_around_a_hole_is_invalid() -> None:
     assert _is_valid_ogc(PolygonXY(), [[], _HOLE]) == [False]
 
 
-def test_an_empty_hole_is_invalid() -> None:
-    assert _is_valid_ogc(PolygonXY(), [_SQUARE, []]) == [False]
+def _only(check: str) -> dict[str, bool]:
+    return {**_NO_TOPOLOGY_CHECKS, check: True}
+
+
+_EACH_TOPOLOGY_PATH = pytest.mark.parametrize(
+    "checks",
+    [
+        {},
+        _only("check_ring_self_intersect"),
+        _only("check_polygon_self_overlap"),
+        _only("check_multi_polygon_self_overlap"),
+        _NO_TOPOLOGY_CHECKS,
+    ],
+    ids=["all", "ring", "polygon", "multi-polygon", "none"],
+)
+
+
+@_EACH_TOPOLOGY_PATH
+def test_an_empty_hole_is_valid(checks: dict[str, bool]) -> None:
+    """As for GEOS."""
+    rows = [_SQUARE, []], [_SQUARE, [], _HOLE]
+
+    assert _is_valid_ogc(PolygonXY(), *rows, **checks) == [True, True]
+
+
+@_EACH_TOPOLOGY_PATH
+def test_a_multipolygon_part_may_have_an_empty_hole(checks: dict[str, bool]) -> None:
+    row = [[_SQUARE, [], _HOLE], [_square(5, 5, 9, 9), []]]
+
+    assert _is_valid_ogc(MultiPolygonXY(), row, **checks) == [True]
 
 
 # Polygons: how the rings fit together.
