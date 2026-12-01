@@ -1,0 +1,351 @@
+//! Where a projected CRS measures closely enough on its plane,
+//! which decides where `distance_method="strict"` and `"adaptive"` measure on the plane.
+
+use std::ffi::CString;
+use std::ptr;
+
+use polars::prelude::*;
+use proj_sys::{
+    proj_create, proj_factors, proj_get_prime_meridian, proj_get_type, proj_log_level,
+    proj_prime_meridian_get_parameters, proj_trans, PJ_COORD, PJ_DIRECTION_PJ_INV,
+    PJ_LOG_LEVEL_PJ_LOG_NONE, PJ_LP, PJ_TYPE_PJ_TYPE_PROJECTED_CRS,
+};
+
+use super::{is_equal_area, Context, Object};
+use crate::cache::SharedCache;
+
+/// The largest relative error the plane may make in a short length, or in a small area.
+/// UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
+pub const DISTORTION_TOLERANCE: f64 = 0.005;
+
+const SAMPLES_PER_AXIS: usize = 41;
+
+/// How often an edge of the region is halved towards the first distorted sample beyond it.
+const REFINE_STEPS: usize = 20;
+
+/// What the plane has to keep close to the ellipsoid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Measuring {
+    Lengths,
+    Areas,
+}
+
+/// Where a CRS measures within [DISTORTION_TOLERANCE] on its plane, see [low_distortion_region].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Region {
+    NotProjected,
+    NoAreaOfUse,
+    /// Distorted beyond the tolerance everywhere in its area of use.
+    Distorted,
+    /// Everywhere, as for areas in an equal-area CRS.
+    Unbounded,
+    /// `[xmin, ymin, xmax, ymax]` in the normalised `x` and `y` of the CRS.
+    Within([f64; 4]),
+}
+
+static LENGTH_REGIONS: SharedCache<String, Region> = SharedCache::new();
+static AREA_REGIONS: SharedCache<String, Region> = SharedCache::new();
+
+/// The largest rectangle within the area of use of `crs`
+/// in which its plane measures within [DISTORTION_TOLERANCE].
+/// A CRS without an area of use of its own takes one as the Python `fix_out_of_bounds` describes
+/// under `crs_bounds="area_of_use"`.
+///
+/// `crs` is anything PROJ accepts.
+pub fn low_distortion_region(crs: &str, measuring: Measuring) -> PolarsResult<Region> {
+    let regions = match measuring {
+        Measuring::Lengths => &LENGTH_REGIONS,
+        Measuring::Areas => &AREA_REGIONS,
+    };
+    regions.with_or_build(
+        crs,
+        || low_distortion_region_uncached(crs, measuring),
+        |&region| Ok(region),
+    )
+}
+
+fn low_distortion_region_uncached(crs: &str, measuring: Measuring) -> PolarsResult<Region> {
+    let ctx = Context::new()?;
+    let c_crs = CString::new(crs)
+        .map_err(|_| polars_err!(ComputeError: "a CRS cannot contain a NUL byte: {crs:?}"))?;
+
+    // SAFETY: as in `GeodeticCrs::of`.
+    unsafe {
+        let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
+        let horizontal = ctx.horizontal(&parsed, crs)?;
+        if proj_get_type(horizontal.crs().0) != PJ_TYPE_PJ_TYPE_PROJECTED_CRS {
+            return Ok(Region::NotProjected);
+        }
+        if measuring == Measuring::Areas && is_equal_area(crs)? {
+            return Ok(Region::Unbounded);
+        }
+        let Some(area) = ctx.area_of_use_degrees(&parsed, crs)? else {
+            return Ok(Region::NoAreaOfUse);
+        };
+        let from_lonlat = ctx.transformation_from_lonlat(&parsed, crs)?;
+        let extent = ctx.bounds_from_lonlat(&from_lonlat, area, crs)?;
+        // `proj_factors` takes longitudes from the prime meridian of the CRS (17°40' west for Ferro),
+        // and `from_lonlat` gives them from Greenwich.
+        let prime_meridian =
+            low_distortion_region_uncached_prime_meridian_radians(&ctx, horizontal.crs(), crs)?;
+
+        // PROJ logs a point it fails on to stderr.
+        // That is only noise here, as such a point already counts as distorting.
+        proj_log_level(ctx.0, PJ_LOG_LEVEL_PJ_LOG_NONE);
+        let is_close = |x: f64, y: f64| {
+            let lonlat = proj_trans(
+                from_lonlat.0,
+                PJ_DIRECTION_PJ_INV,
+                PJ_COORD {
+                    v: [x, y, 0.0, 0.0],
+                },
+            );
+            let [lon, lat, ..] = lonlat.v;
+            if !(lon.is_finite() && lat.is_finite()) {
+                return false;
+            }
+            let lp = PJ_LP {
+                lam: lon.to_radians() - prime_meridian,
+                phi: lat.to_radians(),
+            };
+            let factors = proj_factors(horizontal.crs().0, PJ_COORD { lp });
+            // A failed point gives all zeros, so it never passes.
+            let error = match measuring {
+                // The Tissot semi-axes are the largest and smallest scale at this point,
+                // so a short length in any direction is off by at most this much.
+                Measuring::Lengths => f64::max(
+                    factors.tissot_semimajor - 1.0,
+                    1.0 - factors.tissot_semiminor,
+                ),
+                Measuring::Areas => (factors.areal_scale - 1.0).abs(),
+            };
+            error <= DISTORTION_TOLERANCE
+        };
+        Ok(match largest_close_region(extent, is_close) {
+            Some(region) => Region::Within(region),
+            None => Region::Distorted,
+        })
+    }
+}
+
+/// # Safety
+/// `crs` must be a CRS created in `ctx`.
+unsafe fn low_distortion_region_uncached_prime_meridian_radians(
+    ctx: &Context,
+    crs: &Object<'_>,
+    name: &str,
+) -> PolarsResult<f64> {
+    let prime_meridian = ctx.object(proj_get_prime_meridian(ctx.0, crs.0), name)?;
+    let (mut longitude, mut to_radians) = (0.0, 0.0);
+    let ok = proj_prime_meridian_get_parameters(
+        ctx.0,
+        prime_meridian.0,
+        &mut longitude,
+        &mut to_radians,
+        ptr::null_mut(),
+    );
+    if ok == 0 {
+        return Err(ctx.error(name));
+    }
+    Ok(longitude * to_radians)
+}
+
+/// The largest rectangle within `extent` in which `is_close` holds at every sample,
+/// as `[xmin, ymin, xmax, ymax]`, or `None` if it holds at no sample.
+fn largest_close_region(extent: [f64; 4], is_close: impl Fn(f64, f64) -> bool) -> Option<[f64; 4]> {
+    let [xmin, ymin, xmax, ymax] = extent;
+    let xs = samples_between(xmin, xmax);
+    let ys = samples_between(ymin, ymax);
+    let close: Vec<Vec<bool>> = xs
+        .iter()
+        .map(|&x| ys.iter().map(|&y| is_close(x, y)).collect())
+        .collect();
+    let [i0, j0, i1, j1] = largest_close_region_in_samples(&close)?;
+    // The grid can be far coarser than the region, such as the band of about 1300 km around the equator
+    // of World Mercator between samples 850 km apart.
+    // Each edge with a sample beyond it is therefore moved outwards,
+    // halfway towards that sample at a time, as long as `is_close` holds along the whole edge.
+    let mut region = [xs[i0], ys[j0], xs[i1], ys[j1]];
+    let last = SAMPLES_PER_AXIS - 1;
+    let beyond = [
+        (i0 > 0).then(|| xs[i0 - 1]),
+        (j0 > 0).then(|| ys[j0 - 1]),
+        (i1 < last).then(|| xs[i1 + 1]),
+        (j1 < last).then(|| ys[j1 + 1]),
+    ];
+    for (edge, beyond) in beyond.into_iter().enumerate() {
+        if let Some(mut distorted) = beyond {
+            let mut close = region[edge];
+            for _ in 0..REFINE_STEPS {
+                let middle = (close + distorted) / 2.0;
+                let mut moved = region;
+                moved[edge] = middle;
+                if is_edge_close(&moved, edge, &is_close) {
+                    close = middle;
+                } else {
+                    distorted = middle;
+                }
+            }
+            region[edge] = close;
+        }
+    }
+    Some(region)
+}
+
+fn samples_between(from: f64, to: f64) -> Vec<f64> {
+    let steps = (SAMPLES_PER_AXIS - 1) as f64;
+    (0..SAMPLES_PER_AXIS)
+        .map(|i| from + (to - from) * i as f64 / steps)
+        .collect()
+}
+
+/// Whether `is_close` holds along edge `edge` of `region`, which indexes `[xmin, ymin, xmax, ymax]`.
+fn is_edge_close(region: &[f64; 4], edge: usize, is_close: impl Fn(f64, f64) -> bool) -> bool {
+    let [xmin, ymin, xmax, ymax] = *region;
+    if edge.is_multiple_of(2) {
+        samples_between(ymin, ymax)
+            .into_iter()
+            .all(|y| is_close(region[edge], y))
+    } else {
+        samples_between(xmin, xmax)
+            .into_iter()
+            .all(|x| is_close(x, region[edge]))
+    }
+}
+
+/// [largest_close_region] on the grid `close[i][j]`, as `[i0, j0, i1, j1]`, ends included.
+/// The largest is the one with the most samples.
+fn largest_close_region_in_samples(close: &[Vec<bool>]) -> Option<[usize; 4]> {
+    let n = close.len();
+    let mut best = None;
+    let mut best_samples = 0;
+    for j0 in 0..n {
+        // Whether every sample of column `i` from `j0` up to `j1` is close.
+        let mut columns = vec![true; n];
+        for j1 in j0..n {
+            for (column, close) in columns.iter_mut().zip(close) {
+                *column &= close[j1];
+            }
+            let mut i0 = 0;
+            for (i, &column) in columns.iter().enumerate() {
+                if !column {
+                    i0 = i + 1;
+                    continue;
+                }
+                let samples = (i - i0 + 1) * (j1 - j0 + 1);
+                if samples > best_samples {
+                    best = Some([i0, j0, i, j1]);
+                    best_samples = samples;
+                }
+            }
+        }
+    }
+    best
+}
+
+#[cfg(test)]
+mod tests {
+    //! What the Python suite cannot see: the shape of the region.
+
+    use super::*;
+
+    fn region(crs: &str, measuring: Measuring) -> [f64; 4] {
+        match low_distortion_region(crs, measuring).unwrap() {
+            Region::Within(region) => region,
+            other => panic!("{crs}: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn the_region_is_the_largest_close_rectangle() {
+        // Close within the disc of radius 1 around the origin.
+        let within_disc = |x: f64, y: f64| x * x + y * y <= 1.0;
+
+        let [xmin, ymin, xmax, ymax] =
+            largest_close_region([-2.0, -2.0, 2.0, 2.0], within_disc).unwrap();
+
+        // A square inscribed in the disc reaches about 0.707 out.
+        for bound in [-xmin, -ymin, xmax, ymax] {
+            assert!((0.6..=0.75).contains(&bound), "{bound}");
+        }
+    }
+
+    #[test]
+    fn a_band_is_refined_beyond_the_samples() {
+        // Close only within 0.1 of y=0, far less than the 1.0 between two samples.
+        let band = |_x: f64, y: f64| y.abs() <= 0.1;
+
+        let region = largest_close_region([-20.0, -20.0, 20.0, 20.0], band).unwrap();
+
+        assert_eq!([region[0], region[2]], [-20.0, 20.0]);
+        assert!((region[1] + 0.1).abs() < 1e-4, "{region:?}");
+        assert!((region[3] - 0.1).abs() < 1e-4, "{region:?}");
+    }
+
+    #[test]
+    fn a_region_need_not_hold_the_centre() {
+        let right_half = |x: f64, _y: f64| x >= 0.5;
+
+        let region = largest_close_region([-1.0, -1.0, 1.0, 1.0], right_half).unwrap();
+
+        assert!((region[0] - 0.5).abs() < 1e-4, "{region:?}");
+        assert_eq!(&region[1..], &[-1.0, 1.0, 1.0]);
+    }
+
+    #[test]
+    fn there_is_no_region_where_nothing_is_close() {
+        assert_eq!(
+            largest_close_region([-1.0, -1.0, 1.0, 1.0], |_, _| false),
+            None
+        );
+    }
+
+    #[test]
+    fn a_utm_zone_keeps_lengths_in_all_of_its_area_of_use() {
+        let [xmin, ymin, xmax, ymax] = region("EPSG:32631", Measuring::Lengths);
+
+        // From 0°E to 6°E, and from the equator to 84°N.
+        assert!(xmin < 300_000.0 && xmax > 700_000.0, "{xmin}, {xmax}");
+        assert!(ymin <= 0.0 && ymax > 9_000_000.0, "{ymin}, {ymax}");
+    }
+
+    #[test]
+    fn mercator_keeps_lengths_only_near_the_equator() {
+        // World Mercator, whose area of use runs from 80°S to 84°N.
+        let [xmin, ymin, xmax, ymax] = region("EPSG:3395", Measuring::Lengths);
+
+        // The whole width of the world.
+        assert!(
+            xmin < -20_000_000.0 && xmax > 20_000_000.0,
+            "{xmin}, {xmax}"
+        );
+        // The scale reaches 1.005 at about 5.7° north and south.
+        assert!((550_000.0..700_000.0).contains(&-ymin), "{ymin}");
+        assert!((550_000.0..700_000.0).contains(&ymax), "{ymax}");
+    }
+
+    #[test]
+    fn web_mercator_distorts_lengths_everywhere() {
+        // Its spherical formulas stretch north-south by 0.67% even on the equator.
+        assert_eq!(
+            low_distortion_region("EPSG:3857", Measuring::Lengths).unwrap(),
+            Region::Distorted
+        );
+    }
+
+    #[test]
+    fn an_equal_area_crs_keeps_areas_everywhere() {
+        assert_eq!(
+            low_distortion_region("EPSG:3035", Measuring::Areas).unwrap(),
+            Region::Unbounded
+        );
+    }
+
+    #[test]
+    fn only_a_projected_crs_has_a_region() {
+        assert_eq!(
+            low_distortion_region("EPSG:4326", Measuring::Lengths).unwrap(),
+            Region::NotProjected
+        );
+    }
+}

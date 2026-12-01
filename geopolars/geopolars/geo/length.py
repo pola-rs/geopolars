@@ -16,7 +16,7 @@ from geopolars._typing import DistanceMethod
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.geo._dispatch import on_geometry
-from geopolars.geo.distance import _auto_distance_method
+from geopolars.geo._distance_method import _resolve_distance_method
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
@@ -48,20 +48,25 @@ def _length(
     allow_non_lines: bool,
     ignore_nan: bool,
 ) -> pl.Expr:
-    if distance_method == "auto":
-        distance_method = _auto_distance_method(geometry)
-    elif distance_method == "geodesic" and not geometry._declares_crs():
+    if distance_method == "geodesic" and not geometry._declares_crs():
         msg = "a geodesic length needs a CRS to measure on, but the geometry declares none"
         raise TypeError(msg)
     zero = _has_no_length(column, geometry, allow_non_lines=allow_non_lines)
     if zero is not None:
         return zero
+    distance_method, region = _resolve_distance_method(
+        geometry, distance_method, "lengths"
+    )
     # Whether PROJ can use the CRS is for the kernel to check.
     return register_plugin_function(
         plugin_path=LIB,
         args=[column],
         function_name="length",
-        kwargs={"distance_method": distance_method, "ignore_nan": ignore_nan},
+        kwargs={
+            "distance_method": distance_method,
+            "region": region,
+            "ignore_nan": ignore_nan,
+        },
         is_elementwise=True,
     )
 
@@ -69,7 +74,7 @@ def _length(
 def length(
     geometry: IntoExprColumn,
     *,
-    distance_method: DistanceMethod = "auto",
+    distance_method: DistanceMethod = "strict",
     allow_non_lines: bool = False,
     ignore_nan: bool = False,
 ) -> pl.Expr:

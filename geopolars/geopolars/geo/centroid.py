@@ -16,8 +16,7 @@ from geopolars.datatypes import (
     PolygonType,
 )
 from geopolars.geo._dispatch import on_geometry
-from geopolars.geo.area import _area_auto_method
-from geopolars.geo.distance import _auto_distance_method
+from geopolars.geo._distance_method import _resolve_distance_method
 from geopolars.geo.mean_coordinate import _mean_coordinate
 
 if TYPE_CHECKING:
@@ -70,23 +69,29 @@ def _centroid_refuse_geodesic(
     # A point is its own centroid, however it is measured.
     if distance_method == "planar" or isinstance(geometry, PointType):
         return
-    if distance_method == "auto":
-        if isinstance(geometry, PolygonType | MultiPolygonType):
-            if _area_auto_method(geometry) == "planar":
-                return
-            like, crs_kind = "area", "equal-area"
-        else:
-            if _auto_distance_method(geometry) == "planar":
-                return
-            like, crs_kind = "length", "projected to keep distances"
-        reason = (
-            f'`distance_method="auto"` measures {geometry!r} geodesically'
-            f" as `{like}` would, since its CRS is not {crs_kind}"
-        )
-    else:
+    cannot = "measure geodesically"
+    if distance_method == "geodesic":
         reason = '`distance_method="geodesic"` was asked for'
+    else:
+        polygonal = isinstance(geometry, PolygonType | MultiPolygonType)
+        measuring = "areas" if polygonal else "lengths"
+        resolved, _ = _resolve_distance_method(geometry, distance_method, measuring)
+        if resolved == "planar":
+            return
+        if resolved == "geodesic":
+            like = "area" if polygonal else "length"
+            reason = (
+                f'`distance_method="{distance_method}"` measures {geometry!r} geodesically,'
+                f" as `{like}` would"
+            )
+        else:
+            reason = (
+                f'`distance_method="{distance_method}"` checks where the CRS of {geometry!r}'
+                f" distorts {measuring}"
+            )
+            cannot = "check that"
     msg = (
-        f"{reason}, but centroid cannot measure geodesically yet;"
+        f"{reason}, but centroid cannot {cannot} yet;"
         ' pass `distance_method="planar"` to measure the coordinates as they are,'
         " or reproject the geometry first"
     )
@@ -120,6 +125,8 @@ def centroid(
     (see :ref:`distance_method <arg-distance_method>` on the Common arguments page).
     Only planar measurement is supported for now, which is why `"planar"` is the default.
     A `distance_method` that would measure geodesically raises a `NotImplementedError`.
+    So does `"strict"` or `"adaptive"` where it would have to check the coordinates,
+    which leaves them only for a geometry without a CRS, or a polygon in an equal-area CRS.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.
@@ -194,7 +201,7 @@ def centroid(
     A point is its own centroid, whatever the `distance_method`.
     A multipoint gets the mean of its points as its centroid (see `mean_coordinate`),
     whatever the `weighing_method` and `anchor`.
-    `distance_method="auto"` picks the method for it that `length` would for a linestring.
+    `"strict"` and `"adaptive"` treat it as `length` would treat a linestring.
 
     .. code-block:: python
 

@@ -4,7 +4,7 @@ Mirrors `Geo` in `src/geoarrow/geo.rs`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import polars as pl
 
@@ -109,18 +109,14 @@ class GeoArrowType(pl.datatypes.BaseExtension):
             within_area_of_use=within_area_of_use,
         )
 
-    def _is_equal_area(self) -> bool:
-        """Whether the CRS is projected with an equal-area projection.
-        `False` without a CRS, or with one that is not projected.
-        Evaluated using PROJ, in Rust.
+    def _low_distortion_region(
+        self, measuring: Literal["lengths", "areas"]
+    ) -> tuple[str, tuple[float, float, float, float] | None]:
+        """Where the CRS measures lengths or areas closely enough on its plane,
+        see `proj::low_distortion_region` in Rust.
+        Gives the kind of region by name, and its `(xmin, ymin, xmax, ymax)` for `"within"`.
         """
-        return _rust.is_equal_area(self.ext_metadata())
-
-    def _keeps_distances(self) -> bool:
-        """Whether the CRS is projected to keep distances, see `proj::keeps_distances` in Rust.
-        `False` without a CRS.
-        """
-        return _rust.keeps_distances(self.ext_metadata())
+        return _rust.low_distortion_region(self.ext_metadata(), measuring=measuring)
 
     def __repr__(self) -> str:
         # `PointXY`, or `PointXY({"crs":"EPSG:4326"})` with metadata

@@ -215,8 +215,15 @@ so you might not get the same results.""",
     "crs_without_ellipsoid": """\
 A CRS that is not defined on longitude/latitude,
 such as a geocentric one or a local engineering grid, has no ellipsoid to measure along,
-so `"geodesic"` and `"auto"` refuse it while the plan is built.
+so every method but `"planar"` refuses it while the plan is built.
 Ask for `"planar"` to measure it on its `x` and `y` anyway.""",
+    "distance_method_default": """\
+The default, `distance_method="strict"`, measures `"planar"` without a CRS,
+and `"geodesic"` in a geographic CRS.
+In a projected CRS, it measures `"planar"` where the CRS keeps {measured} within 0.5%,
+and raises an error for a chunk with a coordinate anywhere else.
+`distance_method="adaptive"` measures such a chunk `"geodesic"` instead.
+See :ref:`distance_method <arg-distance_method>` on the Common arguments page for where that is.""",
     "early_coord_check": """\
 This expression can check for NaNs and nested empty points early.
 See :ref:`early_coord_check <arg-early_coord_check>` on the Common arguments page.""",

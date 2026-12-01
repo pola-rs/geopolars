@@ -68,22 +68,22 @@ def _area_by(distance_method: DistanceMethod) -> Area:
     return partial(geo.area, distance_method=distance_method)
 
 
-@pytest.fixture(params=["auto", "planar"])
+@pytest.fixture(params=["strict", "planar"])
 def planar_area(request: pytest.FixtureRequest) -> Area:
-    """`"auto"` on a geometry without a CRS is `"planar"`."""
+    """`"strict"` on a geometry without a CRS is `"planar"`."""
     return _area_by(request.param)
 
 
-@pytest.fixture(params=["auto", "geodesic"])
+@pytest.fixture(params=["strict", "geodesic"])
 def geodesic_area(request: pytest.FixtureRequest) -> Area:
-    """`"auto"` on a geometry with a CRS that is not equal-area is `"geodesic"`."""
+    """`"strict"` on a geometry in a geographic CRS is `"geodesic"`."""
     return _area_by(request.param)
 
 
-@pytest.fixture(params=["auto", "explicit"])
+@pytest.fixture(params=["strict", "explicit"])
 def area(request: pytest.FixtureRequest) -> Area:
-    """`"auto"`, or the method it picks for the test's `crs`."""
-    if request.param == "auto":
+    """`"strict"`, or the method it picks for the test's `crs`."""
+    if request.param == "strict":
         return geo.area
     return _area_by("geodesic" if request.node.callspec.params["crs"] else "planar")
 
@@ -206,7 +206,7 @@ def test_the_area_survives_coordinates_far_from_the_origin(planar_area: Area) ->
     assert got == pytest.approx(1.0, abs=1e-9)
 
 
-@pytest.mark.parametrize("distance_method", ["auto", "planar"])
+@pytest.mark.parametrize("distance_method", ["strict", "planar"])
 def test_the_namespace_matches_the_function(
     distance_method: DistanceMethod, ring_coords: pl.DataFrame
 ) -> None:
@@ -340,12 +340,13 @@ def test_with_a_crs_every_ring_takes_its_smaller_side(geodesic_area: Area) -> No
     assert with_hole == pytest.approx(smaller_side - hole, rel=1e-9)
 
 
-def test_a_row_proj_cannot_reproject_goes_to_on_row_error(geodesic_area: Area) -> None:
+def test_a_row_proj_cannot_reproject_goes_to_on_row_error() -> None:
     """A square far outside the UTM zone fails on its own row, not the whole column."""
     far = [{"x": x * 1e30, "y": y * 1e30} for x, y in ((0, 0), (1, 0), (1, 1), (0, 0))]
     near = [{"x": 500_000.0 + v["x"], "y": v["y"]} for v in _SQUARE]
     df = _polygons([[near], [far]], crs="EPSG:32631")
 
+    geodesic_area = _area_by("geodesic")
     with pytest.raises(ComputeError, match="failed to reproject"):
         _areas(geodesic_area, df)
 
@@ -554,7 +555,7 @@ def test_with_a_crs_the_ellipsoid_is_the_one_the_crs_declares(
     assert got == pytest.approx(4 * math.pi / 8)
 
 
-def test_a_projected_crs_is_measured_on_its_own_ellipsoid(geodesic_area: Area) -> None:
+def test_a_projected_crs_is_measured_on_its_own_ellipsoid() -> None:
     """The Dutch national grid is in metres already, but measured along the
     ellipsoid the area is the same as in the lon/lat it projects from
     (Amersfoort, on Bessel 1841), not the planar area of the grid."""
@@ -567,6 +568,7 @@ def test_a_projected_crs_is_measured_on_its_own_ellipsoid(geodesic_area: Area) -
     ]
     lonlat = _rings([ring], crs="EPSG:4289")
     rd = lonlat.select(geo.to_crs("polygon", "EPSG:28992"))
+    geodesic_area = _area_by("geodesic")
 
     (expected,) = _areas(geodesic_area, lonlat)
     (got,) = _areas(geodesic_area, rd)
@@ -576,11 +578,9 @@ def test_a_projected_crs_is_measured_on_its_own_ellipsoid(geodesic_area: Area) -
     assert got == pytest.approx(expected, rel=1e-6)
 
 
-def test_a_projected_crs_in_feet_is_measured_in_square_feet(
-    geodesic_area: Area,
-) -> None:
+def test_a_projected_crs_in_feet_is_measured_in_square_feet() -> None:
     """New York Long Island is in US survey feet, projected from NAD83:
-    the same ring is the same geodesic_area, in square feet rather than square metres."""
+    the same ring is the same area, in square feet rather than square metres."""
     ring = [
         {"x": -74.0, "y": 40.7},
         {"x": -73.9, "y": 40.7},
@@ -591,6 +591,7 @@ def test_a_projected_crs_in_feet_is_measured_in_square_feet(
     lonlat = _rings([ring], crs="EPSG:4269")
     feet = lonlat.select(geo.to_crs("polygon", "EPSG:2263"))
     meters_per_us_foot = 1200 / 3937
+    geodesic_area = _area_by("geodesic")
 
     (square_meters,) = _areas(geodesic_area, lonlat)
     (got,) = _areas(geodesic_area, feet)
@@ -767,16 +768,73 @@ def test_an_equal_area_crs_is_measured_on_its_plane(crs: str) -> None:
     assert _areas(geo.area, df) == _areas(_area_by("planar"), df) == [16.0]
 
 
-@pytest.mark.parametrize("crs", ["EPSG:3857", "EPSG:32631"], ids=["mercator", "utm"])
-def test_any_other_projected_crs_is_measured_on_the_ellipsoid(crs: str) -> None:
-    """A 4 m square near the origin of the projection."""
-    square = [{"x": p["x"] + 500_000.0, "y": p["y"]} for p in _SQUARE]
-    df = _rings([square], crs=crs)
+_UTM_31N = "EPSG:32631"
 
-    got = _areas(geo.area, df)
 
+def _utm_square(x: float = 500_000.0, y: float = 5_000_000.0) -> list[dict[str, float]]:
+    """A 4 m square in UTM zone 31N, with its first corner at `x` and `y`."""
+    return [{"x": p["x"] + x, "y": p["y"] + y} for p in _SQUARE]
+
+
+def test_strict_measures_a_crs_that_keeps_areas_where_the_polygon_is_on_its_plane() -> (
+    None
+):
+    """UTM zone 31N is not equal-area, but keeps areas to within 0.5% in its area of use."""
+    df = _rings([_utm_square()], crs=_UTM_31N)
+
+    assert _areas(geo.area, df) == _areas(_area_by("planar"), df) == [16.0]
+
+
+def test_strict_refuses_a_polygon_outside_the_region() -> None:
+    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
+    df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
+
+    with pytest.raises(
+        ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
+    ):
+        _areas(geo.area, df)
+    assert _areas(_area_by("adaptive"), df) == _areas(_area_by("geodesic"), df)
+
+
+def test_strict_refuses_web_mercator_and_adaptive_measures_it_geodesically() -> None:
+    df = _rings([_utm_square()], crs="EPSG:3857")
+
+    with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
+        _areas(geo.area, df)
+    got = _areas(_area_by("adaptive"), df)
     assert got == _areas(_area_by("geodesic"), df)
     assert got != _areas(_area_by("planar"), df)
+
+
+@pytest.mark.parametrize("axis", ["x", "y"])
+@pytest.mark.parametrize("vertex", range(13))
+def test_strict_checks_every_vertex_of_a_ring(axis: str, vertex: int) -> None:
+    """A ring long enough to fill the partial sums, with one vertex outside the region,
+    so that every vertex is checked wherever it falls among them."""
+    circle = [
+        {
+            "x": 500_000.0 + 100.0 * math.cos(2 * math.pi * i / 12),
+            "y": 5_000_000.0 + 100.0 * math.sin(2 * math.pi * i / 12),
+        }
+        for i in range(13)
+    ]
+    circle[vertex] = {**circle[vertex], axis: -10_000_000.0}
+    if vertex in (0, 12):
+        circle[0] = circle[12] = circle[vertex]
+    df = _rings([circle], crs=_UTM_31N)
+
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _areas(geo.area, df)
+
+
+def test_adaptive_falls_back_to_geodesic_per_chunk() -> None:
+    near = _rings([_utm_square()], crs=_UTM_31N)
+    far = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
+    both = pl.concat([near, far], rechunk=False)
+
+    assert _areas(_area_by("adaptive"), both) == _areas(
+        _area_by("planar"), near
+    ) + _areas(_area_by("geodesic"), far)
 
 
 def test_planar_lines_up_across_chunks_and_slices() -> None:
@@ -804,7 +862,7 @@ def test_planar_lines_up_across_chunks_and_slices() -> None:
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
-@pytest.mark.parametrize("distance_method", ["auto", "planar", "geodesic"])
+@pytest.mark.parametrize("distance_method", ["strict", "planar", "geodesic"])
 def test_only_polygons_are_accepted_while_resolving_the_schema(
     distance_method: DistanceMethod,
     crs: str | None,
@@ -854,7 +912,7 @@ def _non_polygons(
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
-@pytest.mark.parametrize("distance_method", ["auto", "planar", "geodesic"])
+@pytest.mark.parametrize("distance_method", ["strict", "planar", "geodesic"])
 def test_with_allow_non_polygons_they_enclose_nothing(
     distance_method: DistanceMethod,
     crs: str | None,
@@ -893,7 +951,7 @@ def test_allow_non_polygons_leaves_polygons_alone(planar_area: Area) -> None:
     )
 
 
-@pytest.mark.parametrize("distance_method", ["auto", "planar"])
+@pytest.mark.parametrize("distance_method", ["strict", "planar"])
 def test_the_namespace_passes_allow_non_polygons_on(
     distance_method: DistanceMethod, line_coords: pl.DataFrame
 ) -> None:

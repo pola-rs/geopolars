@@ -73,14 +73,30 @@ const PARTIAL_SUMS: usize = 8;
 /// Twice the area the closed `ring` encloses in x and y, positive when it runs counter-clockwise.
 #[inline(always)]
 pub(super) fn twice_signed_area(ring: &ScalarLineString) -> f64 {
+    twice_signed_area_checking::<false>(ring, &Bounds::default()).0
+}
+
+/// [twice_signed_area], and whether a vertex of `ring` lies outside `region`.
+/// The check is skipped, and always `false`, if `CHECK=false`.
+#[inline(always)]
+pub(super) fn twice_signed_area_checking<const CHECK: bool>(
+    ring: &ScalarLineString,
+    region: &Bounds,
+) -> (f64, bool) {
     // By the shoelace formula, as the sum of x_i * (y_{i+1} - y_{i-1}) over the vertices.
     // x is taken relative to the first vertex, so coordinates far from the origin keep their precision.
     // y only appears in differences, which already cancel its offset.
     let x = &ring.coords.x()[ring.vertices.clone()];
     let y = &ring.coords.y()[ring.vertices.clone()];
     let n = x.len();
+    // Every vertex lies within the rectangle `region` exactly when every x and every y lies within its range.
+    // That lets each lane check the x and y it already reads, even though they belong to different vertices.
+    let [xmin, ymin, xmax, ymax] = *region;
+    let is_x_outside = |x: f64| CHECK & ((x < xmin) | (xmax < x));
+    let is_y_outside = |y: f64| CHECK & ((y < ymin) | (ymax < y));
     if n < 3 {
-        return 0.0;
+        let outside = x.iter().any(|&x| is_x_outside(x)) | y.iter().any(|&y| is_y_outside(y));
+        return (0.0, outside);
     }
     let x0 = x[0];
     let term = |x: f64, y_previous: f64, y_next: f64| (x - x0) * (y_next - y_previous);
@@ -91,18 +107,25 @@ pub(super) fn twice_signed_area(ring: &ScalarLineString) -> f64 {
     let (next_chunks, next_rest) = y[2..].as_chunks::<PARTIAL_SUMS>();
     // Several partial sums, so that the adds do not wait on each other.
     let mut sums = [0.0; PARTIAL_SUMS];
+    let mut outside = [false; PARTIAL_SUMS];
     for ((x, previous), next) in x_chunks.iter().zip(previous_chunks).zip(next_chunks) {
         for lane in 0..PARTIAL_SUMS {
             sums[lane] += term(x[lane], previous[lane], next[lane]);
+            outside[lane] |= is_x_outside(x[lane]) | is_y_outside(next[lane]);
         }
     }
     let mut twice_signed: f64 = sums.iter().sum();
+    let mut any_outside = outside.iter().any(|&outside| outside);
     for ((&x, &previous), &next) in x_rest.iter().zip(previous_rest).zip(next_rest) {
         twice_signed += term(x, previous, next);
+        any_outside |= is_x_outside(x) | is_y_outside(next);
     }
+    // The loops leave out the x of the first and last vertex, and the y of the first two.
+    any_outside |=
+        is_x_outside(x0) | is_x_outside(x[n - 1]) | is_y_outside(y[0]) | is_y_outside(y[1]);
     // The last vertex wraps around to the first.
     // That adds nothing to a closed ring, but keeps an unclosed one right.
-    twice_signed + term(x[n - 1], y[n - 2], y[0])
+    (twice_signed + term(x[n - 1], y[n - 2], y[0]), any_outside)
 }
 
 #[inline(always)]

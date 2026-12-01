@@ -1,5 +1,5 @@
-"""How far apart two points are: on the plane without a CRS or in a CRS that keeps distances,
-along the ellipsoid in any other."""
+"""How far apart two points are: on the plane without a CRS,
+or where a projected CRS keeps distances, and along the ellipsoid elsewhere."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import math
 from typing import Literal
 
 import polars as pl
+import pyarrow as pa
 import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
@@ -41,7 +42,7 @@ def _pairs(
 
 
 def _distances(
-    df: pl.DataFrame, distance_method: DistanceMethod = "auto"
+    df: pl.DataFrame, distance_method: DistanceMethod = "strict"
 ) -> list[float | None]:
     return (
         df.select(geo.distance("a", "b", distance_method=distance_method))
@@ -232,7 +233,7 @@ def test_a_projected_crs_is_measured_on_its_own_ellipsoid() -> None:
     assert got == pytest.approx(expected, abs=1e-3)
 
 
-def test_auto_measures_a_crs_made_for_measuring_on_the_plane() -> None:
+def test_strict_measures_a_crs_made_for_measuring_on_the_plane() -> None:
     amsterdam, utrecht = (4.9041, 52.3676), (5.1214, 52.0907)
     rd = _pairs([amsterdam], [utrecht], crs="EPSG:4289").select(
         geo.to_crs(pl.all(), "EPSG:28992")
@@ -242,15 +243,54 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane() -> None:
     assert _distances(rd) != _distances(rd, "geodesic")
 
 
-def test_auto_measures_web_mercator_geodesically() -> None:
+def test_strict_refuses_web_mercator_and_adaptive_measures_it_geodesically() -> None:
     """Planar, these would be 1.6 times too far apart at 52°N."""
     amsterdam, utrecht = (4.9041, 52.3676), (5.1214, 52.0907)
     mercator = _pairs([amsterdam], [utrecht], crs="EPSG:4326").select(
         geo.to_crs(pl.all(), "EPSG:3857")
     )
 
-    assert _distances(mercator) == _distances(mercator, "geodesic")
-    assert _distances(mercator) != _distances(mercator, "planar")
+    with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
+        _distances(mercator)
+    assert _distances(mercator, "adaptive") == _distances(mercator, "geodesic")
+    assert _distances(mercator, "adaptive") != _distances(mercator, "planar")
+
+
+def test_strict_refuses_a_point_outside_the_region() -> None:
+    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)], [(2_500_000.0, 5_000_000.0)], crs="EPSG:32631"
+    )
+
+    with pytest.raises(
+        ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
+    ):
+        _distances(df)
+    assert _distances(df, "adaptive") == _distances(df, "geodesic")
+
+
+def test_strict_checks_the_single_point_too() -> None:
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)] * 2,
+        [(2_500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        crs="EPSG:32631",
+    )
+    far = df["b"].head(1)
+
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        df.select(geo.distance("a", far))
+
+
+def test_strict_does_not_check_a_null_point() -> None:
+    """The null point keeps an x of 0 underneath, which lies far west of UTM zone 31N."""
+    x = pa.array([0.0, 500_000.0])
+    y = pa.array([5_000_000.0, 5_000_000.0])
+    null_first = pa.array([True, False])
+    storage = pa.StructArray.from_arrays([x, y], names=["x", "y"], mask=null_first)
+    df = _pairs([None] * 2, [(500_000.0, 5_100_000.0)] * 2, crs="EPSG:32631")
+    df = df.with_columns(pl.Series("a", storage).ext.to(PointXY(crs="EPSG:32631")))
+
+    assert _distances(df) == [None, 100_000.0]
 
 
 def test_the_ellipsoid_is_the_one_the_crs_declares() -> None:
@@ -330,7 +370,7 @@ def test_a_crs_on_only_one_point_is_refused_while_resolving_the_schema() -> None
         lf.collect_schema()
 
 
-@pytest.mark.parametrize("distance_method", ["auto", "geodesic"])
+@pytest.mark.parametrize("distance_method", ["strict", "geodesic"])
 def test_a_crs_not_on_longitude_latitude_is_refused_while_resolving_the_schema(
     distance_method: DistanceMethod,
 ) -> None:
@@ -372,9 +412,9 @@ def test_the_result_is_named_after_the_first_point(crs: str | None) -> None:
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
-@pytest.mark.parametrize("method", ["auto", "planar"])
+@pytest.mark.parametrize("method", ["strict", "planar"])
 def test_the_namespace_matches_the_function(
-    crs: str | None, method: Literal["auto", "planar"]
+    crs: str | None, method: Literal["strict", "planar"]
 ) -> None:
     df = _pairs([NEW_YORK, (0.0, 0.0)], [LONDON, (3.0, 4.0)], crs=crs)
 

@@ -122,8 +122,8 @@ It is marked experimental.
 
 .. _arg-distance_method:
 
-`distance_method: Literal["auto", "planar", "geodesic"] = "auto"`
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+`distance_method: Literal["strict", "adaptive", "planar", "geodesic"] = "strict"`
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that *measure* a distance or an area.
 This chooses how distances or areas are measured for this operation.
@@ -134,31 +134,47 @@ see `docs/source/geo/concepts/crs.md`.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
   but otherwise you might end up with distances in degrees.
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
-- `distance_method="auto"` (default) looks at the CRS to switch between the other two modes.
-  It picks the cheapest option to get an accurate result.
+- `distance_method="strict"` (default) measures on the plane where that is accurate,
+  and raises an error for data where it is not.
+- `distance_method="adaptive"` measures on the plane where that is accurate,
+  and along the ellipsoid where it is not.
 
-
-Which mode `"auto"` chooses depends on whether the expression measures something length-like or area-like.
+`"strict"` and `"adaptive"` look at the CRS first.
 A geometry without a CRS can only be measured on the plane.
+A geometry in a geographic CRS is measured `"geodesic"`.
 A CRS that is not defined on longitude/latitude, such as a geocentric one,
 has no ellipsoid to measure along, so it is refused at plan time unless `"planar"` is asked for.
-- A length-like measurement uses `"planar"` in a projected CRS that keeps distances,
-    as that is much faster.
-    It uses `"geodesic"` in any other CRS.
-    A CRS keeps distances when the scale PROJ gives for it stays within 0.5% everywhere in its area of use.
-    CRSes made for measuring keep distances,
-    such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
-    Web Mercator (EPSG:3857) does not,
-    as it stretches distances by 1/cos(latitude), about 1.6 times at 52°N.
-    A CRS written without an area of use, as in WKT1 or a PROJ string,
-    takes one as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
-    Some have none to take, such as `+proj=merc +lon_0=10` or a projection made for the data at hand.
-    As there is then nowhere to check, such a CRS is measured `"geodesic"`.
-    That is always accurate, whereas `"planar"` can be far off.
-    Pass `distance_method="planar"` for such a CRS if you know it keeps distances.
-- An area-like measurement only uses `"planar"` in an equal-area CRS,
-    and `"geodesic"` in any other.
-    That includes a projected CRS that keeps distances, as it need not keep areas close.
+
+A projected CRS is only accurate on its plane in part of the world.
+While the plan is built, `"strict"` and `"adaptive"` look up that part:
+the largest rectangle within the area of use of the CRS
+in which the scale PROJ gives for it stays within 0.5%.
+A length-like measurement looks at how the CRS scales lengths,
+and an area-like measurement at how it scales areas,
+as a CRS that keeps lengths close need not keep areas close.
+Both then measure on the plane, as that is much faster,
+and check every coordinate against the rectangle on the way.
+When a chunk has a coordinate outside it,
+`"strict"` raises an error that names that coordinate,
+and `"adaptive"` measures that whole chunk `"geodesic"` instead.
+An `"adaptive"` result can therefore change with how the rows are split into chunks,
+though never by more than 0.5%.
+
+CRSes made for measuring keep lengths within 0.5% across their whole area of use,
+such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
+World Mercator (EPSG:3395) only keeps them within about 5.7° of the equator.
+Web Mercator (EPSG:3857) keeps them nowhere,
+as it stretches distances north-south by 0.67% even on the equator.
+An equal-area CRS keeps areas everywhere,
+so an area-like measurement in one is always `"planar"`, without any check.
+
+A CRS written without an area of use, as in WKT1 or a PROJ string,
+takes one as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
+Some have none to take, such as `+proj=merc +lon_0=10` or a projection made for the data at hand.
+`"strict"` refuses such a CRS at plan time,
+as it does a CRS that is not accurate anywhere in its area of use, such as Web Mercator.
+`"adaptive"` measures both `"geodesic"`.
+Pass `distance_method="planar"` for such a CRS if you know it is accurate where your data lies.
 
 .. _arg-allow_geographic:
 

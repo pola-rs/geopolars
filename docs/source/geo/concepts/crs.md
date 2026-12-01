@@ -73,18 +73,19 @@ This does however also mean that they will have errors,
 as they try to map a plane to a geoid.
 
 Some projected CRSes, such as a UTM zone or a national grid,
-are designed to keep distances on their plane close to those on the ellipsoid.
-A geometry in such a CRS is measured on the plane by default, as that is much faster.
-There are however also projected CRSes that you *can't* use this way.
-These should still be read geodesically by default.
-An example is Web Mercator (EPSG:3857),
-which stretches distances away from the equator,
-or any CRS whose distances cannot be checked,
-such as a hand-written `+proj=merc +lon_0=10`.
+are designed to keep distances on their plane close to those on the ellipsoid,
+at least within the area they are meant for.
+By default (`distance_method="strict"`), a geometry in a projected CRS is therefore measured on the plane,
+as that is much faster.
+While measuring, it checks that the coordinates lie where the CRS keeps distances within 0.5%,
+and raises an error for those that do not.
+That catches data far outside the area a CRS is meant for,
+and CRSes that you *can't* measure on anywhere,
+such as Web Mercator (EPSG:3857), which stretches distances away from the equator.
+Pass `distance_method="adaptive"` to measure such data along the ellipsoid instead.
 
-`"auto"` works a little differently for `area`,
+`area` checks how much the CRS stretches areas instead,
 as a CRS that keeps distances doesn't necessarily keep areas.
-It only measures on the plane without a CRS or in an equal-area CRS.
 See `distance_method` under *Common arguments* in the API reference for exactly when each is used.
 
 For example, these are the *planar* (in degrees) and *geodesic* (in metres, on the ellipsoid) distances

@@ -68,7 +68,7 @@ fn is_within(bounds: &Bounds, x: f64, y: f64) -> bool {
 /// Whether `x` or `y` lies outside `bounds`.
 /// Unlike in [is_within], a NaN never lies outside them, so neither does the empty point.
 #[inline(always)]
-fn is_outside(bounds: &Bounds, x: f64, y: f64) -> bool {
+pub(crate) fn is_outside(bounds: &Bounds, x: f64, y: f64) -> bool {
     let [xmin, ymin, xmax, ymax] = *bounds;
     (x < xmin) | (xmax < x) | (y < ymin) | (ymax < y)
 }

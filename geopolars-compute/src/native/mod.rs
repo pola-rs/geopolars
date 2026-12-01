@@ -6,6 +6,7 @@ mod affine;
 mod area;
 mod bounds;
 mod centroid;
+mod checked_planar;
 mod coordinate_selection;
 mod count_coordinates;
 pub mod distance;
@@ -48,6 +49,7 @@ pub use centroid::{
     line_string_centroids, multi_line_string_centroids, multi_polygon_centroids, polygon_centroids,
     CentroidAnchor, CentroidWeighing,
 };
+pub use checked_planar::CheckedPlanar;
 pub(crate) use coordinate_selection::which_are_not_selected;
 pub use coordinate_selection::{selected_coords, Bounds, CoordinateSelection, NonFinite};
 pub use count_coordinates::{

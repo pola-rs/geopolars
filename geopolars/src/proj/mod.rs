@@ -1,20 +1,20 @@
 //! What PROJ knows about a CRS:
 //! the longitude/latitude CRS behind it and its ellipsoid, its bounds,
 //! where it is meant to be used ([area_of_use]),
-//! whether it is equal-area, and whether it keeps distances ([keeps_distances]).
+//! whether it is equal-area, and where its plane measures closely enough ([low_distortion]).
 //!
 //! The `proj` crate only exposes transformations,
 //! so we interface directly through `proj-sys`.
 
 mod area_of_use;
-mod keeps_distances;
+mod low_distortion;
 
 use std::ffi::{CStr, CString};
 use std::marker::PhantomData;
 use std::os::raw::c_int;
 use std::ptr;
 
-pub use keeps_distances::keeps_distances;
+pub use low_distortion::{low_distortion_region, Measuring, Region, DISTORTION_TOLERANCE};
 use polars::prelude::*;
 use proj_sys::{
     proj_as_projjson, proj_context_create, proj_context_destroy, proj_context_errno,
@@ -194,48 +194,15 @@ fn crs_bounds_area_of_use(crs: &str) -> PolarsResult<[f64; 4]> {
     let ctx = Context::new()?;
     let c_crs = CString::new(crs)
         .map_err(|_| polars_err!(ComputeError: "a CRS cannot contain a NUL byte: {crs:?}"))?;
-    let lonlat = CString::new("EPSG:4326").unwrap();
 
     // SAFETY: as in `GeodeticCrs::of`.
     unsafe {
         let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
-        let Some([west, south, east, north]) = ctx.area_of_use_degrees(&parsed, crs)? else {
+        let Some(area) = ctx.area_of_use_degrees(&parsed, crs)? else {
             polars_bail!(ComputeError: "PROJ knows no area of use for the CRS {crs}");
         };
-
-        // Both normalised, so `x` is the longitude or easting whatever the axis order.
-        let horizontal = ctx.horizontal(&parsed, crs)?;
-        let to = ctx.object(
-            proj_normalize_for_visualization(ctx.0, horizontal.crs().0),
-            crs,
-        )?;
-        let from = ctx.object(proj_create(ctx.0, lonlat.as_ptr()), crs)?;
-        let from = ctx.object(proj_normalize_for_visualization(ctx.0, from.0), crs)?;
-        let transform = ctx.object(
-            proj_create_crs_to_crs_from_pj(ctx.0, from.0, to.0, ptr::null_mut(), ptr::null()),
-            crs,
-        )?;
-        let mut out = [0.0; 4];
-        let [xmin, ymin, xmax, ymax] = &mut out;
-        let ok = proj_trans_bounds(
-            ctx.0,
-            transform.0,
-            PJ_DIRECTION_PJ_FWD,
-            west,
-            south,
-            east,
-            north,
-            xmin,
-            ymin,
-            xmax,
-            ymax,
-            // The edges are sampled at this many points, as PROJ recommends.
-            21,
-        );
-        if ok == 0 {
-            return Err(ctx.error(crs));
-        }
-        Ok(out)
+        let from_lonlat = ctx.transformation_from_lonlat(&parsed, crs)?;
+        ctx.bounds_from_lonlat(&from_lonlat, area, crs)
     }
 }
 
@@ -356,6 +323,63 @@ impl Context {
         } else {
             Horizontal::Whole(crs)
         })
+    }
+
+    /// The transformation from WGS 84 longitude/latitude to the normalised `x` and `y` of `crs`,
+    /// so that `x` is the longitude or easting whatever the axis order.
+    ///
+    /// # Safety
+    /// `crs` must be a CRS created in this context.
+    unsafe fn transformation_from_lonlat<'a>(
+        &'a self,
+        crs: &'a Object<'a>,
+        name: &str,
+    ) -> PolarsResult<Object<'a>> {
+        let lonlat = CString::new("EPSG:4326").unwrap();
+        let horizontal = self.horizontal(crs, name)?;
+        let to = self.object(
+            proj_normalize_for_visualization(self.0, horizontal.crs().0),
+            name,
+        )?;
+        let from = self.object(proj_create(self.0, lonlat.as_ptr()), name)?;
+        let from = self.object(proj_normalize_for_visualization(self.0, from.0), name)?;
+        self.object(
+            proj_create_crs_to_crs_from_pj(self.0, from.0, to.0, ptr::null_mut(), ptr::null()),
+            name,
+        )
+    }
+
+    /// `[west, south, east, north]` in degrees, taken through `from_lonlat` to `[xmin, ymin, xmax, ymax]`.
+    ///
+    /// # Safety
+    /// `from_lonlat` must come from [transformation_from_lonlat](Self::transformation_from_lonlat) in this context.
+    unsafe fn bounds_from_lonlat(
+        &self,
+        from_lonlat: &Object<'_>,
+        [west, south, east, north]: [f64; 4],
+        name: &str,
+    ) -> PolarsResult<[f64; 4]> {
+        let mut out = [0.0; 4];
+        let [xmin, ymin, xmax, ymax] = &mut out;
+        let ok = proj_trans_bounds(
+            self.0,
+            from_lonlat.0,
+            PJ_DIRECTION_PJ_FWD,
+            west,
+            south,
+            east,
+            north,
+            xmin,
+            ymin,
+            xmax,
+            ymax,
+            // The edges are sampled at this many points, as PROJ recommends.
+            21,
+        );
+        if ok == 0 {
+            return Err(self.error(name));
+        }
+        Ok(out)
     }
 
     /// The size of one unit of axis `axis` of the coordinate system `cs`:

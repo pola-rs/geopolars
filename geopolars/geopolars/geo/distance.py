@@ -7,7 +7,7 @@ is described under "Geographic and projected" in `docs/source/geo/concepts/crs.m
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import polars as pl
 from polars.plugins import register_plugin_function
@@ -17,6 +17,7 @@ from geopolars._typing import DistanceMethod
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import PointType
 from geopolars.geo._dispatch import on_geometry_pair
+from geopolars.geo._distance_method import _resolve_distance_method
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
@@ -25,16 +26,6 @@ if TYPE_CHECKING:
 
 # TODO: add expr for things with multiple points, get the 'closest distance'.
 # with flag to also interpolate between points / line?
-
-
-def _auto_distance_method(dtype: GeoArrowType) -> Literal["planar", "geodesic"]:
-    """Picks the method that `distance_method="auto"` stands for when measuring a length,
-    see `distance_method` on the Common arguments page.
-    This picks `"geodesic"` even for a geocentric CRS, which has no ellipsoid to measure along.
-    """
-    if not dtype._declares_crs() or dtype._keeps_distances():
-        return "planar"
-    return "geodesic"
 
 
 def _distance(
@@ -55,11 +46,12 @@ def _distance(
 
     # Asking one side is enough, as the kernel refuses points that do not share a CRS.
     crs_side = a_dtype if a_dtype._declares_crs() else b_dtype
-    if distance_method == "auto":
-        distance_method = _auto_distance_method(crs_side)
-    elif distance_method == "geodesic" and not crs_side._declares_crs():
+    if distance_method == "geodesic" and not crs_side._declares_crs():
         msg = "a geodesic distance needs a CRS to measure on, but neither point declares one"
         raise TypeError(msg)
+    distance_method, region = _resolve_distance_method(
+        crs_side, distance_method, "lengths"
+    )
 
     # Whether both declare the same CRS, and whether PROJ can use it,
     # is for the kernel to check while resolving the schema.
@@ -68,32 +60,30 @@ def _distance(
         plugin_path=LIB,
         args=[a, b],
         function_name="distance",
-        kwargs={"distance_method": distance_method},
+        kwargs={"distance_method": distance_method, "region": region},
         is_elementwise=True,
     )
 
 
-@doc()
+@doc(measured="lengths")
 def distance(
     a: IntoExprColumn,
     b: IntoExprColumn,
     *,
-    distance_method: DistanceMethod = "auto",
+    distance_method: DistanceMethod = "strict",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
 
-    =================  =========================  ================
-    `distance_method`  measured                   in
-    =================  =========================  ================
-    `"planar"`         Pythagorean                coordinate units
-    `"geodesic"`       along the CRS's ellipsoid  CRS units
-    =================  =========================  ================
+    =================  ======================================  ================
+    `distance_method`  measured                                in
+    =================  ======================================  ================
+    `"planar"`         Pythagorean                             coordinate units
+    `"geodesic"`       along the CRS's ellipsoid               CRS units
+    `"strict"`         planar where accurate, else an error    CRS units
+    `"adaptive"`       planar where accurate, else geodesic    CRS units
+    =================  ======================================  ================
 
-    The default, `distance_method="auto"`, measures `"planar"` without a CRS,
-    or in a projected CRS that keeps distances (such as a UTM zone, but not Web Mercator).
-    It measures points in any other CRS `"geodesic"`.
-    See :ref:`distance_method <arg-distance_method>` on the Common arguments page
-    for when a CRS keeps distances.
+    {distance_method_default}
     {crs_without_ellipsoid}
     **Planar** ignores the CRS.
     For longitude/latitude, it therefore comes out in degrees,

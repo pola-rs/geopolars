@@ -84,7 +84,7 @@ def _multilines(
     return pl.DataFrame(storage.ext.to(MultiLineStringXY(crs=crs)))
 
 
-def _lengths(df: pl.DataFrame, distance_method: Method = "auto") -> list:
+def _lengths(df: pl.DataFrame, distance_method: Method = "strict") -> list:
     (name,) = df.columns
     out = df.select(geo.length(name, distance_method=distance_method))
     return out.to_series().to_list()
@@ -303,7 +303,7 @@ def test_metadata_without_a_crs_is_still_planar() -> None:
     assert _lengths(df) == [5.0]
 
 
-@pytest.mark.parametrize("distance_method", ["auto", "geodesic"])
+@pytest.mark.parametrize("distance_method", ["strict", "geodesic"])
 def test_a_crs_not_on_longitude_latitude_is_refused_while_resolving_the_schema(
     distance_method: Method,
 ) -> None:
@@ -321,9 +321,9 @@ def test_a_crs_not_on_longitude_latitude_is_measured_on_the_plane_when_asked() -
     assert _lengths(df, "planar") == [5.0]
 
 
-Method = Literal["auto", "planar", "geodesic"]
+Method = Literal["strict", "planar", "geodesic"]
 
-_ALL_METHODS = pytest.mark.parametrize("method", ["auto", "planar", "geodesic"])
+_ALL_METHODS = pytest.mark.parametrize("method", ["strict", "planar", "geodesic"])
 
 
 def _declaring(
@@ -472,7 +472,7 @@ def test_length_forwards_by_the_crs(crs: str | None) -> None:
         "lisbon",
     ],
 )
-def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
+def test_strict_measures_a_crs_made_for_measuring_on_the_plane(
     crs: str, line: list[tuple[float, float]]
 ) -> None:
     df = _lines([line], crs=crs)
@@ -484,6 +484,8 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
 @pytest.mark.parametrize(
     "crs",
     [
+        # Web Mercator stretches north-south by 0.67% even on the equator,
+        # so it distorts lengths everywhere.
         "EPSG:3857",
         # Mollweide keeps areas, but not distances.
         "ESRI:54009",
@@ -513,11 +515,62 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
         "monte-mario-italy-1",
     ],
 )
-def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> None:
+def test_strict_refuses_a_line_where_the_crs_stretches_distances(crs: str) -> None:
     df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
 
-    assert _lengths(df) == _lengths(df, "geodesic")
-    assert _lengths(df) != _lengths(df, "planar")
+    with pytest.raises(ComputeError, match='pass `distance_method="adaptive"`'):
+        _lengths(df)
+
+
+@pytest.mark.parametrize(
+    "crs",
+    ["EPSG:3857", "ESRI:54009", "EPSG:5070", "+proj=merc +type=crs"],
+    ids=["mercator", "mollweide", "conus-albers", "mercator-proj-string"],
+)
+def test_adaptive_measures_a_line_where_the_crs_stretches_distances_geodesically(
+    crs: str,
+) -> None:
+    df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
+
+    assert _lengths(df, "adaptive") == _lengths(df, "geodesic")
+    assert _lengths(df, "adaptive") != _lengths(df, "planar")
+
+
+def test_strict_names_the_first_coordinate_outside_the_region() -> None:
+    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
+    df = _lines(
+        [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]], crs="EPSG:32631"
+    )
+
+    with pytest.raises(
+        ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
+    ):
+        _lengths(df)
+
+
+def test_strict_refuses_a_crs_that_distorts_lengths_everywhere_at_plan_time() -> None:
+    lf = _lines([[(0.0, 0.0), (1.0, 1.0)]], crs="EPSG:3857").lazy()
+
+    with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
+        lf.select(geo.length("line")).collect_schema()
+
+
+def test_strict_measures_mercator_near_the_equator_on_the_plane() -> None:
+    """World Mercator stretches lengths by less than 0.5% within about 5.7° of the equator."""
+    df = _lines([[(0.0, 0.0), (300_000.0, 400_000.0)]], crs="EPSG:3395")
+
+    assert _lengths(df) == _lengths(df, "planar") == [500_000.0]
+
+
+def test_adaptive_falls_back_to_geodesic_per_chunk() -> None:
+    """Only the chunk with a line far from the equator is measured along the ellipsoid."""
+    near = _lines([[(0.0, 0.0), (300_000.0, 400_000.0)]], crs="EPSG:3395")
+    far = _lines([[(0.0, 6_000_000.0), (300_000.0, 6_400_000.0)]], crs="EPSG:3395")
+    both = pl.concat([near, far], rechunk=False)
+
+    assert _lengths(both, "adaptive") == _lengths(near, "planar") + _lengths(
+        far, "geodesic"
+    )
 
 
 @pytest.mark.parametrize(
@@ -529,16 +582,21 @@ def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> 
     ],
     ids=["transverse-mercator", "mercator", "robinson"],
 )
-def test_auto_measures_a_projected_crs_without_an_area_of_use_geodesically(
-    crs: str,
-) -> None:
+def test_a_projected_crs_without_an_area_of_use_cannot_be_checked(crs: str) -> None:
     """PROJ finds no database CRS equivalent to these, so there is nowhere to check how they stretch distances.
     That includes the transverse Mercator, although it would keep them near its central meridian.
+    `"strict"` refuses them while the plan is built, and `"adaptive"` measures them along the ellipsoid.
     """
     df = _lines([[(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]], crs=crs)
 
-    assert _lengths(df) == _lengths(df, "geodesic")
-    assert _lengths(df) != _lengths(df, "planar")
+    with pytest.raises(ComputeError, match="knows no area of use"):
+        df.lazy().select(geo.length("line")).collect_schema()
+    assert _lengths(df, "adaptive") == _lengths(df, "geodesic")
+
+
+def test_auto_is_no_longer_a_distance_method() -> None:
+    with pytest.raises(ValueError, match="`distance_method` must be one of"):
+        geo.length("line", distance_method="auto")  # type: ignore[arg-type]
 
 
 def test_planar_ignores_the_crs() -> None:

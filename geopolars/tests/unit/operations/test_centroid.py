@@ -1253,51 +1253,38 @@ def test_geodesic_is_refused(kind: str, crs: str | None) -> None:
 
 
 @pytest.mark.parametrize("kind", ["line", "multipoint", "polygon"])
-def test_auto_measures_planar_without_a_crs(kind: str) -> None:
+def test_strict_measures_planar_without_a_crs(kind: str) -> None:
     df = _sample_in_crs(kind, None)
 
-    assert _centroid_by(df, "auto") == _centroid_by(df, "planar")
+    assert _centroid_by(df, "strict") == _centroid_by(df, "planar")
 
 
+@pytest.mark.parametrize("distance_method", ["strict", "adaptive"])
 @pytest.mark.parametrize("kind", ["line", "multipoint", "polygon"])
-def test_auto_is_refused_in_a_geographic_crs(kind: str) -> None:
+def test_strict_and_adaptive_are_refused_in_a_geographic_crs(
+    kind: str, distance_method: DistanceMethod
+) -> None:
     df = _sample_in_crs(kind, _WGS84)
 
     with pytest.raises(NotImplementedError, match=_NO_GEODESIC):
-        _centroid_by(df, "auto")
+        _centroid_by(df, distance_method)
 
 
-def test_auto_measures_a_line_planar_in_a_projected_crs_that_keeps_distances() -> None:
-    df = _sample_in_crs("line", _UTM_31N)
+@pytest.mark.parametrize("kind", ["line", "polygon"])
+def test_strict_is_refused_where_it_would_check_the_coordinates(kind: str) -> None:
+    df = _sample_in_crs(kind, _UTM_31N)
 
-    assert _centroid_by(df, "auto") == _centroid_by(df, "planar")
-
-
-def test_auto_is_refused_for_a_line_in_a_projected_crs_that_stretches_distances() -> (
-    None
-):
-    df = _sample_in_crs("line", "EPSG:3857")
-
-    with pytest.raises(NotImplementedError, match="not projected to keep distances"):
-        _centroid_by(df, "auto")
+    with pytest.raises(NotImplementedError, match="centroid cannot check that yet"):
+        _centroid_by(df, "strict")
 
 
-def test_auto_is_refused_for_a_polygon_in_a_projected_crs_that_is_not_equal_area() -> (
-    None
-):
-    df = _sample_in_crs("polygon", _UTM_31N)
-
-    with pytest.raises(NotImplementedError, match="its CRS is not equal-area"):
-        _centroid_by(df, "auto")
-
-
-def test_auto_measures_a_polygon_planar_in_an_equal_area_crs() -> None:
+def test_strict_measures_a_polygon_planar_in_an_equal_area_crs() -> None:
     df = _sample_in_crs("polygon", _LAEA_EUROPE)
 
-    assert _centroid_by(df, "auto") == _centroid_by(df, "planar")
+    assert _centroid_by(df, "strict") == _centroid_by(df, "planar")
 
 
-@pytest.mark.parametrize("distance_method", ["auto", "geodesic"])
+@pytest.mark.parametrize("distance_method", ["strict", "geodesic"])
 def test_a_point_is_its_own_centroid_whatever_the_distance_method(
     distance_method: DistanceMethod,
 ) -> None:
@@ -1317,4 +1304,4 @@ def test_the_namespace_forwards_the_distance_method() -> None:
     df = _polygons([_L], crs=_WGS84)
 
     with pytest.raises(NotImplementedError, match=_NO_GEODESIC):
-        df.select(pl.col("polygon").geo.centroid(distance_method="auto"))
+        df.select(pl.col("polygon").geo.centroid(distance_method="strict"))

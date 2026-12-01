@@ -7,7 +7,7 @@ is described under "Geographic and projected" in `docs/source/geo/concepts/crs.m
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import polars as pl
 from polars.plugins import register_plugin_function
@@ -22,6 +22,7 @@ from geopolars._typing import (
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import MultiPolygonType, PolygonType
 from geopolars.geo._dispatch import on_geometry
+from geopolars.geo._distance_method import _resolve_distance_method
 from geopolars.geo.fix_out_of_bounds import CrsBounds, _bounds
 
 if TYPE_CHECKING:
@@ -56,18 +57,21 @@ def _area(
     on_out_of_bounds: OnOutOfBounds,
     crs_bounds: CrsBounds,
 ) -> pl.Expr:
-    if distance_method == "auto":
-        distance_method = _area_auto_method(geometry)
-    elif distance_method == "geodesic" and not geometry._declares_crs():
+    if distance_method == "geodesic" and not geometry._declares_crs():
         msg = (
             "a geodesic area needs a CRS to measure on, but the geometry declares none"
         )
         raise TypeError(msg)
-    if on_out_of_bounds == "auto":
-        on_out_of_bounds = "ignore" if distance_method == "planar" else "error"
     zero = _encloses_nothing(column, geometry, allow_non_polygons=allow_non_polygons)
     if zero is not None:
         return zero
+    distance_method, region = _resolve_distance_method(
+        geometry, distance_method, "areas"
+    )
+    if on_out_of_bounds == "auto":
+        # `"adaptive"` falls back to `"geodesic"`.
+        measures_on_plane = distance_method in ("planar", "strict")
+        on_out_of_bounds = "ignore" if measures_on_plane else "error"
     # PROJ is only asked for the bounds when they are checked.
     bounds = None if on_out_of_bounds == "ignore" else _bounds(geometry, crs_bounds)
     # Whether PROJ can measure in the CRS is for the kernel to check, while the plan is built.
@@ -77,6 +81,7 @@ def _area(
         function_name="area",
         kwargs={
             "distance_method": distance_method,
+            "region": region,
             "on_row_error": on_row_error,
             "early_coord_check": early_coord_check,
             "bounds": bounds,
@@ -86,17 +91,11 @@ def _area(
     )
 
 
-def _area_auto_method(geometry: GeoArrowType) -> Literal["planar", "geodesic"]:
-    if not geometry._declares_crs() or geometry._is_equal_area():
-        return "planar"
-    return "geodesic"
-
-
-@doc()
+@doc(measured="areas")
 def area(
     geometry: IntoExprColumn,
     *,
-    distance_method: DistanceMethod = "auto",
+    distance_method: DistanceMethod = "strict",
     allow_non_polygons: bool = False,
     on_row_error: OnRowError = "raise",
     early_coord_check: EarlyCoordCheck = "finite",
@@ -110,13 +109,14 @@ def area(
     {requires_ogc_validity}  {unexpected_results}
     {validity_table_end}
 
-    ===================  =========================  ==========================
-    `distance_method`    measured                   in
-    ===================  =========================  ==========================
-    `"auto"`             depends on CRS             -
-    `"planar"`           shoelace formula           coordinate units²
-    `"geodesic"`         along the CRS's ellipsoid  CRS units², m² for degrees
-    ===================  =========================  ==========================
+    ===================  ====================================  ==========================
+    `distance_method`    measured                              in
+    ===================  ====================================  ==========================
+    `"planar"`           shoelace formula                      coordinate units²
+    `"geodesic"`         along the CRS's ellipsoid             CRS units², m² for degrees
+    `"strict"`           planar where accurate, else an error  CRS units², m² for degrees
+    `"adaptive"`         planar where accurate, else geodesic  CRS units², m² for degrees
+    ===================  ====================================  ==========================
 
 
     **Planar** measures the area straight from the coordinates.
@@ -139,10 +139,8 @@ def area(
 
     {crs_without_ellipsoid}
 
-    The default, `distance_method="auto"`, measures `"planar"` without a CRS or in an equal-area CRS,
-    as that is cheaper than `"geodesic"`.
-    It measures any other CRS `"geodesic"`, a UTM zone included.
-    See :ref:`distance_method <arg-distance_method>` on the Common arguments page.
+    {distance_method_default}
+    An equal-area CRS keeps areas everywhere, so its geometries are always measured `"planar"`.
 
     A hole is always subtracted from the exterior, whichever way their rings wind.
     A multipolygon gets the sum of the areas of its polygons.

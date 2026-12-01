@@ -857,7 +857,7 @@ class ExprGeoNameSpace:
         self,
         other: IntoExprColumn,
         *,
-        distance_method: DistanceMethod = "auto",
+        distance_method: DistanceMethod = "strict",
     ) -> pl.Expr:
         from geopolars.geo.distance import distance
 
@@ -866,7 +866,7 @@ class ExprGeoNameSpace:
     def length(
         self,
         *,
-        distance_method: DistanceMethod = "auto",
+        distance_method: DistanceMethod = "strict",
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
     ) -> pl.Expr:
@@ -882,7 +882,7 @@ class ExprGeoNameSpace:
     def area(
         self,
         *,
-        distance_method: DistanceMethod = "auto",
+        distance_method: DistanceMethod = "strict",
         allow_non_polygons: bool = False,
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite",
