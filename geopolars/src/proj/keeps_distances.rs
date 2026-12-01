@@ -19,16 +19,14 @@ use crate::cache::SharedCache;
 /// Grids that are not conformal can exceed it, such as Conus Albers (1.4%).
 const DISTANCE_TOLERANCE: f64 = 0.005;
 
-/// [keeps_distances] measures on a grid of this many longitudes by this many latitudes.
 const SAMPLES_PER_AXIS: usize = 41;
 
 static KEEPS_DISTANCES: SharedCache<String, bool> = SharedCache::new();
 
 /// Whether `crs` is projected so that distances on its plane are close to those on the ellipsoid
 /// (within [DISTANCE_TOLERANCE]) everywhere in its area of use.
-/// A projected CRS without an area of use (see [Context::area_of_use_degrees]) is taken not to keep them,
-/// as there is nowhere to check: geodesic is only slower where it was not needed,
-/// but planar can be far off, as in a hand-written Mercator.
+/// This is the check behind `distance_method="auto"` for a length,
+/// whose doc on the Common arguments page also covers a CRS without an area of use.
 ///
 /// `crs` is anything PROJ accepts.
 pub fn keeps_distances(crs: &str) -> PolarsResult<bool> {
@@ -57,8 +55,9 @@ fn keeps_distances_uncached(crs: &str) -> PolarsResult<bool> {
             from + (to - from) * i as f64 / (SAMPLES_PER_AXIS - 1) as f64
         };
         // The area of use is in longitudes from Greenwich,
-        // but `proj_factors` takes them from the prime meridian of the CRS (17°40′ west for Ferro).
-        let prime_meridian = prime_meridian_radians(&ctx, horizontal.crs(), crs)?;
+        // but `proj_factors` takes them from the prime meridian of the CRS (17°40' west for Ferro).
+        let prime_meridian =
+            keeps_distances_uncached_prime_meridian_radians(&ctx, horizontal.crs(), crs)?;
 
         // PROJ logs a point it fails on to stderr.
         // That is only noise here, as such a point already counts as distorting.
@@ -85,7 +84,11 @@ fn keeps_distances_uncached(crs: &str) -> PolarsResult<bool> {
 
 /// # Safety
 /// `crs` must be a CRS created in `ctx`.
-unsafe fn prime_meridian_radians(ctx: &Context, crs: &Object<'_>, name: &str) -> PolarsResult<f64> {
+unsafe fn keeps_distances_uncached_prime_meridian_radians(
+    ctx: &Context,
+    crs: &Object<'_>,
+    name: &str,
+) -> PolarsResult<f64> {
     let prime_meridian = ctx.object(proj_get_prime_meridian(ctx.0, crs.0), name)?;
     let (mut longitude, mut to_radians) = (0.0, 0.0);
     let ok = proj_prime_meridian_get_parameters(

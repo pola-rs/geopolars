@@ -73,7 +73,7 @@ are designed to keep distances on their plane close to those on the ellipsoid.
 A geometry in such a CRS is measured on the plane by default, as that is much faster.
 Others, such as Web Mercator (EPSG:3857), stretch distances away from the equator,
 so a geometry in one of them is measured along the ellipsoid instead.
-So is a geometry in a projected CRS whose distances cannot be checked,
+The same goes for a geometry in a projected CRS whose distances cannot be checked,
 such as a hand-written `+proj=merc +lon_0=10`.
 `area` decides differently.
 It only measures on the plane without a CRS or in an equal-area CRS,

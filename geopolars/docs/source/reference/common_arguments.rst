@@ -139,21 +139,20 @@ in `docs/source/geo/concepts/crs.md`.
   A CRS that is not defined on longitude/latitude, such as a geocentric one,
   has no ellipsoid to measure along, so it is refused at plan time unless `"planar"` is asked for.
 
-  - A length-like measurement only uses `"planar"` in a projected CRS that keeps distances,
-    and `"geodesic"` in any other.
-    A CRS keeps distances when the scale PROJ gives for it stays within 0.5%.
-    As it is much faster, it is likely desireable to use it.
+  - A length-like measurement uses `"planar"` in a projected CRS that keeps distances,
+    as that is much faster.
+    It uses `"geodesic"` in any other CRS.
+    A CRS keeps distances when the scale PROJ gives for it stays within 0.5% everywhere in its area of use.
     CRSes made for measuring keep distances,
     such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
     Web Mercator (EPSG:3857) does not,
     as it stretches distances by 1/cos(latitude), about 1.6 times at 52°N.
-    A projected CRS written without an area of use (as in WKT1 or a PROJ string)
-    takes the one of the database CRS whose code it carries,
-    or else of the database CRS that PROJ finds equivalent to it (an EPSG one if PROJ finds several).
-    One that has neither, such as `+proj=merc +lon_0=10` or a projection made for the data at hand,
-    leaves nowhere to check, so it is measured `"geodesic"`:
-    that is always accurate, while `"planar"` can be far off.
-    Pass `distance_method="planar"` for such a CRS if you know it keeps distances, as that is faster.
+    A CRS written without an area of use, as in WKT1 or a PROJ string,
+    takes one as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
+    Some have none to take, such as `+proj=merc +lon_0=10` or a projection made for the data at hand.
+    As there is then nowhere to check, such a CRS is measured `"geodesic"`.
+    That is always accurate, whereas `"planar"` can be far off.
+    Pass `distance_method="planar"` for such a CRS if you know it keeps distances.
   - An area-like measurement only uses `"planar"` in an equal-area CRS,
     and `"geodesic"` in any other.
     That includes a projected CRS that keeps distances, as it need not keep areas close.

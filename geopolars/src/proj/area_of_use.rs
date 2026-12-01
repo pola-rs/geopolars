@@ -13,21 +13,17 @@ use proj_sys::{
 
 use super::{Context, Horizontal, Object};
 
-/// The least confidence (out of 100) at which a CRS without an area of use
+/// The minimum confidence (out of 100) at which a CRS without an area of use
 /// takes the one of the database CRS that PROJ identifies it as.
-/// Arbitrary: 70 still matches `+proj=utm +zone=31 +datum=WGS84` to EPSG:32631,
-/// but not a hand-made `+proj=tmerc` that only shares its method with EPSG:2311 (25).
+/// The value is arbitrary, low enough to still match `+proj=utm +zone=31 +datum=WGS84` to EPSG:32631,
+/// but too high for a hand-made `+proj=tmerc` that only shares its method with EPSG:2311 (confidence 25).
 const MIN_IDENTIFY_CONFIDENCE: c_int = 70;
 
 impl Context {
     /// Where PROJ says `crs` is meant to be used, as `[west, south, east, north]` in degrees.
     /// `west` is greater than `east` for an area across the antimeridian.
-    ///
-    /// A compound CRS put together on the fly, such as `EPSG:3857+5773`, has no area of its own,
-    /// so it takes the one of its horizontal part.
-    /// A CRS written without one (WKT1, a PROJ string, PROJJSON without `usages`)
-    /// takes the one of the database CRS with the code it carries,
-    /// or else of the one that PROJ identifies it as (an EPSG one if PROJ finds several).
+    /// A CRS without an area of its own takes one as the Python `fix_out_of_bounds` describes
+    /// under `crs_bounds="area_of_use"`.
     ///
     /// # Safety
     /// `crs` must be a CRS created in this context.
@@ -45,19 +41,15 @@ impl Context {
                 return Ok(Some(area));
             }
         }
-        // PROJ cannot always identify a CRS by its definition alone:
-        // it gives GDAL's WKT1 of EPSG:3035 a confidence of only 25, although it says `AUTHORITY["EPSG","3035"]`.
+        // PROJ cannot always identify a CRS by its definition alone.
+        // It gives GDAL's WKT1 of EPSG:3035 a confidence of only 25, although it says `AUTHORITY["EPSG","3035"]`.
         if let Some(area) = self.database_area_of_use_degrees(horizontal.crs()) {
             return Ok(Some(area));
         }
-        Ok(self.identified_area_of_use_degrees(horizontal.crs(), name))
+        Ok(self.area_of_use_degrees_identified(horizontal.crs(), name))
     }
 
-    /// See [Context::area_of_use_degrees] and [MIN_IDENTIFY_CONFIDENCE].
-    ///
-    /// # Safety
-    /// `crs` must be a CRS created in this context.
-    unsafe fn identified_area_of_use_degrees(
+    unsafe fn area_of_use_degrees_identified(
         &self,
         crs: &Object<'_>,
         name: &str,
@@ -71,11 +63,15 @@ impl Context {
             return None;
         }
         // PROJ sorts the matches by decreasing confidence,
-        // but often gives several authorities the same one, each with their own area of use:
-        // a PROJ string of Lambert-93 matches IGNF:LAMB93 (from 5.5°W) as well as EPSG:2154 (from 9.86°W).
+        // but often gives several authorities the same one, each with their own area of use.
+        // A PROJ string of Lambert-93, for one, matches IGNF:LAMB93 (from 5.5°W) as well as EPSG:2154 (from 9.86°W).
         // EPSG goes first among those, so that the CRS gets the same area as when written as an EPSG code.
         let count = proj_list_get_count(matches).max(0) as usize;
         let area = if count > 0 && *confidence >= MIN_IDENTIFY_CONFIDENCE {
+            let is_epsg = |crs: &Object<'_>| {
+                let auth_name = proj_get_id_auth_name(crs.0, 0);
+                !auth_name.is_null() && CStr::from_ptr(auth_name).to_bytes() == b"EPSG"
+            };
             let tied: Vec<_> = (0..count)
                 .take_while(|&i| *confidence.add(i) == *confidence)
                 .filter_map(|i| {
@@ -86,6 +82,9 @@ impl Context {
             tied.iter()
                 .find(|crs| is_epsg(crs))
                 .or(tied.first())
+                // A match can lack an area of use itself,
+                // as EPSG:32631 does when it is the match for UTM zone 31N in ESRI WKT1.
+                // Its area is therefore taken from the database.
                 .and_then(|best| self.database_area_of_use_degrees(best))
         } else {
             None
@@ -113,8 +112,6 @@ impl Context {
     }
 
     /// The area of use of `crs` as the database has it, looked up by the code `crs` carries.
-    /// This is also needed for a match from `proj_identify`, which can lack one itself:
-    /// EPSG:32631 does, as the match for UTM zone 31N in ESRI WKT1.
     ///
     /// # Safety
     /// `crs` must be a CRS created in this context.
@@ -139,11 +136,4 @@ impl Context {
         let stored = self.object(stored, "").ok()?;
         self.own_area_of_use_degrees(&stored)
     }
-}
-
-/// # Safety
-/// `crs` must be a live PROJ object.
-unsafe fn is_epsg(crs: &Object<'_>) -> bool {
-    let auth_name = proj_get_id_auth_name(crs.0, 0);
-    !auth_name.is_null() && CStr::from_ptr(auth_name).to_bytes() == b"EPSG"
 }

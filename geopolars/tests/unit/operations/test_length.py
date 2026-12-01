@@ -448,17 +448,17 @@ def test_length_forwards_by_the_crs(crs: str | None) -> None:
     [
         ("EPSG:32631", [(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]),
         ("EPSG:28992", [(120_000.0, 480_000.0), (140_000.0, 460_000.0)]),
-        # RD New with NAP heights: only its horizontal part is judged.
+        # RD New with NAP heights, of which only the horizontal part is judged.
         ("EPSG:7415", [(120_000.0, 480_000.0), (140_000.0, 460_000.0)]),
-        # In US survey feet: the distortion is judged in metres all the same.
+        # In US survey feet, while the distortion is still judged in metres.
         ("EPSG:2263", [(984_000.0, 200_000.0), (987_000.0, 204_000.0)]),
-        # Fiji: its area of use runs from 176.81°E across the antimeridian to 178.15°W.
+        # Fiji, whose area of use runs from 176.81°E across the antimeridian to 178.15°W.
         ("EPSG:3460", [(1_960_000.0, 3_870_000.0), (2_010_000.0, 3_920_000.0)]),
-        # Lambert-93: about 0.33% off at the edges of its area of use, just within the tolerance.
+        # Lambert-93, about 0.33% off at the edges of its area of use, just within the tolerance.
         ("EPSG:2154", [(700_000.0, 6_600_000.0), (700_000.0, 6_700_000.0)]),
-        # Krovak around Prague, from the Ferro meridian 17°40′ west of Greenwich.
+        # Krovak around Prague, from the Ferro meridian 17°40' west of Greenwich.
         ("EPSG:2065", [(1_042_721.0, 742_860.0), (1_032_338.0, 728_459.0)]),
-        # Portuguese grid around Lisbon, from the Lisbon meridian 9°08′ west of Greenwich.
+        # Portuguese grid around Lisbon, from the Lisbon meridian 9°08' west of Greenwich.
         ("EPSG:20790", [(112_431.0, 195_206.0), (133_471.0, 214_986.0)]),
     ],
     ids=[
@@ -485,13 +485,20 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
     "crs",
     [
         "EPSG:3857",
+        # Mollweide keeps areas, but not distances.
         "ESRI:54009",
+        # Conus Albers, about 1.4% off at the edges of its area of use, well outside the tolerance.
         "EPSG:5070",
+        # Mercator with heights, whose area of use PROJ only knows from its horizontal part.
         "EPSG:3857+5773",
+        # PROJ only knows the area of use of these from the database
+        # (EPSG:3857, World Mercator EPSG:3395, and EPSG:3035).
         WEB_MERCATOR_WKT1_GDAL,
         WEB_MERCATOR_WKT1_ESRI,
         "+proj=merc +type=crs",
         LAEA_EUROPE_WKT1_GDAL,
+        # Monte Mario (Rome) / Italy zone 1 puts its central meridian 9° east of Rome (21.45°E),
+        # so the west of its area of use is stretched by over 1.5%.
         "EPSG:26591",
     ],
     ids=[
@@ -507,14 +514,6 @@ def test_auto_measures_a_crs_made_for_measuring_on_the_plane(
     ],
 )
 def test_auto_measures_a_crs_that_stretches_distances_geodesically(crs: str) -> None:
-    """Mollweide keeps areas, but not distances.
-    Conus Albers is about 1.4% off at the edges of its area of use, just outside the tolerance.
-    PROJ knows the area of use of Mercator with heights only from its horizontal part,
-    and that of the WKT1 and PROJ string ones only from the database
-    (EPSG:3857, World Mercator EPSG:3395, and EPSG:3035).
-    Monte Mario (Rome) / Italy zone 1 puts its central meridian 9° east of Rome (21.45°E),
-    so the west of its area of use is stretched by over 1.5%.
-    """
     df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
 
     assert _lengths(df) == _lengths(df, "geodesic")
