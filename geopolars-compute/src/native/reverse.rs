@@ -60,8 +60,6 @@ fn parts_reversed_per_row(rows: &ValidList, parts: &ValidList) -> ValidList {
     ValidList::from_offsets(unsafe { Offsets::new_unchecked(new) }.into())
 }
 
-/// `array` with the polygons of every row in reverse order.
-/// The rings of each polygon keep their order and coordinates.
 fn polygons_in_reverse_order(array: &MultiPolygonArray) -> MultiPolygonArray {
     let (rows, polygons, rings) = (
         array.rows.ignoring_validity(),

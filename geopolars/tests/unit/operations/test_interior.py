@@ -137,19 +137,6 @@ def test_a_null_multipolygon_leaves_no_null_inside_the_interiors() -> None:
         assert level.null_count == 0
 
 
-def _null_at(df: pl.DataFrame, *rows: int) -> pl.DataFrame:
-    """`df` with `rows` null, keeping the geometries stored under them."""
-    column = df.to_series()
-    stored = column.ext.storage().to_arrow()
-    mask = pa.array([i in rows for i in range(len(stored))])
-    masked = pa.LargeListArray.from_arrays(stored.offsets, stored.values, mask=mask)
-    return pl.DataFrame(pl.Series(column.name, masked).ext.to(column.dtype))
-
-
-def _stored_values(df: pl.DataFrame) -> int:
-    return len(df.to_series().ext.storage().to_arrow().values)
-
-
 @pytest.mark.parametrize(
     ("geometries", "expected"),
     [
@@ -164,8 +151,13 @@ def _stored_values(df: pl.DataFrame) -> int:
 def test_a_null_row_with_stored_holes_keeps_the_next_rows_in_line(
     geometries: pl.DataFrame, expected: list
 ) -> None:
-    df = _null_at(geometries, 0)
-    assert _stored_values(df) == _stored_values(geometries)
+    column = geometries.to_series()
+    stored = column.ext.storage().to_arrow()
+    # Masks the first row as null, keeping the geometry stored under it.
+    mask = pa.array([True, False])
+    masked = pa.LargeListArray.from_arrays(stored.offsets, stored.values, mask=mask)
+    df = pl.DataFrame(pl.Series(column.name, masked).ext.to(column.dtype))
+    assert len(df.to_series().ext.storage().to_arrow().values) == len(stored.values)
 
     assert _interiors(df) == expected
 

@@ -73,20 +73,18 @@ fn exteriors(
     LineStringArray::from_parts(List::from_offsets(offsets, validity), coords)
 }
 
-/// One multilinestring per item of `kept`,
-/// with its row null where `validity` says.
 #[inline(always)]
 fn interiors(
     rings: &ValidList,
     coords: &ValidCoords,
-    kept: impl Iterator<Item = Range<usize>> + Clone,
-    validity: Option<Bitmap>,
+    kept_rings: impl Iterator<Item = Range<usize>> + Clone,
+    output_validity: Option<Bitmap>,
 ) -> MultiLineStringArray {
-    // Copied one slice per polygon, as in `exteriors`.
-    // Neighbouring slices are not merged, as the next polygon's exterior almost always lies between them.
-    let (polygon_offsets, ring_offsets, coords) = copy_ring_runs(rings, coords, kept);
+    // The slices of neighbouring polygons are not merged,
+    // as the next polygon's exterior almost always lies between them.
+    let (polygon_offsets, ring_offsets, coords) = copy_ring_runs(rings, coords, kept_rings);
     MultiLineStringArray::from_parts(
-        List::from_offsets(polygon_offsets, validity),
+        List::from_offsets(polygon_offsets, output_validity),
         ring_offsets,
         coords,
     )
@@ -115,7 +113,6 @@ pub fn polygon_interiors(array: &Untrimmed<PolygonArray>) -> MultiLineStringArra
     )
 }
 
-/// A list of linestrings per row, one per polygon.
 pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> LineStringLists {
     let rows = array.rows();
     let shared_coords = has_no_holes(array.polygons(), rows.span(0..rows.len()))
@@ -125,7 +122,6 @@ pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> LineStri
     LineStringLists::from_parts(rows.rebased(), parts)
 }
 
-/// A list of multilinestrings per row, one per polygon.
 pub fn multi_polygon_interiors(array: &Untrimmed<MultiPolygonArray>) -> MultiLineStringLists {
     let kept = array.rings_per_polygon().map(interior_of);
     let parts = interiors(array.rings(), array.coords(), kept, None);
