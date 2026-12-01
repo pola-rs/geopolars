@@ -61,6 +61,7 @@ def join_line_strings(
 
     {coincidence_axes}
     {coincidence_tolerance}
+    {coincidence_nan}
     {tolerance_range}
 
     {empty_and_null}

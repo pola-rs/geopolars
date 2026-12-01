@@ -46,20 +46,28 @@ pub fn same_position(a: [f64; 3], b: [f64; 3]) -> bool {
     a == b
 }
 
+/// Whether two coordinate values are equal, counting NaN as equal to NaN, as Polars does.
+#[inline(always)]
+pub fn same_value(a: f64, b: f64) -> bool {
+    // `|` and `&` rather than `||` and `&&`, so that it compiles without branches and vectorises.
+    (a == b) | (a.is_nan() & b.is_nan())
+}
+
 /// Whether coordinates `i` and `j` of `coords` lie at exactly the same place:
-/// equal in x and y, and in z if `Z=true`.
+/// [equal](same_value) in x and y, and in z if `Z=true`.
 /// m is a measure rather than a position, so it is not compared.
 #[inline(always)]
 pub fn same_place<const Z: bool>(coords: &ValidCoords, i: usize, j: usize) -> bool {
-    coords.x()[i] == coords.x()[j]
-        && coords.y()[i] == coords.y()[j]
+    same_value(coords.x()[i], coords.x()[j])
+        && same_value(coords.y()[i], coords.y()[j])
         && (!Z || {
             let z = coords.z().expect("a z, with `Z`");
-            z[i] == z[j]
+            same_value(z[i], z[j])
         })
 }
 
-/// [same_place], but every axis only has to be [`is_close`] within `tolerance`.
+/// [same_place], but every axis only has to be [`is_close`] within `tolerance`,
+/// or be NaN in both.
 #[inline(always)]
 pub fn same_place_within<const Z: bool>(
     coords: &ValidCoords,
@@ -67,11 +75,12 @@ pub fn same_place_within<const Z: bool>(
     j: usize,
     tolerance: Tolerance,
 ) -> bool {
-    is_close(coords.x()[i], coords.x()[j], tolerance)
-        && is_close(coords.y()[i], coords.y()[j], tolerance)
+    let close = |a, b| same_value(a, b) || is_close(a, b, tolerance);
+    close(coords.x()[i], coords.x()[j])
+        && close(coords.y()[i], coords.y()[j])
         && (!Z || {
             let z = coords.z().expect("a z, with `Z`");
-            is_close(z[i], z[j], tolerance)
+            close(z[i], z[j])
         })
 }
 
@@ -82,11 +91,12 @@ pub fn same_place_within_abs<const Z: bool>(
     j: usize,
     abs_tol: f64,
 ) -> bool {
-    is_close_abs(coords.x()[i], coords.x()[j], abs_tol)
-        && is_close_abs(coords.y()[i], coords.y()[j], abs_tol)
+    let close = |a, b| same_value(a, b) || is_close_abs(a, b, abs_tol);
+    close(coords.x()[i], coords.x()[j])
+        && close(coords.y()[i], coords.y()[j])
         && (!Z || {
             let z = coords.z().expect("a z, with `Z`");
-            is_close_abs(z[i], z[j], abs_tol)
+            close(z[i], z[j])
         })
 }
 

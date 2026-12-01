@@ -51,10 +51,9 @@ pub(crate) fn validated_polygons(
     }
     // A null row is `false` in the values too.
     let z = array.coords.dim().has_z();
-    let valid =
-        with_const_flags!(Z = z; polygons_have_only_rings::<Z>(&array))
-            .values()
-            .clone();
+    let valid = with_const_flags!(Z = z; polygons_have_only_rings::<Z>(&array))
+        .values()
+        .clone();
     PolygonArray::from_parts(
         array.rows.with_validity(Some(valid)),
         array.rings,

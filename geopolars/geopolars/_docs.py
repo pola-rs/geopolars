@@ -68,6 +68,8 @@ By default, the coordinates have to be exactly equal.
 Setting `abs_tol` or `rel_tol` only requires them to be close on every compared axis,
 as in `pl.Expr.is_close`.
 A tolerance that is not set then counts as `0.0`.""",
+    "coincidence_nan": """\
+A NaN coincides with a NaN, also with a tolerance, as in `==` in Polars.""",
     "tolerance_range": """\
 A tolerance cannot be negative or NaN.
 An infinite one makes any two finite values close, but an infinity only close to itself.""",
@@ -83,7 +85,8 @@ x, y and z the same, m differs  left as it is, or with `snap_m=True`, L gets the
 ==============================  ======
 
 If `snap_z=True` and `snap_m=True`, a snapped L gets both the z and the m of F.
-An appended F brings its own z and m, so the ring is closed in every axis.""",
+An appended F brings its own z and m, so the ring is closed in every axis.
+The ends are compared as in Polars, so a NaN is the same as a NaN.""",
     "flag_for_absent_axis": """\
 A flag for an axis requires only does something if the geometry has that axis.
 If the geometry does not have the specific axis, the flag is ignored. """,
@@ -106,7 +109,7 @@ just as a linestring or ring that loses every vertex becomes empty.
 With `"drop"`, a ring that is not closed (see `is_valid_geoarrow`) is too short as well (see below),
 also when it was unclosed in the input and lost no vertex.
 With `"set_empty"` and `"set_null"`, every offset is kept, and `short_lines` is ignored.
-A ring whose ends are emptied is no longer closed.""",
+A ring with only one of its ends emptied is no longer closed.""",
     "short_lines": """\
 This operation removes coordinates, which can leave a linestring or ring too short.
 A linestring is too short with a single vertex, and a ring with fewer than 4.

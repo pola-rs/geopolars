@@ -15,8 +15,9 @@
 use std::ops::Range;
 
 use geopolars_views::{
-    exterior_of, same_place, LineStringArray, LineStringLists, List, MultiLineStringArray,
-    MultiLineStringLists, MultiPolygonArray, PolygonArray, Untrimmed, ValidCoords, ValidList,
+    exterior_of, same_place, same_value, LineStringArray, LineStringLists, List,
+    MultiLineStringArray, MultiLineStringLists, MultiPolygonArray, PolygonArray, Untrimmed,
+    ValidCoords, ValidList,
 };
 use polars_arrow::bitmap::Bitmap;
 
@@ -151,7 +152,8 @@ fn closing_of<const Z: bool>(
         return Closing::Keep;
     }
     let (first, last) = (vertices.start, vertices.end - 1);
-    let differs = |axis: Option<&[f64]>| axis.is_some_and(|axis| axis[first] != axis[last]);
+    let differs =
+        |axis: Option<&[f64]>| axis.is_some_and(|axis| !same_value(axis[first], axis[last]));
     let z_differs = Z && differs(coords.z());
     let m_differs = snap_m && differs(coords.m());
     if !same_place::<false>(coords, first, last) || (z_differs && !snap_z) {

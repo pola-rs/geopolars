@@ -55,6 +55,7 @@ def remove_repeats_in_succession(
 
     {coincidence_axes}
     {coincidence_tolerance}
+    {coincidence_nan}
     {tolerance_range}
 
     `collapsed_lines` says what a linestring keeps when all its vertices lie at one place.

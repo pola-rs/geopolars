@@ -70,7 +70,8 @@ def is_valid_geoarrow(
     - only the whole geometry may be null.
       A part, a ring or a coordinate nested in it may not;
     - every ring is closed: its last vertex lies at exactly the same place as its first,
-      in x, y and z. An empty ring is closed too.
+      in x, y and z, where a NaN counts as equal to a NaN, as in Polars.
+      An empty ring is closed too.
 
     This is all the other operations need to read a geometry.
     For the stricter rules of OGC Simple Features, see `is_valid_ogc`.

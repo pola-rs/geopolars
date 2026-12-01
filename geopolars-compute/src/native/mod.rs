@@ -102,8 +102,8 @@ pub use reverse::{
     reverse_polygons,
 };
 pub use rings::{
-    close_open_lines, close_open_rings, multi_polygon_exteriors, multi_polygon_interiors, polygon_exteriors,
-    polygon_interiors, polygons_with_added_holes,
+    close_open_lines, close_open_rings, multi_polygon_exteriors, multi_polygon_interiors,
+    polygon_exteriors, polygon_interiors, polygons_with_added_holes,
 };
 pub use selected_coords::{
     line_strings_with_selected, multi_line_strings_with_selected, multi_points_with_selected,

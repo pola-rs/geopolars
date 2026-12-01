@@ -109,6 +109,16 @@ You will always be able to find the invalid data, and it is never fixed silently
     With `early_coord_check="off"`, a GEOS-backed operation cannot guarantee that the result stays non-finite,
     as GEOS sometimes handles these internally inconsistently.
 
+The GeoArrow spec states the following:
+> "The first coordinate and the last coordinate of a ring
+> must be identical (i.e., rings must be closed)".
+
+For comparison, we follow Polars: a NaN is equal to a NaN.
+This makes a ring starting on a vertex with a NaN
+and ending on NaN in the same axis valid.
+The exception is `is_equal`, which follows `pl.Expr.is_close`:
+there a NaN is only equal to a NaN with `nans_equal=True`.
+
 Non-finite numbers can also have implications on the validity of a geometry.
 It also becomes impossible to tell whether two shapes cross.
 Such a geometry is therefore not valid by OGC.

@@ -69,19 +69,13 @@ pub fn assembled_polygons(
         // and `polygons_from_rings_in_separate_columns` without holes.
         let validity = exteriors.rows.validity().cloned();
         let polygons = polygons_with_added_holes(&exteriors, None, validity);
-        return Ok(GeometryArray::Polygon(validated_polygons(
-            polygons,
-            close,
-        )));
+        return Ok(GeometryArray::Polygon(validated_polygons(polygons, close)));
     };
 
     let holes = lines_per_row(holes, listed, null_parts)?;
     let validity = rows_validity(&exteriors.rows, holes.rows(), null_parts);
     let polygons = polygons_with_added_holes(&exteriors, Some(&holes), validity);
-    Ok(GeometryArray::Polygon(validated_polygons(
-        polygons,
-        close,
-    )))
+    Ok(GeometryArray::Polygon(validated_polygons(polygons, close)))
 }
 
 /// Assembles one chunk of multipolygons with a polygon per exterior ring,
