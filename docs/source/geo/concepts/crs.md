@@ -82,7 +82,7 @@ and raises an error for those that do not.
 That catches data far outside the area a CRS is meant for,
 and CRSes that you *can't* measure on anywhere,
 such as Web Mercator (EPSG:3857), which stretches distances away from the equator.
-Pass `distance_method="adaptive"` to measure such data along the ellipsoid instead.
+Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead.
 
 `area` checks how much the CRS stretches areas instead,
 as a CRS that keeps distances doesn't necessarily keep areas.

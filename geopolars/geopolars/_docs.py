@@ -222,7 +222,7 @@ The default, `distance_method="strict"`, measures `"planar"` without a CRS,
 and `"geodesic"` in a geographic CRS.
 In a projected CRS, it measures `"planar"` where the CRS keeps {measured} within 0.5%,
 and raises an error for a chunk with a coordinate anywhere else.
-`distance_method="adaptive"` measures such a chunk `"geodesic"` instead.
+Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead.
 See :ref:`distance_method <arg-distance_method>` on the Common arguments page for where that is.""",
     "early_coord_check": """\
 This expression can check for NaNs and nested empty points early.

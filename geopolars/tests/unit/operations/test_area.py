@@ -793,17 +793,13 @@ def test_strict_refuses_a_polygon_outside_the_region() -> None:
         ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
     ):
         _areas(geo.area, df)
-    assert _areas(_area_by("adaptive"), df) == _areas(_area_by("geodesic"), df)
 
 
-def test_strict_refuses_web_mercator_and_adaptive_measures_it_geodesically() -> None:
+def test_strict_refuses_web_mercator() -> None:
     df = _rings([_utm_square()], crs="EPSG:3857")
 
     with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
         _areas(geo.area, df)
-    got = _areas(_area_by("adaptive"), df)
-    assert got == _areas(_area_by("geodesic"), df)
-    assert got != _areas(_area_by("planar"), df)
 
 
 @pytest.mark.parametrize("axis", ["x", "y"])
@@ -825,16 +821,6 @@ def test_strict_checks_every_vertex_of_a_ring(axis: str, vertex: int) -> None:
 
     with pytest.raises(ComputeError, match="lies outside the region"):
         _areas(geo.area, df)
-
-
-def test_adaptive_falls_back_to_geodesic_per_chunk() -> None:
-    near = _rings([_utm_square()], crs=_UTM_31N)
-    far = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
-    both = pl.concat([near, far], rechunk=False)
-
-    assert _areas(_area_by("adaptive"), both) == _areas(
-        _area_by("planar"), near
-    ) + _areas(_area_by("geodesic"), far)
 
 
 def test_planar_lines_up_across_chunks_and_slices() -> None:

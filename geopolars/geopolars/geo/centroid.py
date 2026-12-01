@@ -125,8 +125,8 @@ def centroid(
     (see :ref:`distance_method <arg-distance_method>` on the Common arguments page).
     Only planar measurement is supported for now, which is why `"planar"` is the default.
     A `distance_method` that would measure geodesically raises a `NotImplementedError`.
-    So does `"strict"` or `"adaptive"` where it would have to check the coordinates,
-    which leaves them only for a geometry without a CRS, or a polygon in an equal-area CRS.
+    So does `"strict"` where it would have to check the coordinates,
+    which leaves it only for a geometry without a CRS, or a polygon in an equal-area CRS.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.
@@ -201,7 +201,7 @@ def centroid(
     A point is its own centroid, whatever the `distance_method`.
     A multipoint gets the mean of its points as its centroid (see `mean_coordinate`),
     whatever the `weighing_method` and `anchor`.
-    `"strict"` and `"adaptive"` treat it as `length` would treat a linestring.
+    `"strict"` treats it as `length` would treat a linestring.
 
     .. code-block:: python
 

@@ -1,4 +1,4 @@
-"""Which method `distance_method="strict"` and `"adaptive"` measure a geometry with,
+"""Which method `distance_method="strict"` measures a geometry with,
 as described under `distance_method` on the Common arguments page.
 """
 
@@ -20,7 +20,7 @@ def _resolve_distance_method(
     geometry: GeoArrowType, distance_method: DistanceMethod, measuring: Measuring
 ) -> tuple[DistanceMethod, Region | None]:
     """The method the kernel measures `geometry` with, and the region it checks against.
-    `"strict"` and `"adaptive"` only stay, with a region, in a projected CRS that has one.
+    `"strict"` only stays, with a region, in a projected CRS that has one.
     """
     if distance_method in ("planar", "geodesic"):
         return distance_method, None
@@ -31,7 +31,7 @@ def _resolve_distance_method(
         return distance_method, region
     if kind == "unbounded":
         return "planar", None
-    if kind == "not_projected" or distance_method == "adaptive":
+    if kind == "not_projected":
         return "geodesic", None
     if kind == "no_area_of_use":
         reason = (
@@ -41,7 +41,7 @@ def _resolve_distance_method(
         reason = f"its CRS distorts {measuring} by more than 0.5% everywhere in its area of use"
     msg = (
         f'`distance_method="strict"` cannot measure {geometry!r} on the plane, as {reason};'
-        ' pass `distance_method="adaptive"` or `"geodesic"` to measure along the ellipsoid,'
+        ' pass `distance_method="geodesic"` to measure along the ellipsoid,'
         ' or `"planar"` to measure on the plane anyway'
     )
     raise ComputeError(msg)

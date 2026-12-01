@@ -122,8 +122,8 @@ It is marked experimental.
 
 .. _arg-distance_method:
 
-`distance_method: Literal["strict", "adaptive", "planar", "geodesic"] = "strict"`
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+`distance_method: Literal["strict", "planar", "geodesic"] = "strict"`
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that *measure* a distance or an area.
 This chooses how distances or areas are measured for this operation.
@@ -136,23 +136,21 @@ see `docs/source/geo/concepts/crs.md`.
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
 - `distance_method="strict"` (default) measures on the plane where that is accurate,
   and raises an error for data where it is not.
-- `distance_method="adaptive"` measures on the plane where that is accurate,
-  and along the ellipsoid where it is not.
 
-`"strict"` and `"adaptive"` look at the CRS first.
+`"strict"` looks at the CRS first.
 A geometry without a CRS can only be measured on the plane.
 A geometry in a geographic CRS is measured `"geodesic"`.
 A CRS that is not defined on longitude/latitude, such as a geocentric one,
 has no ellipsoid to measure along, so it is refused at plan time unless `"planar"` is asked for.
 
 A projected CRS is only accurate on its plane in part of the world.
-While the plan is built, `"strict"` and `"adaptive"` look up that part:
+While the plan is built, `"strict"` looks up that part:
 the largest rectangle within the area of use of the CRS
 in which the scale PROJ gives for it stays within 0.5%.
 A length-like measurement looks at how the CRS scales lengths,
 and an area-like measurement at how it scales areas,
 as a CRS that keeps lengths close need not keep areas close.
-Both then measure on the plane, as that is much faster,
+It then measures on the plane, as that is much faster,
 and check every coordinate against the rectangle on the way.
 `distance` also checks that the two points lie close enough together
 for their distance on the plane to stay within 0.5% of the geodesic between them,
@@ -164,10 +162,8 @@ a UTM zone or a national grid has no limit, World Mercator one of about 37 km.
 as they measure along the straight edges on the plane.
 `"geodesic"` takes edges to be geodesics instead,
 so for edges hundreds of kilometres long, the two can differ by more than 0.5%.
-When a chunk has a coordinate outside the rectangle, or two points too far apart,
-`"strict"` raises an error that names them,
-and `"adaptive"` measures that whole chunk `"geodesic"` instead.
-An `"adaptive"` result can therefore change with how the rows are split into chunks.
+When a coordinate lies outside the rectangle, or two points lie too far apart,
+`"strict"` raises an error that names them.
 
 CRSes made for measuring keep lengths within 0.5% across their whole area of use,
 such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
@@ -182,8 +178,8 @@ takes one as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
 Some have none to take, such as `+proj=merc +lon_0=10` or a projection made for the data at hand.
 `"strict"` refuses such a CRS at plan time,
 as it does a CRS that is not accurate anywhere in its area of use, such as Web Mercator.
-`"adaptive"` measures both `"geodesic"`.
-Pass `distance_method="planar"` for such a CRS if you know it is accurate where your data lies.
+Pass `distance_method="geodesic"` for such a CRS,
+or `"planar"` if you know it is accurate where your data lies.
 
 .. _arg-allow_geographic:
 

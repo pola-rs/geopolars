@@ -1,5 +1,5 @@
 //! Where a projected CRS measures closely enough on its plane,
-//! which decides where `distance_method="strict"` and `"adaptive"` measure on the plane.
+//! which decides where `distance_method="strict"` measures on the plane.
 
 use std::ffi::CString;
 use std::ptr;

@@ -69,7 +69,6 @@ def _area(
         geometry, distance_method, "areas"
     )
     if on_out_of_bounds == "auto":
-        # `"adaptive"` falls back to `"geodesic"`.
         measures_on_plane = distance_method in ("planar", "strict")
         on_out_of_bounds = "ignore" if measures_on_plane else "error"
     # PROJ is only asked for the bounds when they are checked.
@@ -115,7 +114,6 @@ def area(
     `"planar"`           shoelace formula                      coordinate units²
     `"geodesic"`         along the CRS's ellipsoid             CRS units², m² for degrees
     `"strict"`           planar where accurate, else an error  CRS units², m² for degrees
-    `"adaptive"`         planar where accurate, else geodesic  CRS units², m² for degrees
     ===================  ====================================  ==========================
 
 

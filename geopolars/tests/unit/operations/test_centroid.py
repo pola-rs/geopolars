@@ -1259,15 +1259,12 @@ def test_strict_measures_planar_without_a_crs(kind: str) -> None:
     assert _centroid_by(df, "strict") == _centroid_by(df, "planar")
 
 
-@pytest.mark.parametrize("distance_method", ["strict", "adaptive"])
 @pytest.mark.parametrize("kind", ["line", "multipoint", "polygon"])
-def test_strict_and_adaptive_are_refused_in_a_geographic_crs(
-    kind: str, distance_method: DistanceMethod
-) -> None:
+def test_strict_is_refused_in_a_geographic_crs(kind: str) -> None:
     df = _sample_in_crs(kind, _WGS84)
 
     with pytest.raises(NotImplementedError, match=_NO_GEODESIC):
-        _centroid_by(df, distance_method)
+        _centroid_by(df, "strict")
 
 
 @pytest.mark.parametrize("kind", ["line", "polygon"])

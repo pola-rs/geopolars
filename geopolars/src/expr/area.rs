@@ -18,7 +18,7 @@ use crate::proj::Measuring;
 #[serde(deny_unknown_fields)]
 struct AreaKwargs {
     distance_method: DistanceMethod,
-    /// Only for `"strict"` and `"adaptive"`, see [CheckedMethod::new].
+    /// Only for `"strict"`, see [CheckedMethod::new].
     region: Option<Bounds>,
     #[serde(with = "OnRowErrorDef")]
     on_row_error: OnRowError,
@@ -38,7 +38,7 @@ fn area_dtype(field: &Field) -> PolarsResult<Field> {
 }
 
 fn kernel_output_type_area(input_fields: &[Field], kwargs: AreaKwargs) -> PolarsResult<Field> {
-    if let DistanceMethod::Geodesic | DistanceMethod::Adaptive = kwargs.distance_method {
+    if let DistanceMethod::Geodesic = kwargs.distance_method {
         // Builds the metric, so that a CRS PROJ cannot measure in fails while the plan is built.
         geodesic_metric_of(&input_fields[0])?;
     }
@@ -57,18 +57,12 @@ fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
                 areas_with(&*metric, chunk, kind, &kwargs)
             })
         }
-        DistanceMethod::Strict | DistanceMethod::Adaptive => {
-            let checked = CheckedMethod::new(
-                kwargs.distance_method,
-                kwargs.region,
-                Measuring::Areas,
-                &inputs[0].field(),
-            )?;
+        DistanceMethod::Strict => {
+            let checked = CheckedMethod::new(kwargs.region, Measuring::Areas, &inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
                 checked.measure_chunk(
                     |planar| areas_with(planar, chunk, kind, &kwargs),
                     |locating| areas_with(locating, chunk, kind, &kwargs),
-                    |geodesic| areas_with(geodesic, chunk, kind, &kwargs),
                 )
             })
         }

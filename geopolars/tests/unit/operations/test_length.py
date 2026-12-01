@@ -518,22 +518,8 @@ def test_strict_measures_a_crs_made_for_measuring_on_the_plane(
 def test_strict_refuses_a_line_where_the_crs_stretches_distances(crs: str) -> None:
     df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
 
-    with pytest.raises(ComputeError, match='pass `distance_method="adaptive"`'):
+    with pytest.raises(ComputeError, match='pass `distance_method="geodesic"`'):
         _lengths(df)
-
-
-@pytest.mark.parametrize(
-    "crs",
-    ["EPSG:3857", "ESRI:54009", "EPSG:5070", "+proj=merc +type=crs"],
-    ids=["mercator", "mollweide", "conus-albers", "mercator-proj-string"],
-)
-def test_adaptive_measures_a_line_where_the_crs_stretches_distances_geodesically(
-    crs: str,
-) -> None:
-    df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
-
-    assert _lengths(df, "adaptive") == _lengths(df, "geodesic")
-    assert _lengths(df, "adaptive") != _lengths(df, "planar")
 
 
 def test_strict_measures_a_line_along_its_edges_on_the_plane() -> None:
@@ -571,17 +557,6 @@ def test_strict_measures_mercator_near_the_equator_on_the_plane() -> None:
     assert _lengths(df) == _lengths(df, "planar") == [500_000.0]
 
 
-def test_adaptive_falls_back_to_geodesic_per_chunk() -> None:
-    """Only the chunk with a line far from the equator is measured along the ellipsoid."""
-    near = _lines([[(0.0, 0.0), (300_000.0, 400_000.0)]], crs="EPSG:3395")
-    far = _lines([[(0.0, 6_000_000.0), (300_000.0, 6_400_000.0)]], crs="EPSG:3395")
-    both = pl.concat([near, far], rechunk=False)
-
-    assert _lengths(both, "adaptive") == _lengths(near, "planar") + _lengths(
-        far, "geodesic"
-    )
-
-
 @pytest.mark.parametrize(
     "crs",
     [
@@ -594,13 +569,12 @@ def test_adaptive_falls_back_to_geodesic_per_chunk() -> None:
 def test_a_projected_crs_without_an_area_of_use_cannot_be_checked(crs: str) -> None:
     """PROJ finds no database CRS equivalent to these, so there is nowhere to check how they stretch distances.
     That includes the transverse Mercator, although it would keep them near its central meridian.
-    `"strict"` refuses them while the plan is built, and `"adaptive"` measures them along the ellipsoid.
+    `"strict"` therefore refuses them while the plan is built.
     """
     df = _lines([[(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]], crs=crs)
 
     with pytest.raises(ComputeError, match="knows no area of use"):
         df.lazy().select(geo.length("line")).collect_schema()
-    assert _lengths(df, "adaptive") == _lengths(df, "geodesic")
 
 
 def test_auto_is_no_longer_a_distance_method() -> None:

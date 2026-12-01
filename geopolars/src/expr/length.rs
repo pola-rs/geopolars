@@ -18,7 +18,7 @@ use crate::proj::Measuring;
 #[serde(deny_unknown_fields)]
 struct LengthKwargs {
     distance_method: DistanceMethod,
-    /// Only for `"strict"` and `"adaptive"`, see [CheckedMethod::new].
+    /// Only for `"strict"`, see [CheckedMethod::new].
     region: Option<Bounds>,
     ignore_nan: bool,
 }
@@ -31,7 +31,7 @@ fn length_dtype(field: &Field) -> PolarsResult<Field> {
 }
 
 fn kernel_output_type_length(input_fields: &[Field], kwargs: LengthKwargs) -> PolarsResult<Field> {
-    if let DistanceMethod::Geodesic | DistanceMethod::Adaptive = kwargs.distance_method {
+    if let DistanceMethod::Geodesic = kwargs.distance_method {
         // So a CRS PROJ cannot measure in fails while the plan is built.
         geodesic_metric_of(&input_fields[0])?;
     }
@@ -62,18 +62,13 @@ fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
                 lengths(chunk, kind, &*metric, ignore_nan)
             })
         }
-        DistanceMethod::Strict | DistanceMethod::Adaptive => {
-            let checked = CheckedMethod::new(
-                kwargs.distance_method,
-                kwargs.region,
-                Measuring::Lengths,
-                &inputs[0].field(),
-            )?;
+        DistanceMethod::Strict => {
+            let checked =
+                CheckedMethod::new(kwargs.region, Measuring::Lengths, &inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
                 checked.measure_chunk(
                     |planar| lengths(chunk, kind, planar, ignore_nan),
                     |locating| lengths(chunk, kind, locating, ignore_nan),
-                    |geodesic| lengths(chunk, kind, geodesic, ignore_nan),
                 )
             })
         }

@@ -80,11 +80,10 @@ def distance(
     `"planar"`         Pythagorean                             coordinate units
     `"geodesic"`       along the CRS's ellipsoid               CRS units
     `"strict"`         planar where accurate, else an error    CRS units
-    `"adaptive"`       planar where accurate, else geodesic    CRS units
     =================  ======================================  ================
 
     {distance_method_default}
-    `"strict"` and `"adaptive"` also check that the two points lie close enough together
+    `"strict"` also checks that the two points lie close enough together
     for the straight line between them on the plane to be within 0.5% of the geodesic.
     {crs_without_ellipsoid}
     **Planar** ignores the CRS.

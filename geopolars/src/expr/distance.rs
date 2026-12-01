@@ -57,8 +57,8 @@ fn build(crs: &str) -> PolarsResult<GeodesicMetric> {
 }
 
 /// The `distance_method` of the Python `distance`, `length`, and `area`.
-/// The Python side resolves `"strict"` and `"adaptive"` to `"planar"` or `"geodesic"`
-/// for a CRS that needs no check, so only a projected CRS gets here with them.
+/// The Python side resolves `"strict"` to `"planar"` or `"geodesic"`
+/// for a CRS that needs no check, so only a projected CRS gets here with it.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum DistanceMethod {
@@ -68,17 +68,14 @@ pub(crate) enum DistanceMethod {
     Geodesic,
     /// See [CheckedMethod].
     Strict,
-    /// See [CheckedMethod].
-    Adaptive,
 }
 
-/// `distance_method="strict"` or `"adaptive"` for a column in a projected CRS.
-/// Each chunk is measured on the plane, unless a coordinate of the chunk lies outside the region
+/// `distance_method="strict"` for a column in a projected CRS.
+/// Each chunk is measured on the plane.
+/// It raises if a coordinate of the chunk lies outside the region
 /// where the plane measures within [DISTORTION_TOLERANCE],
-/// or, for [checking_pairs](Self::checking_pairs), two points lie further apart than [max_planar_separation].
-/// `"strict"` then raises, and `"adaptive"` measures that chunk along the ellipsoid instead.
+/// or, for [checking_pairs](Self::checking_pairs), if two points lie further apart than [max_planar_separation].
 pub(crate) struct CheckedMethod {
-    adaptive: bool,
     region: Bounds,
     max_separation: f64,
     measuring: Measuring,
@@ -87,21 +84,19 @@ pub(crate) struct CheckedMethod {
 }
 
 impl CheckedMethod {
-    /// Prepares `method`, which must be `Strict` or `Adaptive`, for a geometry column `field` with a CRS.
+    /// Prepares `"strict"` for a geometry column `field` with a CRS.
     /// `region` is the one the Python side looked up for that CRS while building the plan.
     pub(crate) fn new(
-        method: DistanceMethod,
         region: Option<Bounds>,
         measuring: Measuring,
         field: &Field,
     ) -> PolarsResult<Self> {
         let region = region.ok_or_else(|| {
-            polars_err!(ComputeError: "`distance_method={method:?}` needs the region to check against")
+            polars_err!(ComputeError: "`distance_method=\"strict\"` needs the region to check against")
         })?;
         let metadata = describe(field.dtype())?.metadata;
         let crs = metadata.crs()?;
         Ok(Self {
-            adaptive: matches!(method, DistanceMethod::Adaptive),
             region,
             max_separation: f64::INFINITY,
             measuring,
@@ -122,21 +117,17 @@ impl CheckedMethod {
         })
     }
 
-    /// Measures one chunk with `planar`, or with `geodesic` where [CheckedMethod] says.
-    /// `"strict"` measures the chunk again with `locating` to name the coordinate or pair in its error.
+    /// Measures one chunk with `planar`, and raises where [CheckedMethod] says.
+    /// Before raising, it measures the chunk again with `locating`, to name the coordinate or pair in the error.
     pub(crate) fn measure_chunk<A>(
         &self,
         planar: impl FnOnce(&CheckedPlanar<false>) -> PolarsResult<A>,
         locating: impl FnOnce(&CheckedPlanar<true>) -> PolarsResult<A>,
-        geodesic: impl FnOnce(&GeodesicMetric) -> PolarsResult<A>,
     ) -> PolarsResult<A> {
         let checked = CheckedPlanar::with_max_separation(self.region, self.max_separation);
         let measured = planar(&checked)?;
         if !checked.is_any_outside() {
             return Ok(measured);
-        }
-        if self.adaptive {
-            return geodesic(&*geodesic_metric(&self.crs)?);
         }
         let located = CheckedPlanar::with_max_separation(self.region, self.max_separation);
         locating(&located)?;
@@ -157,13 +148,15 @@ impl CheckedMethod {
                 "the points ({ax}, {ay}) and ({bx}, {by}) lie too far apart for {crs} \
                 to measure the distance between them on its plane to within {tolerance}%"
             ),
-            Some(Outside::Coordinate(x, y)) => outside_the_region(&format!("the coordinate ({x}, {y})")),
+            Some(Outside::Coordinate(x, y)) => {
+                outside_the_region(&format!("the coordinate ({x}, {y})"))
+            }
             None => outside_the_region("a coordinate"),
         };
         polars_bail!(
             ComputeError: "{problem}; \
-            pass `distance_method=\"adaptive\"` to measure such chunks along the ellipsoid instead, \
-            `\"geodesic\"` to measure everything along it, or `\"planar\"` to measure on the plane anyway"
+            pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
+            or `\"planar\"` to measure on the plane anyway"
         )
     }
 }
@@ -226,9 +219,10 @@ fn max_planar_separation_uncached(crs: &str, region: Bounds) -> PolarsResult<f64
                 if !is_within(far_x, far_y) {
                     return true;
                 }
-                let (Ok(start), Ok(far)) =
-                    (metric.vertex([x, y, 0.0]), metric.vertex([far_x, far_y, 0.0]))
-                else {
+                let (Ok(start), Ok(far)) = (
+                    metric.vertex([x, y, 0.0]),
+                    metric.vertex([far_x, far_y, 0.0]),
+                ) else {
                     return false;
                 };
                 let geodesic = metric.segment::<false>(start, far);
@@ -267,7 +261,7 @@ fn max_planar_separation_uncached(crs: &str, region: Bounds) -> PolarsResult<f64
 #[serde(deny_unknown_fields)]
 pub(crate) struct DistanceKwargs {
     pub(crate) distance_method: DistanceMethod,
-    /// Only for `"strict"` and `"adaptive"`, see [CheckedMethod::new].
+    /// Only for `"strict"`, see [CheckedMethod::new].
     pub(crate) region: Option<Bounds>,
     // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
     // Should be false by default (which raises plan-time error)
@@ -317,7 +311,7 @@ fn kernel_output_type_distance(
         DistanceMethod::Planar | DistanceMethod::Strict => {
             shared_crs(input_fields)?;
         }
-        DistanceMethod::Geodesic | DistanceMethod::Adaptive => {
+        DistanceMethod::Geodesic => {
             // So a CRS PROJ cannot measure in fails while the plan is built.
             geodesic_metric(&geodesic_crs(input_fields)?)?;
         }
@@ -383,20 +377,14 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
             let metric = geodesic_metric(&geodesic_crs(&fields)?)?;
             measure(inputs, |pair| pair.distances(&*metric))
         }
-        DistanceMethod::Strict | DistanceMethod::Adaptive => {
+        DistanceMethod::Strict => {
             geodesic_crs(&fields)?;
-            let checked = CheckedMethod::new(
-                kwargs.distance_method,
-                kwargs.region,
-                Measuring::Lengths,
-                &fields[0],
-            )?
-            .checking_pairs()?;
+            let checked = CheckedMethod::new(kwargs.region, Measuring::Lengths, &fields[0])?
+                .checking_pairs()?;
             measure(inputs, |pair| {
                 checked.measure_chunk(
                     |planar| pair.distances(planar),
                     |locating| pair.distances(locating),
-                    |geodesic| pair.distances(geodesic),
                 )
             })
         }

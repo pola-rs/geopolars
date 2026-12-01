@@ -1,5 +1,5 @@
 //! Measuring on the plane while checking that the coordinates lie where the plane is close enough,
-//! for `distance_method="strict"` and `"adaptive"`.
+//! for `distance_method="strict"`.
 
 use std::cell::Cell;
 use std::convert::Infallible;

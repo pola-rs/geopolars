@@ -243,7 +243,7 @@ def test_strict_measures_a_crs_made_for_measuring_on_the_plane() -> None:
     assert _distances(rd) != _distances(rd, "geodesic")
 
 
-def test_strict_refuses_web_mercator_and_adaptive_measures_it_geodesically() -> None:
+def test_strict_refuses_web_mercator() -> None:
     """Planar, these would be 1.6 times too far apart at 52°N."""
     amsterdam, utrecht = (4.9041, 52.3676), (5.1214, 52.0907)
     mercator = _pairs([amsterdam], [utrecht], crs="EPSG:4326").select(
@@ -252,8 +252,6 @@ def test_strict_refuses_web_mercator_and_adaptive_measures_it_geodesically() -> 
 
     with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
         _distances(mercator)
-    assert _distances(mercator, "adaptive") == _distances(mercator, "geodesic")
-    assert _distances(mercator, "adaptive") != _distances(mercator, "planar")
 
 
 def test_strict_refuses_a_point_outside_the_region() -> None:
@@ -266,7 +264,6 @@ def test_strict_refuses_a_point_outside_the_region() -> None:
         ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
     ):
         _distances(df)
-    assert _distances(df, "adaptive") == _distances(df, "geodesic")
 
 
 def test_strict_checks_the_single_point_too() -> None:
@@ -316,7 +313,6 @@ def test_strict_refuses_points_on_either_side_of_the_antimeridian(
         ComputeError, match=r"\(-?19000000, 0\) and \(-?19000000, 0\) lie too far apart"
     ):
         by("strict")
-    assert by("adaptive") == by("geodesic")
 
 
 def test_strict_refuses_points_whose_geodesic_leaves_the_band() -> None:
@@ -328,7 +324,6 @@ def test_strict_refuses_points_whose_geodesic_leaves_the_band() -> None:
 
     with pytest.raises(ComputeError, match="lie too far apart"):
         _distances(df)
-    assert _distances(df, "adaptive") == _distances(df, "geodesic")
 
 
 def test_strict_measures_points_far_apart_in_a_utm_zone_on_the_plane() -> None:
