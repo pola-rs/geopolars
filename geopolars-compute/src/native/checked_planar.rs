@@ -9,6 +9,7 @@ use geopolars_views::{ScalarLineString, ValidCoords};
 
 use super::area::twice_signed_area_checking;
 use super::coordinate_selection::{first_outside, is_outside};
+use super::distance::{planar_against_one_values, planar_pairwise_values};
 use super::{AreaMetric, Bounds, DistanceMetric, LengthMetric};
 use crate::{BaseMetric, Planar};
 
@@ -70,6 +71,33 @@ impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
     #[inline(always)]
     fn segment<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> f64 {
         Planar.segment::<Z>(a, b)
+    }
+
+    // Only `LOCATE=false`: noting the first point outside needs the row-by-row loop.
+    #[inline(always)]
+    fn pairwise_all_rows<const Z: bool>(
+        &self,
+        a: &ValidCoords,
+        b: &ValidCoords,
+    ) -> Option<Vec<f64>> {
+        (!LOCATE).then(|| {
+            let (values, outside) = planar_pairwise_values::<Z, true>(a, b, &self.region);
+            self.note_if_outside(outside, || None);
+            values
+        })
+    }
+
+    #[inline(always)]
+    fn against_one_all_rows<const Z: bool>(
+        &self,
+        one: [f64; 3],
+        many: &ValidCoords,
+    ) -> Option<Vec<f64>> {
+        (!LOCATE).then(|| {
+            let (values, outside) = planar_against_one_values::<Z, true>(one, many, &self.region);
+            self.note_if_outside(outside, || None);
+            values
+        })
     }
 }
 

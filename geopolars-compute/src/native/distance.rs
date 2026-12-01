@@ -18,9 +18,11 @@
 use std::convert::Infallible;
 
 use geopolars_views::output::{f64_array, f64_array_masked};
-use geopolars_views::PointArray;
+use geopolars_views::{PointArray, ValidCoords};
 use polars_arrow::array::PrimitiveArray;
 
+use super::coordinate_selection::is_outside;
+use super::Bounds;
 use crate::{
     row_or_null, BaseMetric, GeoComputeError, GeodesicMetric, OnRowError, Planar, WithHeight,
 };
@@ -48,6 +50,28 @@ pub trait DistanceMetric: BaseMetric {
     fn vertex(&self, position: [f64; 3]) -> Result<Self::Vertex, Self::Error>;
     /// How long the segment `ab` is.
     fn segment<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64;
+    /// The distance between the points on every row of `a` and `b` at once,
+    /// for a metric that can measure them straight from their coordinates, so that it vectorises.
+    /// `None` makes [pairwise] go row by row instead.
+    ///
+    /// Only called when every point is measured, null slots included (see [MEASURES_NULL_SLOTS](Self::MEASURES_NULL_SLOTS)).
+    #[inline(always)]
+    fn pairwise_all_rows<const Z: bool>(
+        &self,
+        _a: &ValidCoords,
+        _b: &ValidCoords,
+    ) -> Option<Vec<f64>> {
+        None
+    }
+    /// [pairwise_all_rows](Self::pairwise_all_rows), for [against_one].
+    #[inline(always)]
+    fn against_one_all_rows<const Z: bool>(
+        &self,
+        _one: Self::Vertex,
+        _many: &ValidCoords,
+    ) -> Option<Vec<f64>> {
+        None
+    }
 }
 
 impl DistanceMetric for Planar {
@@ -69,6 +93,87 @@ impl DistanceMetric for Planar {
         } else {
             (dx * dx + dy * dy).sqrt()
         }
+    }
+    #[inline(always)]
+    fn pairwise_all_rows<const Z: bool>(
+        &self,
+        a: &ValidCoords,
+        b: &ValidCoords,
+    ) -> Option<Vec<f64>> {
+        Some(planar_pairwise_values::<Z, false>(a, b, &Bounds::default()).0)
+    }
+
+    #[inline(always)]
+    fn against_one_all_rows<const Z: bool>(
+        &self,
+        one: [f64; 3],
+        many: &ValidCoords,
+    ) -> Option<Vec<f64>> {
+        Some(planar_against_one_values::<Z, false>(one, many, &Bounds::default()).0)
+    }
+}
+
+/// [Planar] distances between the points on the same row of `a` and `b`, straight from their coordinates,
+/// and whether a point of either lies outside `region`.
+/// The check is skipped, and always `false`, if `CHECK=false`.
+#[inline(always)]
+pub(super) fn planar_pairwise_values<const Z: bool, const CHECK: bool>(
+    a: &ValidCoords,
+    b: &ValidCoords,
+    region: &Bounds,
+) -> (Vec<f64>, bool) {
+    let n = a.len();
+    let [az, bz] = [a.z(), b.z()].map(|axis| z_up_to::<Z>(axis, n));
+    let mut values = vec![0.0; n];
+    // Zipped rather than indexed, so that the loop has no bounds checks to stop it from vectorising.
+    // Only z, if `Z=true`, is indexed.
+    let rows = values
+        .iter_mut()
+        .zip(a.x())
+        .zip(a.y())
+        .zip(b.x().iter().zip(b.y()));
+    // Not stopping at the first point outside, for the same reason.
+    let mut outside = false;
+    for (i, (((value, &ax), &ay), (&bx, &by))) in rows.enumerate() {
+        if CHECK {
+            outside |= is_outside(region, ax, ay) | is_outside(region, bx, by);
+        }
+        let here = [ax, ay, if Z { az[i] } else { 0.0 }];
+        let there = [bx, by, if Z { bz[i] } else { 0.0 }];
+        *value = Planar.segment::<Z>(here, there);
+    }
+    (values, outside)
+}
+
+/// [planar_pairwise_values], against the single point `one`, which is not checked.
+#[inline(always)]
+pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
+    one: [f64; 3],
+    many: &ValidCoords,
+    region: &Bounds,
+) -> (Vec<f64>, bool) {
+    let n = many.len();
+    let z = z_up_to::<Z>(many.z(), n);
+    let mut values = vec![0.0; n];
+    // Zipped and not stopping early, as in `planar_pairwise_values`.
+    let rows = values.iter_mut().zip(many.x()).zip(many.y());
+    let mut outside = false;
+    for (i, ((value, &x), &y)) in rows.enumerate() {
+        if CHECK {
+            outside |= is_outside(region, x, y);
+        }
+        *value = Planar.segment::<Z>(one, [x, y, if Z { z[i] } else { 0.0 }]);
+    }
+    (values, outside)
+}
+
+/// The first `n` z values if `Z=true`, which needs a z axis, and nothing otherwise.
+#[inline(always)]
+fn z_up_to<const Z: bool>(z: Option<&[f64]>, n: usize) -> &[f64] {
+    if Z {
+        &z.expect("`Z=true` needs a z axis")[..n]
+    } else {
+        &[]
     }
 }
 
@@ -113,6 +218,20 @@ pub fn pairwise<const Z: bool, M: DistanceMetric>(
     // Without null points there is nothing to skip either.
     let measure_null_points_anyway =
         M::MEASURES_NULL_SLOTS || (a.coords.is_all_valid() && b.coords.is_all_valid());
+    let all_rows = measure_null_points_anyway
+        .then(|| {
+            metric
+                .pairwise_all_rows::<Z>(a.coords.ignoring_validity(), b.coords.ignoring_validity())
+        })
+        .flatten();
+    if let Some(values) = all_rows {
+        return Ok(f64_array_masked(
+            values,
+            a.coords.validity(),
+            b.coords.validity(),
+            &[],
+        ));
+    }
     let (values, failed) = with_const_flags!(
         NULLS = !measure_null_points_anyway;
         pairwise_values::<NULLS, Z, _>(metric, a, b, on_row_error)
@@ -196,6 +315,12 @@ pub fn against_one<const Z: bool, M: DistanceMetric>(
         }
     };
     let measure_null_points_anyway = M::MEASURES_NULL_SLOTS || many.coords.is_all_valid();
+    let all_rows = measure_null_points_anyway
+        .then(|| metric.against_one_all_rows::<Z>(one, many.coords.ignoring_validity()))
+        .flatten();
+    if let Some(values) = all_rows {
+        return Ok(f64_array(values, many.coords.validity()));
+    }
     let (values, failed) = with_const_flags!(
         NULLS = !measure_null_points_anyway;
         against_one_values::<NULLS, Z, _>(metric, one, many, on_row_error)
