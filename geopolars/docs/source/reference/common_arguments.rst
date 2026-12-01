@@ -244,7 +244,8 @@ This argument is used in constructors and functions that add to a geometry like 
 It determines what happens when one of the parts or a coordinate is null.
 
 - `null_parts="drop"` simply filters them. The other parts of the row are still added.
-  What happens to linestrings and rings that are now too short is set by `short_lines`.
+  Where that drops single coordinates,
+  what happens to linestrings and rings that are now too short is set by `short_lines`.
 - `null_parts="null"` makes the resulting row null.
 
 .. TODO: maybe add an 'empty' option here too? not a priority
@@ -379,9 +380,9 @@ Arguments that come together
 
 Some arguments make another one necessary.
 
-- An expression that can remove points takes `short_lines`,
-  as dropping coordinates or parts can make rings and linestrings too short.
-  One that takes `null_parts` therefore takes `short_lines` too.
+- An expression that can make linestrings or rings too short (see :ref:`short_lines <arg-short_lines>`) takes `short_lines`.
+  This holds for one taking `null_parts` only if `null_parts="drop"` can drop single coordinates:
+  dropping whole parts, as `add_holes` does, leaves the other parts as they were.
 - An expression that takes polygons (or multipolygons) and `short_lines`
   takes `empty_polygon_exterior` too,
   as removing points from a ring can otherwise invalidate a polygon.
