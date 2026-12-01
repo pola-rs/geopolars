@@ -1267,20 +1267,32 @@ def test_strict_is_refused_in_a_geographic_crs(kind: str) -> None:
         _centroid_by(df, "strict")
 
 
-@pytest.mark.parametrize(
-    "crs",
-    [_UTM_31N, "EPSG:3857", "+proj=merc +lon_0=10 +type=crs"],
-    ids=["utm", "distorted-everywhere", "no-area-of-use"],
-)
 @pytest.mark.parametrize("kind", ["line", "polygon"])
-def test_strict_is_refused_where_it_would_check_the_coordinates(
-    kind: str, crs: str
-) -> None:
-    """Also in a CRS `"strict"` cannot check at all,
-    where `length` and `area` would raise a `ComputeError` instead."""
-    df = _sample_in_crs(kind, crs)
+def test_strict_is_refused_where_it_would_check_the_coordinates(kind: str) -> None:
+    df = _sample_in_crs(kind, _UTM_31N)
 
     with pytest.raises(NotImplementedError, match="centroid cannot check that yet"):
+        _centroid_by(df, "strict")
+
+
+@pytest.mark.parametrize(
+    "crs",
+    ["EPSG:3857", "+proj=merc +lon_0=10 +type=crs"],
+    ids=["distorted-everywhere", "no-area-of-use"],
+)
+@pytest.mark.parametrize("kind", ["line", "polygon"])
+def test_strict_is_refused_in_a_crs_it_cannot_measure_on_the_plane_of(
+    kind: str, crs: str
+) -> None:
+    """Where `length` and `area` would raise a `ComputeError` instead,
+    which suggests `"geodesic"`, which centroid refuses too."""
+    df = _sample_in_crs(kind, crs)
+
+    with pytest.raises(
+        NotImplementedError,
+        match=r"cannot measure on the plane of the CRS of .*"
+        r" but centroid cannot measure geodesically yet",
+    ):
         _centroid_by(df, "strict")
 
 
