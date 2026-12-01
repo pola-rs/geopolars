@@ -4,7 +4,6 @@
 //!
 //! A null row is processed like any other, as the output's validity masks its value.
 //! Its offsets may cover meaningless rings, but Arrow keeps them in order and within the child arrays.
-//! The exception is `interior` on a chunk of only nulls, which copies no rings at all.
 //!
 //! # Const generic flags
 //!
@@ -28,12 +27,6 @@ use crate::utils::{copy_ranges, copy_ring_runs, offsets_of};
 #[inline(always)]
 fn interior_of(rings: Range<usize>) -> Range<usize> {
     (rings.start + 1).min(rings.end)..rings.end
-}
-
-/// Keeps no rings, so that an all-null chunk copies no coordinates.
-#[inline(always)]
-fn none_of(_: Range<usize>) -> Range<usize> {
-    0..0
 }
 
 /// Whether each of the `polygons` of `rings_per_polygon` has at most one ring,
@@ -113,23 +106,13 @@ pub fn polygon_exteriors(array: &Untrimmed<PolygonArray>) -> LineStringArray {
 }
 
 pub fn polygon_interiors(array: &Untrimmed<PolygonArray>) -> MultiLineStringArray {
-    let (rings, coords) = (array.rings(), array.coords());
     let validity = array.rows().validity().cloned();
-    if array.rows().is_all_null() {
-        interiors(
-            rings,
-            coords,
-            array.rings_per_polygon().map(none_of),
-            validity,
-        )
-    } else {
-        interiors(
-            rings,
-            coords,
-            array.rings_per_polygon().map(interior_of),
-            validity,
-        )
-    }
+    interiors(
+        array.rings(),
+        array.coords(),
+        array.rings_per_polygon().map(interior_of),
+        validity,
+    )
 }
 
 /// A list of linestrings per row, one per polygon.
@@ -144,17 +127,8 @@ pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> LineStri
 
 /// A list of multilinestrings per row, one per polygon.
 pub fn multi_polygon_interiors(array: &Untrimmed<MultiPolygonArray>) -> MultiLineStringLists {
-    let (rings, coords) = (array.rings(), array.coords());
-    let parts = if array.rows().is_all_null() {
-        interiors(rings, coords, array.rings_per_polygon().map(none_of), None)
-    } else {
-        interiors(
-            rings,
-            coords,
-            array.rings_per_polygon().map(interior_of),
-            None,
-        )
-    };
+    let kept = array.rings_per_polygon().map(interior_of);
+    let parts = interiors(array.rings(), array.coords(), kept, None);
     MultiLineStringLists::from_parts(array.rows().rebased(), parts)
 }
 
