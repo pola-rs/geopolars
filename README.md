@@ -21,7 +21,7 @@
   <b>Documentation</b>:
   <a href="https://github.com/pola-rs/geopolars/tree/main/geopolars/docs/source/reference">Python</a>
   |
-  <a href="https://github.com/pola-rs/geopolars/tree/main/docs/source/user-guide/geo">User guide</a>
+  <a href="https://github.com/pola-rs/geopolars/tree/main/docs/source/geo">User guide</a>
 </p>
 
 ## GeoPolars: geospatial data types and operations for Polars
@@ -41,7 +41,7 @@ so they work in lazy queries and the streaming engine like any other.
   and area and distance are measured on their ellipsoid for longitude/latitude.
 - **GeoParquet**: read and write it with Polars' own Parquet readers and writers.
 
-To learn more, read the [user guide](https://github.com/pola-rs/geopolars/tree/main/docs/source/user-guide/geo).
+To learn more, read the [user guide](https://github.com/pola-rs/geopolars/tree/main/docs/source/geo).
 
 ## GeoPolars in action
 
@@ -93,7 +93,7 @@ pip install geopolars
 ```
 
 GeoPolars is in alpha: expect breaking changes between releases.
-See [installation](https://github.com/pola-rs/geopolars/blob/main/docs/source/user-guide/geo/installation.md)
+See [installation](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/installation.md)
 in the user guide for what it requires and comes with.
 
 <details>
@@ -119,7 +119,7 @@ Run `make help` to see the other targets.
 
 ## Contributing
 
-Want to contribute? Read our [contributing guide](https://github.com/pola-rs/geopolars/blob/main/docs/source/development/geo/contributing/index.md)
+Want to contribute? Read our [contributing guide](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/development/contributing/index.md)
 and check the [issue tracker](https://github.com/pola-rs/geopolars/issues).
 
 ## License

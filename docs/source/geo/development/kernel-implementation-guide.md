@@ -223,7 +223,7 @@ A valid polygon cannot have a null coordinate, but it can still have a NaN x.
 These are all valid GeoArrow:
 
 - Individual NaN or infinite values (e.g. `x = 32.1, y = NaN`).
-- [*Empty* points](../../user-guide/geo/concepts/nulls-nan-and-empty.md#empty-geometries) (NaN on every axis).
+- [*Empty* points](../concepts/nulls-nan-and-empty.md#empty-geometries) (NaN on every axis).
 - Empty rings and parts (e.g. a polygon with an empty ring).
 
 How to handle these is up to the kernel,
@@ -232,7 +232,7 @@ Rules and helpers for single coordinates (empty, not finite, outside the bounds)
 are in `native/coordinate_selection.rs`.
 
 The one hard rule for a NaN or infinite coordinate is that it never becomes a plausible finite result.
-See [the nulls and empty guide](../../user-guide/geo/concepts/nulls-nan-and-empty.md#non-finite).
+See [the nulls and empty guide](../concepts/nulls-nan-and-empty.md#non-finite).
 Check for non-finite coordinates only where the kernel needs it to uphold this rule,
 and never normalise an infinity to NaN or a NaN to an error just to look uniform.
 

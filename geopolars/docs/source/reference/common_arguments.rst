@@ -56,11 +56,11 @@ Leave it on when it holds many, as skipping their work is then the bigger saving
 
 This argument is very useful for kernels that forward to GEOS.
 GEOS cannot handle an empty point inside a geometry, nor any other NaN or infinite x or y
-(see `Non-finite and inner empties in GEOS-backed kernels <https://github.com/pola-rs/geopolars/blob/main/docs/source/user-guide/geo/concepts/nulls-nan-and-empty.md#non-finite-and-inner-empties-in-geos-backed-kernels>`_ in the user guide).
+(see `Non-finite and inner empties in GEOS-backed kernels <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#non-finite-and-inner-empties-in-geos-backed-kernels>`_ in the user guide).
 These kernels run the check while they convert a row into a GEOS geometry.
 
 With the check on, a NaN or infinite coordinate never comes out as a plausible finite number
-(see `Non-finite <https://github.com/pola-rs/geopolars/blob/main/docs/source/user-guide/geo/concepts/nulls-nan-and-empty.md#non-finite>`_ in the user guide).
+(see `Non-finite <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#non-finite>`_ in the user guide).
 Turning it off gives the same result for most rows,
 but it is not guaranteed to always give the same values.
 A native kernel may give a different non-finite outcome,
@@ -112,7 +112,7 @@ CRS
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 The CRS to label the output with,
-in any form described under "Declaring a CRS" in `docs/source/user-guide/geo/concepts/crs.md`.
+in any form described under "Declaring a CRS" in `docs/source/geo/concepts/crs.md`.
 
 For a constructor built from parts, it sets the CRS of parts that declare none,
 and refuses parts that already declare another (`MetadataKwargs::apply` in `src/geoarrow/crs.rs`).
@@ -128,7 +128,7 @@ It is marked experimental.
 
 Passed to functions that *measure* a distance or an area.
 Why distances in degrees are rarely what you want is described under "Geographic and projected"
-in `docs/source/user-guide/geo/concepts/crs.md`.
+in `docs/source/geo/concepts/crs.md`.
 
 - `distance_method="planar"` naively looks at the coordinate data as-is.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
@@ -301,7 +301,7 @@ Output geometry
 
 Some functions add new rings,
 which might run another way than the rest of your geometry
-(see "New rings" in `docs/source/user-guide/geo/concepts/winding-order.md`).
+(see "New rings" in `docs/source/geo/concepts/winding-order.md`).
 In these cases, you can ask what should be done with the newly added rings:
 
 - `new_ring_orientation="keep"` keeps the rings as-is. This is the cheapest option.
@@ -334,7 +334,7 @@ This option does nothing if `new_ring_orientation="keep"`
 Some operations can result in a shape falling into several parts.
 For example, taking the difference between two polygons can cause the polygon to be cut into two.
 A column holds a single kind of geometry
-(see "One kind per column" in `docs/source/user-guide/geo/concepts/geometry-types.md`),
+(see "One kind per column" in `docs/source/geo/concepts/geometry-types.md`),
 so this argument decides what happens in such a case.
 This is mostly a concern when using GEOS kernels.
 

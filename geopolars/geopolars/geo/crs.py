@@ -55,7 +55,7 @@ def crs_to_projjson(geometry: IntoExprColumn) -> pl.Expr:
     `Wkb` and `Wkt`.
 
     It is mainly needed to write GeoParquet,
-    as described under "CRS" in `docs/source/user-guide/geo/io.md`.
+    as described under "CRS" in `docs/source/geo/io.md`.
 
     .. code-block:: python
 

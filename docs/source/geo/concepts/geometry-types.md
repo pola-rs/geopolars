@@ -19,10 +19,10 @@ just like integers and strings do.
 You will see that these names are also shown in the header of a dataframe when you print it,
 together with the [CRS](crs.md) if the column has one:
 
-{{code_block('user-guide/geo/concepts/geometry-types','df',['DataFrame','geo.from_wkt','PolygonXY'])}}
+{{code_block('geo/concepts/geometry-types','df',['DataFrame','geo.from_wkt','PolygonXY'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/geometry-types"
---8<-- "python/user-guide/geo/concepts/geometry-types.py:df"
+```python exec="on" result="text" session="geo/concepts/geometry-types"
+--8<-- "python/geo/concepts/geometry-types.py:df"
 ```
 
 Under the hood, a geometry is plain Polars data.
@@ -61,10 +61,10 @@ One exception to this rule are multis:
 A single geometry always fits into its multi kind,
 so a mix of polygons and multipolygons can be decoded as `MultiPolygonXY`:
 
-{{code_block('user-guide/geo/concepts/geometry-types','promote',['MultiPolygonXY','geo.to_wkt'])}}
+{{code_block('geo/concepts/geometry-types','promote',['MultiPolygonXY','geo.to_wkt'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/geometry-types"
---8<-- "python/user-guide/geo/concepts/geometry-types.py:promote"
+```python exec="on" result="text" session="geo/concepts/geometry-types"
+--8<-- "python/geo/concepts/geometry-types.py:promote"
 ```
 
 The same holds for the other kinds.
@@ -73,10 +73,10 @@ so `POINT EMPTY` decodes into `MULTIPOINT EMPTY`.
 
 Anything else that does not fit is an error:
 
-{{code_block('user-guide/geo/concepts/geometry-types','mismatch',[])}}
+{{code_block('geo/concepts/geometry-types','mismatch',[])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/geometry-types"
---8<-- "python/user-guide/geo/concepts/geometry-types.py:mismatch"
+```python exec="on" result="text" session="geo/concepts/geometry-types"
+--8<-- "python/geo/concepts/geometry-types.py:mismatch"
 ```
 
 Because the kind is part of the data type, GeoPolars knows it before your query runs.
@@ -107,10 +107,10 @@ so decoding a 3D geometry into a 2D column is an error, too.
 `force_2d` and `without_m` drop the z and m,
 while `force_3d` and `force_m` add them:
 
-{{code_block('user-guide/geo/concepts/geometry-types','dimensions',['LineStringXYZ','geo.z','geo.force_2d'])}}
+{{code_block('geo/concepts/geometry-types','dimensions',['LineStringXYZ','geo.z','geo.force_2d'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/geometry-types"
---8<-- "python/user-guide/geo/concepts/geometry-types.py:dimensions"
+```python exec="on" result="text" session="geo/concepts/geometry-types"
+--8<-- "python/geo/concepts/geometry-types.py:dimensions"
 ```
 
 As we use GEOS for many of the underlying operations,
@@ -124,10 +124,10 @@ This data type is mostly used to describe *bounds* as a quick way to filter over
 `xmin`, `ymin`, `xmax` and `ymax` (and the same for z and m, if it has them).
 `bounds` gives one per geometry, and `to_polygon` turns it back into a polygon:
 
-{{code_block('user-guide/geo/concepts/geometry-types','box',['geo.bounds','geo.to_polygon'])}}
+{{code_block('geo/concepts/geometry-types','box',['geo.bounds','geo.to_polygon'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/geometry-types"
---8<-- "python/user-guide/geo/concepts/geometry-types.py:box"
+```python exec="on" result="text" session="geo/concepts/geometry-types"
+--8<-- "python/geo/concepts/geometry-types.py:box"
 ```
 
 A box with `xmin > xmax` [crosses the antimeridian](crs.md#crossing-the-antimeridian).
@@ -142,10 +142,10 @@ Besides the native types above, GeoPolars has two *encoded* types.
 Converting to and from this encoding is done using `to_wkt` and `to_wkb`.
 These operations keep the CRS of their input:
 
-{{code_block('user-guide/geo/concepts/geometry-types','encoded',['geo.to_wkt','geo.to_wkb'])}}
+{{code_block('geo/concepts/geometry-types','encoded',['geo.to_wkt','geo.to_wkb'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/geometry-types"
---8<-- "python/user-guide/geo/concepts/geometry-types.py:encoded"
+```python exec="on" result="text" session="geo/concepts/geometry-types"
+--8<-- "python/geo/concepts/geometry-types.py:encoded"
 ```
 
 The encoded types are used for exchange, and not supported by most operations directly.

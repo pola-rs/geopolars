@@ -1,7 +1,7 @@
 """The area a geometry encloses, on the plane or along the ellipsoid of its CRS.
 
 Which of the two is picked by default
-is described under "Geographic and projected" in `docs/source/user-guide/geo/concepts/crs.md`.
+is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
 """
 
 from __future__ import annotations
@@ -196,7 +196,7 @@ def area(
 
     This operation always uses the smallest area that can be enclosed by the polygon.
     A polygon that covers more than half the ellipsoid is not supported,
-    as described under "Polygon edges" in `docs/source/user-guide/geo/concepts/geometry-types.md`.
+    as described under "Polygon edges" in `docs/source/geo/concepts/geometry-types.md`.
     This means that a valid polygon whose geodesic exterior covers more than half the ellipsoid
     can still give a negative area, as its exterior gets the smaller region.
 

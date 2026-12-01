@@ -45,7 +45,7 @@ def point(
     ===========  ===========
 
     What `z` and `m` hold is described under "Dimensions"
-    in `docs/source/user-guide/geo/concepts/geometry-types.md`.
+    in `docs/source/geo/concepts/geometry-types.md`.
 
     .. code-block:: python
 

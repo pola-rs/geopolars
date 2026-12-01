@@ -46,22 +46,22 @@ Below, we check some parcels against both levels.
 The bowtie crosses itself, and the sliver goes back and forth, so neither is valid by OGC.
 The empty polygon is valid by both.
 
-{{code_block('user-guide/geo/concepts/validity','df',['DataFrame','geo.from_wkt','PolygonXY'])}}
+{{code_block('geo/concepts/validity','df',['DataFrame','geo.from_wkt','PolygonXY'])}}
 
-{{code_block('user-guide/geo/concepts/validity','checks',['geo.is_valid_geoarrow','geo.is_valid_ogc','geo.is_empty','geo.has_repeats_in_succession'])}}
+{{code_block('geo/concepts/validity','checks',['geo.is_valid_geoarrow','geo.is_valid_ogc','geo.is_empty','geo.has_repeats_in_succession'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/validity"
---8<-- "python/user-guide/geo/concepts/validity.py:df"
---8<-- "python/user-guide/geo/concepts/validity.py:checks"
+```python exec="on" result="text" session="geo/concepts/validity"
+--8<-- "python/geo/concepts/validity.py:df"
+--8<-- "python/geo/concepts/validity.py:checks"
 ```
 
 `geo.null_out_invalid_geoarrow` and `geo.null_out_invalid_ogc` replace invalid geometries with nulls.
 See `is_valid_geoarrow` and `is_valid_ogc` in the API reference for all the rules.
 
-{{code_block('user-guide/geo/concepts/validity','null_out',['geo.null_out_invalid_ogc','geo.to_wkt'])}}
+{{code_block('geo/concepts/validity','null_out',['geo.null_out_invalid_ogc','geo.to_wkt'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/validity"
---8<-- "python/user-guide/geo/concepts/validity.py:null_out"
+```python exec="on" result="text" session="geo/concepts/validity"
+--8<-- "python/geo/concepts/validity.py:null_out"
 ```
 
 ## What an expression requires

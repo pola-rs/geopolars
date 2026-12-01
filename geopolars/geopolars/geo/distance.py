@@ -1,7 +1,7 @@
 """How far apart two points are, on the plane or along the ellipsoid of their CRS.
 
 Which of the two is picked by default, and why,
-is described under "Geographic and projected" in `docs/source/user-guide/geo/concepts/crs.md`.
+is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
 """
 
 from __future__ import annotations

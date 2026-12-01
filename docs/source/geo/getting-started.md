@@ -3,10 +3,10 @@
 GeoPolars stores geometries in GeoArrow columns, with a [data type](concepts/geometry-types.md) per kind of geometry.
 Below, we [read a column of WKT](io.md#wkt-and-wkb) into linestrings.
 
-{{code_block('user-guide/geo/getting-started','df',['DataFrame','geo.from_wkt','LineStringXY'])}}
+{{code_block('geo/getting-started','df',['DataFrame','geo.from_wkt','LineStringXY'])}}
 
-```python exec="on" result="text" session="user-guide/geo/getting-started"
---8<-- "python/user-guide/geo/getting-started.py:df"
+```python exec="on" result="text" session="geo/getting-started"
+--8<-- "python/geo/getting-started.py:df"
 ```
 
 We present two equivalent APIs, and all functionality is available through both.
@@ -25,18 +25,18 @@ Importing `geopolars` adds the `geo` namespace to Polars expressions.
 
 The first is a *functional* API, in the `geo` module:
 
-{{code_block('user-guide/geo/getting-started','functional',['geo.translate','geo.to_wkt'])}}
+{{code_block('geo/getting-started','functional',['geo.translate','geo.to_wkt'])}}
 
-```python exec="on" result="text" session="user-guide/geo/getting-started"
---8<-- "python/user-guide/geo/getting-started.py:functional"
+```python exec="on" result="text" session="geo/getting-started"
+--8<-- "python/geo/getting-started.py:functional"
 ```
 
 The second uses the `geo` namespace on expressions:
 
-{{code_block('user-guide/geo/getting-started','namespace',['gpl.col','geo.translate'])}}
+{{code_block('geo/getting-started','namespace',['gpl.col','geo.translate'])}}
 
-```python exec="on" result="text" session="user-guide/geo/getting-started"
---8<-- "python/user-guide/geo/getting-started.py:namespace"
+```python exec="on" result="text" session="geo/getting-started"
+--8<-- "python/geo/getting-started.py:namespace"
 ```
 
 !!! tip "Static typing"

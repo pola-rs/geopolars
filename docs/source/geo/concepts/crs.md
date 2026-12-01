@@ -18,18 +18,18 @@ It can be anything [PROJ](https://proj.org/) accepts:
 an `AUTH:CODE` such as `"EPSG:4326"`, WKT, or PROJJSON.
 The CRS shows up in the data type of the column:
 
-{{code_block('user-guide/geo/concepts/crs','declare',['geo.point'])}}
+{{code_block('geo/concepts/crs','declare',['geo.point'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/crs"
---8<-- "python/user-guide/geo/concepts/crs.py:declare"
+```python exec="on" result="text" session="geo/concepts/crs"
+--8<-- "python/geo/concepts/crs.py:declare"
 ```
 
 A column that has no CRS yet can get one with `set_crs`:
 
-{{code_block('user-guide/geo/concepts/crs','set_crs',['geo.set_crs'])}}
+{{code_block('geo/concepts/crs','set_crs',['geo.set_crs'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/crs"
---8<-- "python/user-guide/geo/concepts/crs.py:set_crs"
+```python exec="on" result="text" session="geo/concepts/crs"
+--8<-- "python/geo/concepts/crs.py:set_crs"
 ```
 
 Setting a CRS like this only applies a label.
@@ -46,10 +46,10 @@ That's where *reprojecting* comes in.
 `to_crs` moves every coordinate from the column's CRS into another one, using PROJ.
 The result declares the new CRS:
 
-{{code_block('user-guide/geo/concepts/crs','to_crs',['geo.to_crs'])}}
+{{code_block('geo/concepts/crs','to_crs',['geo.to_crs'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/crs"
---8<-- "python/user-guide/geo/concepts/crs.py:to_crs"
+```python exec="on" result="text" session="geo/concepts/crs"
+--8<-- "python/geo/concepts/crs.py:to_crs"
 ```
 
 ## Geographic and projected
@@ -79,10 +79,10 @@ In every other CRS, it measures along the ellipsoid.
 For example, these are the *planar* (in degrees) and *geodesic* (in metres, on the ellipsoid) distances
 between Amsterdam and Utrecht:
 
-{{code_block('user-guide/geo/concepts/crs','measure',['geo.distance'])}}
+{{code_block('geo/concepts/crs','measure',['geo.distance'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/crs"
---8<-- "python/user-guide/geo/concepts/crs.py:measure"
+```python exec="on" result="text" session="geo/concepts/crs"
+--8<-- "python/geo/concepts/crs.py:measure"
 ```
 
 Amsterdam and Utrecht are 34 kilometres apart, or 0.35 degrees planar.
@@ -101,10 +101,10 @@ An operation on two geometry columns, such as `distance` or `intersection`,
 needs both to declare the same CRS, or neither to declare one.
 Otherwise it is refused while the plan is built, before any data is read:
 
-{{code_block('user-guide/geo/concepts/crs','mismatch',['geo.distance'])}}
+{{code_block('geo/concepts/crs','mismatch',['geo.distance'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/crs"
---8<-- "python/user-guide/geo/concepts/crs.py:mismatch"
+```python exec="on" result="text" session="geo/concepts/crs"
+--8<-- "python/geo/concepts/crs.py:mismatch"
 ```
 
 Reproject one of them with `to_crs` first.
@@ -138,10 +138,10 @@ Each vertex moves on its own, so a geometry that crosses the edge gets torn apar
 With `skip_crossing=True`, such a geometry is left as it is,
 and only geometries that lie entirely past the edge are moved:
 
-{{code_block('user-guide/geo/concepts/crs','antimeridian',['geo.wrap_longitude'])}}
+{{code_block('geo/concepts/crs','antimeridian',['geo.wrap_longitude'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/crs"
---8<-- "python/user-guide/geo/concepts/crs.py:antimeridian"
+```python exec="on" result="text" session="geo/concepts/crs"
+--8<-- "python/geo/concepts/crs.py:antimeridian"
 ```
 
 !!! tip "Data from 0° to 360°"
@@ -153,10 +153,10 @@ and only geometries that lie entirely past the edge are moved:
 A bounding box that crosses the antimeridian has `xmin > xmax`.
 `bounds` gives such a box for geometries that go past the edge:
 
-{{code_block('user-guide/geo/concepts/crs','bounds',['geo.bounds'])}}
+{{code_block('geo/concepts/crs','bounds',['geo.bounds'])}}
 
-```python exec="on" result="text" session="user-guide/geo/concepts/crs"
---8<-- "python/user-guide/geo/concepts/crs.py:bounds"
+```python exec="on" result="text" session="geo/concepts/crs"
+--8<-- "python/geo/concepts/crs.py:bounds"
 ```
 
 ## Coordinates outside the CRS

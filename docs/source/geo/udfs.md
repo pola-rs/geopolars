@@ -19,13 +19,13 @@ If you want to work with rings and coordinates, you'll have to call `.to_list()`
 After that, editing works, and returning nested lists of dicts rebuilds the geometry.
 Below, we stretch a polygon to twice its width:
 
-{{code_block('user-guide/geo/udfs','df',['DataFrame','geo.from_wkt','PolygonXY'])}}
+{{code_block('geo/udfs','df',['DataFrame','geo.from_wkt','PolygonXY'])}}
 
-{{code_block('user-guide/geo/udfs','map_elements',['map_elements','geo.to_wkt'])}}
+{{code_block('geo/udfs','map_elements',['map_elements','geo.to_wkt'])}}
 
-```python exec="on" result="text" session="user-guide/geo/udfs"
---8<-- "python/user-guide/geo/udfs.py:df"
---8<-- "python/user-guide/geo/udfs.py:map_elements"
+```python exec="on" result="text" session="geo/udfs"
+--8<-- "python/geo/udfs.py:df"
+--8<-- "python/geo/udfs.py:map_elements"
 ```
 
 !!! warning

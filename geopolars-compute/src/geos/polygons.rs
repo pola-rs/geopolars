@@ -6,7 +6,7 @@
 //!
 //! Copying a polygon out of GEOS is also generic over `CHECK_FLAGGED_ORIENTATION`.
 //! `CHECK_FLAGGED_ORIENTATION=true` checks the orientation of the rows with `maybe_wrong_orientation=true`
-//! (see "Orientation of new rings" in `docs/source/development/geo/geos-kernel-implementation-guide.md`).
+//! (see "Orientation of new rings" in `docs/source/geo/development/geos-kernel-implementation-guide.md`).
 //! It is only `false` for `new_ring_orientation="keep"`.
 
 use std::ops::Range;
@@ -163,7 +163,7 @@ impl GeosGeometries {
     ///
     /// `orientation` must give the direction the rings run in,
     /// and every row that may run otherwise must have `maybe_wrong_orientation=true`
-    /// (see "Orientation of new rings" in `docs/source/development/geo/geos-kernel-implementation-guide.md`).
+    /// (see "Orientation of new rings" in `docs/source/geo/development/geos-kernel-implementation-guide.md`).
     pub fn into_polygon_array(
         mut self,
         z: bool,
