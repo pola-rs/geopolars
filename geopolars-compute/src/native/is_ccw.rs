@@ -178,9 +178,12 @@ pub fn orient_lines<const CW: bool>(
 ) -> MaskedParts<MultiLineStringArray> {
     let MaskedParts { view, keep } = lines;
     let flipped = lines_to_flip::<CW>(view.lines.ranges(), &view.coords);
+    if flipped.is_empty() {
+        return MaskedParts { view, keep };
+    }
     let view = MultiLineStringArray::from_parts(
-        view.rows.clone(),
-        view.lines.clone(),
+        view.rows,
+        view.lines,
         with_ranges_reversed(&view.coords, flipped.into_iter()),
     );
     MaskedParts { view, keep }
