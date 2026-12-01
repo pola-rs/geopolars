@@ -126,20 +126,23 @@ It is marked experimental.
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that *measure* a distance or an area.
-Why distances in degrees are rarely what you want is described under "Geographic and projected"
-in `docs/source/geo/concepts/crs.md`.
+This chooses how distances or areas are measured for this operation.
+For more information on the difference between the options,
+see `docs/source/geo/concepts/crs.md`.
 
 - `distance_method="planar"` naively looks at the coordinate data as-is.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
   but otherwise you might end up with distances in degrees.
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
-- `distance_method="auto"` (default) looks at the CRS to switch between the other two modes,
-  depending on whether the expression measures something length-like or area-like.
-  Both use `"planar"` without a CRS.
-  A CRS that is not defined on longitude/latitude, such as a geocentric one,
-  has no ellipsoid to measure along, so it is refused at plan time unless `"planar"` is asked for.
+- `distance_method="auto"` (default) looks at the CRS to switch between the other two modes.
+  It picks the cheapest option to get an accurate result.
 
-  - A length-like measurement uses `"planar"` in a projected CRS that keeps distances,
+
+Which mode `"auto"` chooses depends on whether the expression measures something length-like or area-like.
+A geometry without a CRS can only be measured on the plane.
+A CRS that is not defined on longitude/latitude, such as a geocentric one,
+has no ellipsoid to measure along, so it is refused at plan time unless `"planar"` is asked for.
+- A length-like measurement uses `"planar"` in a projected CRS that keeps distances,
     as that is much faster.
     It uses `"geodesic"` in any other CRS.
     A CRS keeps distances when the scale PROJ gives for it stays within 0.5% everywhere in its area of use.
@@ -153,7 +156,7 @@ in `docs/source/geo/concepts/crs.md`.
     As there is then nowhere to check, such a CRS is measured `"geodesic"`.
     That is always accurate, whereas `"planar"` can be far off.
     Pass `distance_method="planar"` for such a CRS if you know it keeps distances.
-  - An area-like measurement only uses `"planar"` in an equal-area CRS,
+- An area-like measurement only uses `"planar"` in an equal-area CRS,
     and `"geodesic"` in any other.
     That includes a projected CRS that keeps distances, as it need not keep areas close.
 

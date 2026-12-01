@@ -65,19 +65,26 @@ Because the earth is (approximately) an ellipsoid,
 a degree east is generally not as long as a degree north.
 How long a degree east is depends on your latitude!
 Because of this, measuring degrees as if they lie on a plane gives numbers that mean very little.
-By default, a geometry in a geographic CRS is therefore measured *geodesically*
-(along the ellipsoid of its CRS), in metres.
-A geometry without a CRS is measured on the plane, in the unit of its coordinates.
+If we want distances that we can use like metres, we have to measure them *geodesically*,
+along the ellipsoid.
+Although arguably much more useful, this method is also much more expensive.
+**projected** CRSes bypass this problem entirely by using an actual distance as their coordinate.
+This does however also mean that they will have errors,
+as they try to map a plane to a geoid.
+
 Some projected CRSes, such as a UTM zone or a national grid,
 are designed to keep distances on their plane close to those on the ellipsoid.
 A geometry in such a CRS is measured on the plane by default, as that is much faster.
-Others, such as Web Mercator (EPSG:3857), stretch distances away from the equator,
-so a geometry in one of them is measured along the ellipsoid instead.
-The same goes for a geometry in a projected CRS whose distances cannot be checked,
+There are however also projected CRSes that you *can't* use this way.
+These should still be read geodesically by default.
+An example is Web Mercator (EPSG:3857),
+which stretches distances away from the equator,
+or any CRS whose distances cannot be checked,
 such as a hand-written `+proj=merc +lon_0=10`.
-`area` decides differently.
-It only measures on the plane without a CRS or in an equal-area CRS,
+
+`"auto"` works a little differently for `area`,
 as a CRS that keeps distances doesn't necessarily keep areas.
+It only measures on the plane without a CRS or in an equal-area CRS.
 See `distance_method` under *Common arguments* in the API reference for exactly when each is used.
 
 For example, these are the *planar* (in degrees) and *geodesic* (in metres, on the ellipsoid) distances
