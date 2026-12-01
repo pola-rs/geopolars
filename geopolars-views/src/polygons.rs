@@ -125,6 +125,8 @@ impl PolygonArray {
         self.rings.span(self.rows.span(rows))
     }
 
+    // TODO: Rename `rings_per_polygon` here and on `MultiPolygonArray` (e.g. to `ring_ranges`),
+    // as it reads like a count of rings.
     /// The range of rings of every polygon (row), null or not.
     #[inline(always)]
     pub fn rings_per_polygon(&self) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
