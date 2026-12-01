@@ -107,6 +107,9 @@ docs-guide-stage: polars-src
 		-e '/^\[project.plugins.redirects/,$$d' \
 		-e '/^\[project.plugins.macros\]/a on_error_fail = true' \
 		$(POLARS_DIR)/zensical.toml > $(GUIDE_DIR)/zensical.toml
+# FIXME: Drop once the Polars commit in POLARS_REV has literate-nav in its zensical.toml.
+	grep -q '^literate-nav' $(GUIDE_DIR)/zensical.toml \
+		|| sed -i '/^\[project.plugins\]$$/a literate-nav = { nav_file = ".nav.md" }' $(GUIDE_DIR)/zensical.toml
 
 ## Check out POLARS_REV into POLARS_DIR, if it isn't already.
 polars-src: $(POLARS_STAMP)
