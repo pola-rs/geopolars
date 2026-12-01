@@ -16,7 +16,6 @@ from geopolars.datatypes import (
     PolygonType,
 )
 from geopolars.geo._dispatch import on_geometry
-from geopolars.geo._distance_method import _resolve_distance_method
 from geopolars.geo.mean_coordinate import _mean_coordinate
 
 if TYPE_CHECKING:
@@ -75,10 +74,14 @@ def _centroid_refuse_geodesic(
     else:
         polygonal = isinstance(geometry, PolygonType | MultiPolygonType)
         measuring = "areas" if polygonal else "lengths"
-        resolved, _ = _resolve_distance_method(geometry, distance_method, measuring)
-        if resolved == "planar":
+        if not geometry._declares_crs():
             return
-        if resolved == "geodesic":
+        # Asked directly rather than through `_resolve_distance_method`,
+        # which raises its own error for a CRS it cannot check, pointing at methods centroid refuses too.
+        kind, _ = geometry._low_distortion_region(measuring)
+        if kind == "unbounded":
+            return
+        if kind == "not_projected":
             like = "area" if polygonal else "length"
             reason = (
                 f'`distance_method="{distance_method}"` measures {geometry!r} geodesically,'
