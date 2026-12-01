@@ -5,12 +5,10 @@ use crate::common_arguments::{EarlyCoordCheckDef, OnRowErrorDef};
 use geopolars_compute::{EarlyCoordCheck, OnRowError};
 use geopolars_core::are_topologically_equal;
 use polars::prelude::*;
-use polars_arrow::array::BooleanArray;
-use polars_arrow::datatypes::ArrowDataType;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::{describe, ensure_same_crs, kind_of, single_chunk_pairs, GeometryPairs};
+use crate::geoarrow::{describe, ensure_same_crs, kind_of, pairs_per_chunk, single_chunk_pairs};
 
 /// The keyword arguments of the Python `is_topologically_equal`.
 #[derive(Debug, Deserialize)]
@@ -40,23 +38,10 @@ fn is_topologically_equal(
 ) -> PolarsResult<Series> {
     let (a, b) = (&inputs[0], &inputs[1]);
     let (on_row_error, early) = (kwargs.on_row_error, kwargs.early_coord_check);
-    let chunk_pairs = match single_chunk_pairs(a, b)? {
-        GeometryPairs::Pairwise(pairs) => pairs,
-        GeometryPairs::OneAgainstMany { a, b } => b.into_iter().map(|b| (a.clone(), b)).collect(),
-        GeometryPairs::ManyAgainstOne { a, b } => a.into_iter().map(|a| (a, b.clone())).collect(),
-        GeometryPairs::AllNull(lengths) => {
-            let chunks = lengths
-                .iter()
-                .map(|&rows| BooleanArray::new_null(ArrowDataType::Boolean, rows));
-            return Ok(BooleanChunked::from_chunk_iter(a.name().clone(), chunks).into_series());
-        }
-    };
     let (a_kind, b_kind) = (kind_of(a)?, kind_of(b)?);
-    let chunks = chunk_pairs
-        .iter()
-        .map(|(a, b)| {
-            are_topologically_equal(a.as_ref(), a_kind, b.as_ref(), b_kind, on_row_error, early)
-        })
-        .collect::<PolarsResult<Vec<_>>>()?;
-    Ok(BooleanChunked::from_chunk_iter(a.name().clone(), chunks).into_series())
+    let pairs = single_chunk_pairs(a, b)?;
+    pairs_per_chunk(a.name().clone(), pairs, &DataType::Boolean, |a, b, _| {
+        let equal = are_topologically_equal(a, a_kind, b, b_kind, on_row_error, early)?;
+        Ok(equal.boxed())
+    })
 }

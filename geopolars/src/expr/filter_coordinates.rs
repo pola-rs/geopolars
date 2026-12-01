@@ -10,7 +10,7 @@ use serde::Deserialize;
 
 use super::coords::kernel_output_type_wrapper_same_geometry;
 use crate::common_arguments::ShortLinesDef;
-use crate::geoarrow::{describe, geometry_series};
+use crate::geoarrow::{describe, geometry_per_chunk};
 
 #[derive(Deserialize)]
 #[serde(remote = "SelectedAction", rename_all = "snake_case")]
@@ -59,20 +59,8 @@ fn kernel_output_type_filter_coordinates(
 fn filter_coordinates(inputs: &[Series], kwargs: NonFiniteKwargs) -> PolarsResult<Series> {
     let kind = describe(inputs[0].dtype())?.kind;
     let selection = kwargs.selection();
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| {
-            with_selected_coords(
-                chunk.as_ref(),
-                kind,
-                &selection,
-                kwargs.action,
-                kwargs.short_lines,
-            )
-        })
-        .collect::<PolarsResult<_>>()?;
     let geo = describe(inputs[0].dtype())?.geo();
-    geometry_series(inputs[0].name().clone(), geo, chunks)
+    geometry_per_chunk(&inputs[0], geo, |chunk| {
+        with_selected_coords(chunk, kind, &selection, kwargs.action, kwargs.short_lines)
+    })
 }

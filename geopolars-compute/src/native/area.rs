@@ -8,7 +8,6 @@ use geopolars_views::{
     List, MultiPolygonArray, PolygonArray, ScalarLineString, ScalarPolygon, Untrimmed, ValidCoords,
 };
 use polars_arrow::array::PrimitiveArray;
-use polars_arrow::datatypes::ArrowDataType;
 
 use super::coordinate_selection::first_outside;
 use super::Bounds;
@@ -203,9 +202,6 @@ fn areas_with<M: AreaMetric<Error: Into<GeoComputeError>>>(
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
-    if rows.is_all_null() {
-        return Ok(PrimitiveArray::new_null(ArrowDataType::Float64, rows.len()));
-    }
     let (check_bounds, bounds) = areas_with_split_bounds(bounds, on_out_of_bounds);
     let chunk = metric.prepare_chunk(coords, chunk_vertices);
     // A metric without `CHECKS_COORDS_EARLY` gets the `Off` path, whatever the user passed.

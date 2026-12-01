@@ -11,7 +11,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::geoarrow::{
-    describe, ensure_same_crs, geometry_series, kind_of, single_chunk_pairs, Geo, GeometryPairs,
+    describe, ensure_same_crs, geometry_pairs_per_chunk, kind_of, single_chunk_pairs, Geo, Pairing,
 };
 
 /// The keyword arguments of the Python `hausdorff_line_between`.
@@ -69,49 +69,14 @@ fn hausdorff_line_between(
     let name = a.name().clone();
     let (a_kind, b_kind) = (kind_of(a)?, kind_of(b)?);
     let (failing, on_row_error) = (kwargs.failing(), kwargs.on_row_error);
-    let against_one =
-        |one: ArrayRef, one_kind: Kind, many: Vec<ArrayRef>, many_kind: Kind, one_is_a| {
-            many.iter()
-                .map(|many| {
-                    hausdorff_lines_to_one(
-                        one.as_ref(),
-                        one_kind,
-                        many.as_ref(),
-                        many_kind,
-                        one_is_a,
-                        failing,
-                        on_row_error,
-                    )
-                })
-                .collect::<PolarsResult<Vec<_>>>()
-        };
-    let chunks = match single_chunk_pairs(a, b)? {
-        GeometryPairs::Pairwise(pairs) => pairs
-            .iter()
-            .map(|(a, b)| {
-                pairwise_hausdorff_lines(
-                    a.as_ref(),
-                    a_kind,
-                    b.as_ref(),
-                    b_kind,
-                    failing,
-                    on_row_error,
-                )
-            })
-            .collect::<PolarsResult<Vec<_>>>()?,
-        GeometryPairs::OneAgainstMany { a: one, b: many } => {
-            against_one(one, a_kind, many, b_kind, true)?
+    let pairs = single_chunk_pairs(a, b)?;
+    geometry_pairs_per_chunk(name, pairs, lines, |a, b, pairing| match pairing {
+        Pairing::Pairwise => pairwise_hausdorff_lines(a, a_kind, b, b_kind, failing, on_row_error),
+        Pairing::OneAgainstMany => {
+            hausdorff_lines_to_one(a, a_kind, b, b_kind, true, failing, on_row_error)
         }
-        GeometryPairs::ManyAgainstOne { a: many, b: one } => {
-            against_one(one, b_kind, many, a_kind, false)?
+        Pairing::ManyAgainstOne => {
+            hausdorff_lines_to_one(b, b_kind, a, a_kind, false, failing, on_row_error)
         }
-        GeometryPairs::AllNull(lengths) => {
-            return Ok(Series::full_null(
-                name,
-                lengths.iter().sum(),
-                &lines.dtype(),
-            ));
-        }
-    };
-    geometry_series(name, lines, chunks)
+    })
 }

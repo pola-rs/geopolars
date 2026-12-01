@@ -13,7 +13,7 @@ use serde::Deserialize;
 
 use super::coords::kernel_output_type_wrapper_same_geometry;
 use crate::geoarrow::bbox::is_box;
-use crate::geoarrow::{describe, geometry_series, storage_series};
+use crate::geoarrow::{describe, geometry_series, per_chunk, storage_series};
 
 /// The keyword arguments of the Python `is_valid_geoarrow` and `null_out_invalid_geoarrow`.
 #[derive(Debug, Deserialize)]
@@ -75,39 +75,32 @@ fn are_valid_per_chunk(
     geometries: &Series,
     check_null_coordinates: bool,
     check: &ValidityCheck,
-) -> PolarsResult<BooleanChunked> {
+) -> PolarsResult<Series> {
     let kind = describe(geometries.dtype())?.kind;
-    let storage = geometries.ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| are_valid(chunk.as_ref(), kind, check_null_coordinates, check));
-    BooleanChunked::try_from_chunk_iter(geometries.name().clone(), chunks)
+    per_chunk(geometries, &DataType::Boolean, |chunk| {
+        Ok(are_valid(chunk, kind, check_null_coordinates, check)?.boxed())
+    })
 }
 
 fn boxes_are_valid_per_chunk(
     boxes: &Series,
     kwargs: &IsValidGeoArrowKwargs,
-) -> PolarsResult<BooleanChunked> {
+) -> PolarsResult<Series> {
     polars_ensure!(
         kwargs.bounds.is_none(),
         InvalidOperation: "cannot check the bounds of the CRS on a box"
     );
-    let storage = boxes.ext()?.storage();
-    let chunks = storage.chunks().iter().map(|chunk| {
-        boxes_are_valid(
-            chunk.as_ref(),
+    per_chunk(boxes, &DataType::Boolean, |chunk| {
+        Ok(boxes_are_valid(
+            chunk,
             kwargs.check_null_coordinates,
             kwargs.check_finite_coordinates,
-        )
-    });
-    BooleanChunked::try_from_chunk_iter(boxes.name().clone(), chunks)
+        )?
+        .boxed())
+    })
 }
 
-fn are_valid_geoarrow(
-    geometries: &Series,
-    kwargs: &IsValidGeoArrowKwargs,
-) -> PolarsResult<BooleanChunked> {
+fn are_valid_geoarrow(geometries: &Series, kwargs: &IsValidGeoArrowKwargs) -> PolarsResult<Series> {
     if is_box(geometries.dtype()) {
         return boxes_are_valid_per_chunk(geometries, kwargs);
     }
@@ -128,7 +121,7 @@ fn are_valid_geoarrow(
     )
 }
 
-fn are_valid_ogc(geometries: &Series, kwargs: &IsValidOgcKwargs) -> PolarsResult<BooleanChunked> {
+fn are_valid_ogc(geometries: &Series, kwargs: &IsValidOgcKwargs) -> PolarsResult<Series> {
     let check = ValidityCheck::Ogc {
         bounds: kwargs.bounds,
         topology: kwargs.topology(),
@@ -156,7 +149,7 @@ fn kernel_output_type_is_valid_geoarrow(
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_is_valid_geoarrow)]
 fn is_valid_geoarrow(inputs: &[Series], kwargs: IsValidGeoArrowKwargs) -> PolarsResult<Series> {
-    Ok(are_valid_geoarrow(&inputs[0], &kwargs)?.into_series())
+    are_valid_geoarrow(&inputs[0], &kwargs)
 }
 
 fn kernel_output_type_is_valid_ogc(
@@ -168,7 +161,7 @@ fn kernel_output_type_is_valid_ogc(
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_is_valid_ogc)]
 fn is_valid_ogc(inputs: &[Series], kwargs: IsValidOgcKwargs) -> PolarsResult<Series> {
-    Ok(are_valid_ogc(&inputs[0], &kwargs)?.into_series())
+    are_valid_ogc(&inputs[0], &kwargs)
 }
 
 /// `geometries`, null where `keep` is `false`.
@@ -220,7 +213,7 @@ fn null_out_invalid_geoarrow(
     kwargs: IsValidGeoArrowKwargs,
 ) -> PolarsResult<Series> {
     // A null row is `false` in the values.
-    keep_rows(&inputs[0], &are_valid_geoarrow(&inputs[0], &kwargs)?)
+    keep_rows(&inputs[0], are_valid_geoarrow(&inputs[0], &kwargs)?.bool()?)
 }
 
 fn kernel_output_type_null_out_invalid_ogc(
@@ -233,5 +226,5 @@ fn kernel_output_type_null_out_invalid_ogc(
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_null_out_invalid_ogc)]
 fn null_out_invalid_ogc(inputs: &[Series], kwargs: IsValidOgcKwargs) -> PolarsResult<Series> {
     // A null row is `false` in the values.
-    keep_rows(&inputs[0], &are_valid_ogc(&inputs[0], &kwargs)?)
+    keep_rows(&inputs[0], are_valid_ogc(&inputs[0], &kwargs)?.bool()?)
 }

@@ -249,13 +249,13 @@ One such example would be for "`early_coord_check`"
 
 ## Nulls
 
-Before doing any work, a kernel must first check for two special conditions for an all-null result:
+If dispatched through `per_chunk` or `geometry_per_chunk`,
+or `pairs_per_chunk` or `geometry_pairs_per_chunk`,
+there is no need to check for 'is everything null'.
+(see the [Expression implementation guide](expression-implementation-guide.md)).
 
-- if there are no nulls (`null_count() == 0`), then it may take a faster path
-  where it does not need to check for nulls internally (`ALL_VALID` const generic dispatch).
-- if there are only nulls (`null_count == len()`), then it can simply directly return itself unchanged.
-
-This is for most kernels, but there may of course be exceptions!
+A kernel may take a faster path when there are no nulls (`null_count() == 0`),
+where it does not check for nulls internally (`ALL_VALID` const generic dispatch).
 
 A resulting row is null in only three cases:
 

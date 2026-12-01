@@ -12,7 +12,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use super::coords::kernel_output_type_wrapper_same_geometry;
-use crate::geoarrow::{describe, geometry_series};
+use crate::geoarrow::{describe, geometry_per_chunk, geometry_series};
 
 // TODO: (Blocked until z-centroid is implemented): allow rotation around x/y for polygon
 // TODO: (Blocked until z-centroid is implemented): allow scaling around z for polygon(?)
@@ -40,14 +40,10 @@ fn kernel_output_type_affine(input_fields: &[Field], _kwargs: AffineMatrix) -> P
 fn affine(inputs: &[Series], kwargs: AffineMatrix) -> PolarsResult<Series> {
     let kind = describe(inputs[0].dtype())?.kind;
     let matrix = native::AffineMatrix::from(&kwargs);
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| affine_transform(chunk.as_ref(), kind, &matrix))
-        .collect::<PolarsResult<_>>()?;
     let geo = describe(inputs[0].dtype())?.geo();
-    geometry_series(inputs[0].name().clone(), geo, chunks)
+    geometry_per_chunk(&inputs[0], geo, |chunk| {
+        affine_transform(chunk, kind, &matrix)
+    })
 }
 
 /// For an operation by the points of a second column,

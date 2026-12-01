@@ -10,8 +10,8 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::buffer::chunks_by_distance;
-use crate::geoarrow::{describe, geometry_series, Geo};
+use super::buffer::geometry_per_chunk_by_distance;
+use crate::geoarrow::{describe, Geo};
 
 /// The type of the points of a `dtype` column, as the Python `line_interpolate_point` gives it.
 /// Also the kind of the input.
@@ -64,8 +64,7 @@ fn line_interpolate_point(
         on_row_error,
         early_coord_check,
     } = kwargs;
-    let chunks = chunks_by_distance(inputs, distance, |rows, distance| {
+    geometry_per_chunk_by_distance(inputs, point, distance, |rows, distance| {
         interpolated_points(rows, kind, distance, mode, on_row_error, early_coord_check)
-    })?;
-    geometry_series(inputs[0].name().clone(), point, chunks)
+    })
 }

@@ -3,12 +3,11 @@
 
 use geopolars_compute::native::Coincidence;
 use polars::prelude::*;
-use polars_arrow::array::{Array, BooleanArray};
-use polars_arrow::datatypes::ArrowDataType;
+use polars_arrow::array::Array;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::{aligned_pairs, describe, ensure_same_crs, GeometryPairs};
+use crate::geoarrow::{aligned_pairs, describe, ensure_same_crs, pairs_per_chunk, Pairing};
 
 /// The keyword arguments of the Python `is_equal`.
 #[derive(Debug, Deserialize)]
@@ -54,21 +53,19 @@ fn is_equal(inputs: &[Series], kwargs: IsEqualKwargs) -> PolarsResult<Series> {
             kwargs.nans_equal,
         )
     };
-    let chunks = match aligned_pairs(a, b)? {
-        GeometryPairs::Pairwise(pairs) => pairs
-            .iter()
-            .map(|(a, b)| are_equal(a.as_ref(), b.as_ref()))
-            .collect::<PolarsResult<Vec<_>>>()?,
-        // Equality goes both ways, so it does not matter which side `one` came from.
-        GeometryPairs::OneAgainstMany { a: one, b: many }
-        | GeometryPairs::ManyAgainstOne { a: many, b: one } => many
-            .iter()
-            .map(|many| are_equal(many.as_ref(), one.as_ref()))
-            .collect::<PolarsResult<Vec<_>>>()?,
-        GeometryPairs::AllNull(lengths) => lengths
-            .iter()
-            .map(|&rows| BooleanArray::new_null(ArrowDataType::Boolean, rows))
-            .collect(),
-    };
-    Ok(BooleanChunked::from_chunk_iter(a.name().clone(), chunks).into_series())
+    let pairs = aligned_pairs(a, b)?;
+    pairs_per_chunk(
+        a.name().clone(),
+        pairs,
+        &DataType::Boolean,
+        |a, b, pairing| {
+            let equal = match pairing {
+                // `are_equal` only takes a single geometry as `b`,
+                // which is fine as equality goes both ways.
+                Pairing::OneAgainstMany => are_equal(b, a),
+                Pairing::Pairwise | Pairing::ManyAgainstOne => are_equal(a, b),
+            };
+            Ok(equal?.boxed())
+        },
+    )
 }

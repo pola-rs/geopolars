@@ -7,7 +7,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::geoarrow::bbox::GeoBox;
-use crate::geoarrow::{describe, storage_series};
+use crate::geoarrow::{describe, per_chunk, storage_series};
 
 /// The keyword arguments of the Python `bounds`.
 #[derive(Debug, Deserialize)]
@@ -40,13 +40,9 @@ fn bounds(inputs: &[Series], kwargs: BoundsKwargs) -> PolarsResult<Series> {
         margin_y: kwargs.margin_y,
         turn: kwargs.turn,
     };
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| geopolars_core::bounds(chunk.as_ref(), geo.kind, geo.dim, &options))
-        .collect::<PolarsResult<Vec<_>>>()?;
-    storage_series(inputs[0].name().clone(), chunks, &dtype)
+    per_chunk(&inputs[0], &dtype, |chunk| {
+        geopolars_core::bounds(chunk, geo.kind, geo.dim, &options)
+    })
 }
 
 /// The keyword arguments of the Python `total_bounds`.

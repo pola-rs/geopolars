@@ -11,13 +11,13 @@ use geopolars_compute::{GeodesicMetric, Planar};
 use geopolars_core::{distances_to_one, pairwise_distances};
 use geopolars_views::Kind;
 use polars::prelude::*;
-use polars_arrow::array::PrimitiveArray;
-use polars_arrow::datatypes::ArrowDataType;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::cache::ThreadCache;
-use crate::geoarrow::{aligned_pairs, describe, ensure_same_crs_unless_bare, GeometryPairs};
+use crate::geoarrow::{
+    aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
+};
 use crate::proj::GeodeticCrs;
 
 thread_local! {
@@ -130,28 +130,21 @@ fn kernel_output_type_distance(
     ))
 }
 
-/// Measures the distance between the points of `inputs[0]` and `inputs[1]` with `metric`.
 fn measure(
     metric: &impl DistanceMetric<Error: Display>,
     inputs: &[Series],
 ) -> PolarsResult<Series> {
-    let chunks = match aligned_pairs(&inputs[0], &inputs[1])? {
-        GeometryPairs::Pairwise(pairs) => pairs
-            .iter()
-            .map(|(a, b)| pairwise_distances(a.as_ref(), b.as_ref(), metric))
-            .collect::<PolarsResult<Vec<_>>>()?,
-        // Distance goes both ways, so it does not matter which side `one` came from.
-        GeometryPairs::OneAgainstMany { a: one, b: many }
-        | GeometryPairs::ManyAgainstOne { a: many, b: one } => many
-            .iter()
-            .map(|many| distances_to_one(one.as_ref(), many.as_ref(), metric))
-            .collect::<PolarsResult<Vec<_>>>()?,
-        GeometryPairs::AllNull(lengths) => lengths
-            .iter()
-            .map(|&rows| PrimitiveArray::new_null(ArrowDataType::Float64, rows))
-            .collect(),
-    };
-    Ok(Float64Chunked::from_chunk_iter(inputs[0].name().clone(), chunks).into_series())
+    let pairs = aligned_pairs(&inputs[0], &inputs[1])?;
+    let name = inputs[0].name().clone();
+    pairs_per_chunk(name, pairs, &DataType::Float64, |a, b, pairing| {
+        let distances = match pairing {
+            Pairing::Pairwise => pairwise_distances(a, b, metric),
+            // Distance goes both ways, so it does not matter which side `one` came from.
+            Pairing::OneAgainstMany => distances_to_one(a, b, metric),
+            Pairing::ManyAgainstOne => distances_to_one(b, a, metric),
+        };
+        Ok(distances?.boxed())
+    })
 }
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_distance)]

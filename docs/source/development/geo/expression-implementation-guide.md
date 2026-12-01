@@ -34,9 +34,11 @@ What remains in the plugin is a thin layer per expression in `src/expr/`.
   An expression that only takes some kinds narrows the `Kind` (e.g. to a `LineKind`) at plan time,
   which refuses any other kind.
 - It hands every chunk of the storage (plus its kind) to the function for the expression in `../geopolars-core`.
-  That function wraps the chunk in the views from `geopolars-views` (`List`, `ValidCoords`, ...),
+  Prefer doing this through `per_chunk` or `geometry_per_chunk` in `src/geoarrow/mod.rs` (for geometries),
+  or `pairs_per_chunk` or `geometry_pairs_per_chunk` in `src/geoarrow/pairs.rs`,
+  as this does a cheap skip for a chunk of only nulls.
+- That function wraps the chunk in the views from `geopolars-views` (`List`, `ValidCoords`, ...),
   and calls the kernel for that kind.
-- It turns the chunks it gets back into a `Series` of the output type.
 
 ## Implementation tiers
 
@@ -88,10 +90,10 @@ Examples are:
   which has very fast implementations for many geo algorithms,
   but whose data encoding is not compatible with ours.
   In addition, rsgeo has a couple of limitations:
-  - it only supports 2D operations
-  - no M (measure) values
-  - no CRS-awareness on a data level (this has to be carried separately)
-  - no curved geometries
+    - it only supports 2D operations
+    - no M (measure) values
+    - no CRS-awareness on a data level (this has to be carried separately)
+    - no curved geometries
 
 ### C. Polars expressions
 

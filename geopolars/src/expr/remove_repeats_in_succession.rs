@@ -10,7 +10,7 @@ use serde::Deserialize;
 
 use super::coords::kernel_output_type_wrapper_same_geometry;
 use crate::common_arguments::ShortLinesDef;
-use crate::geoarrow::{describe, geometry_series};
+use crate::geoarrow::{describe, geometry_per_chunk};
 
 #[derive(Deserialize)]
 #[serde(remote = "CollapsedLines", rename_all = "snake_case")]
@@ -51,21 +51,15 @@ fn remove_repeats_in_succession(
         collapsed_lines: kwargs.collapsed_lines,
         short_lines: kwargs.short_lines,
     };
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| {
-            without_repeats_in_succession(
-                chunk.as_ref(),
-                kind,
-                coincidence,
-                kwargs.include_z,
-                kwargs.include_m,
-                options,
-            )
-        })
-        .collect::<PolarsResult<_>>()?;
     let geo = describe(inputs[0].dtype())?.geo();
-    geometry_series(inputs[0].name().clone(), geo, chunks)
+    geometry_per_chunk(&inputs[0], geo, |chunk| {
+        without_repeats_in_succession(
+            chunk,
+            kind,
+            coincidence,
+            kwargs.include_z,
+            kwargs.include_m,
+            options,
+        )
+    })
 }

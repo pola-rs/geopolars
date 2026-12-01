@@ -13,7 +13,7 @@ use polars_arrow::array::Array;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::{describe, geometry_series, Geo};
+use crate::geoarrow::{describe, geometry_per_chunk, Geo};
 
 /// Used for Python `buffer`.
 /// The type of the buffers of a `dtype` column
@@ -111,7 +111,7 @@ fn buffer(inputs: &[Series], kwargs: BufferKwargs) -> PolarsResult<Series> {
         mitre_limit,
         side,
     };
-    let chunks = chunks_by_distance(inputs, distance, |rows, distance| {
+    geometry_per_chunk_by_distance(inputs, buffered, distance, |rows, distance| {
         buffers(
             rows,
             kind,
@@ -123,38 +123,33 @@ fn buffer(inputs: &[Series], kwargs: BufferKwargs) -> PolarsResult<Series> {
             on_row_error,
             early_coord_check,
         )
-    })?;
-    geometry_series(inputs[0].name().clone(), buffered, chunks)
+    })
 }
 
-/// Every chunk of the geometries, the first input, through `chunk`.
-/// `distance` is `None` when the distances are a column, the second input.
-/// Then the geometries are rechunked into one chunk, to line up with the distances.
-pub(super) fn chunks_by_distance(
+/// [geometry_per_chunk] over the geometries (the first input), at a constant `distance`.
+/// `distance=None` takes the distances from a column (the second input) instead.
+pub(super) fn geometry_per_chunk_by_distance(
     inputs: &[Series],
+    geo: Geo,
     distance: Option<f64>,
-    chunk: impl Fn(&dyn Array, BufferDistance) -> PolarsResult<GeometryArray>,
-) -> PolarsResult<Vec<GeometryArray>> {
-    let storage = inputs[0].ext()?.storage();
+    kernel: impl Fn(&dyn Array, BufferDistance) -> PolarsResult<GeometryArray>,
+) -> PolarsResult<Series> {
     match distance {
-        Some(distance) => storage
-            .chunks()
-            .iter()
-            .map(|rows| chunk(rows.as_ref(), BufferDistance::Constant(distance)))
-            .collect(),
+        Some(distance) => geometry_per_chunk(&inputs[0], geo, |rows| {
+            kernel(rows, BufferDistance::Constant(distance))
+        }),
         None => {
-            let storage = storage.rechunk();
+            let geometries = inputs[0].rechunk();
             // Python broadcast the distances to one per geometry.
             let distances = inputs[1].rechunk();
             polars_ensure!(
-                distances.len() == storage.len(),
+                distances.len() == geometries.len(),
                 ShapeMismatch: "got {} geometries but {} distances",
-                storage.len(),
+                geometries.len(),
                 distances.len()
             );
             let distance = BufferDistance::PerRow(distances.f64()?.downcast_as_array());
-            let rows = storage.chunks()[0].as_ref();
-            Ok(vec![chunk(rows, distance)?])
+            geometry_per_chunk(&geometries, geo, |rows| kernel(rows, distance))
         }
     }
 }

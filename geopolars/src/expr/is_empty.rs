@@ -6,7 +6,7 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::geoarrow::describe;
+use crate::geoarrow::{describe, per_chunk};
 
 /// The keyword arguments of the Python `is_empty`.
 #[derive(Debug, Deserialize)]
@@ -27,10 +27,7 @@ fn kernel_output_type_is_empty(
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_is_empty)]
 fn is_empty(inputs: &[Series], kwargs: IsEmptyKwargs) -> PolarsResult<Series> {
     let kind = describe(inputs[0].dtype())?.kind;
-    let storage = inputs[0].ext()?.storage();
-    let chunks = storage
-        .chunks()
-        .iter()
-        .map(|chunk| are_empty(chunk.as_ref(), kind, kwargs.check_nested));
-    Ok(BooleanChunked::try_from_chunk_iter(inputs[0].name().clone(), chunks)?.into_series())
+    per_chunk(&inputs[0], &DataType::Boolean, |chunk| {
+        Ok(are_empty(chunk, kind, kwargs.check_nested)?.boxed())
+    })
 }
