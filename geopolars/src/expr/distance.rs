@@ -210,7 +210,7 @@ impl CheckedMethod {
             ),
             Outside::Coordinate(x, y) => format!(
                 "the coordinate ({x}, {y}) lies outside the region where {crs} measures {measuring} \
-                on its plane to within {tolerance}%, or outside its area of use"
+                on its plane to within {tolerance}%"
             ),
         };
         polars_bail!(

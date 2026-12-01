@@ -145,13 +145,13 @@ has no ellipsoid to measure along, so it is refused at plan time unless `"planar
 
 A projected CRS is only accurate on its plane in part of the world.
 While the plan is built, `"strict"` looks up that part:
-the largest rectangle within the area of use of the CRS
+the largest rectangle within the bounds of the area of use of the CRS on its plane
 in which the scale PROJ gives for it stays within 0.5%.
 A length-like measurement looks at how the CRS scales lengths,
 and an area-like measurement at how it scales areas,
 as a CRS that keeps lengths close need not keep areas close.
 It then measures on the plane, as that is much faster,
-and check every coordinate against the rectangle on the way.
+and checks every coordinate against the rectangle on the way.
 `distance` also checks that the two points lie close enough together
 for their distance on the plane to stay within 0.5% of the geodesic between them,
 which can stray far from the straight line on the plane,
@@ -218,7 +218,8 @@ Infinite values will be caught by `early_coord_check` instead if the expression 
 as that runs before this check.
 
 - `on_out_of_bounds="auto"` (default) is `"error"` when measuring geodesic,
-  and `"ignore"` when measuring planar, which then does not ask PROJ for any bounds.
+  and `"ignore"` when measuring planar, `"strict"` included,
+  which then does not ask PROJ for any bounds.
 - `on_out_of_bounds="error"` fails the row, and `on_row_error` handles it.
 - `on_out_of_bounds="null"` makes the row null, whatever `on_row_error` says.
 - `on_out_of_bounds="ignore"` skips the check, and its extra pass over the coordinates.

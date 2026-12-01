@@ -68,9 +68,9 @@ Because of this, measuring degrees as if they lie on a plane gives numbers that 
 If we want distances that we can use like metres, we have to measure them *geodesically*,
 along the ellipsoid.
 Although arguably much more useful, this method is also much more expensive.
-**projected** CRSes bypass this problem entirely by using an actual distance as their coordinate.
-This does however also mean that they will have errors,
-as they try to map a plane to a geoid.
+A **projected** CRS avoids this by giving its coordinates in a unit of length, such as metres.
+No flat map keeps every distance on the ellipsoid, though,
+so measuring on its plane is always somewhat off.
 
 Some projected CRSes, such as a UTM zone or a national grid,
 are designed to keep distances on their plane close to those on the ellipsoid,
@@ -81,7 +81,7 @@ While measuring, it checks that the coordinates lie where the CRS keeps distance
 and raises an error for those that do not.
 That catches data far outside the area a CRS is meant for,
 and CRSes that you *can't* measure on anywhere,
-such as Web Mercator (EPSG:3857), which stretches distances away from the equator.
+such as Web Mercator (EPSG:3857), which stretches distances by 0.67% even on the equator.
 Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead.
 
 `area` checks how much the CRS stretches areas instead,

@@ -46,7 +46,7 @@ pub enum Region {
 static LENGTH_REGIONS: SharedCache<String, Region> = SharedCache::new();
 static AREA_REGIONS: SharedCache<String, Region> = SharedCache::new();
 
-/// The largest rectangle within the area of use of `crs`
+/// The largest rectangle within the bounds of the area of use of `crs` on its plane
 /// in which its plane measures within [DISTORTION_TOLERANCE].
 /// A CRS without an area of use of its own takes one as the Python `fix_out_of_bounds` describes
 /// under `crs_bounds="area_of_use"`.

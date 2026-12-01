@@ -15,8 +15,10 @@ use super::{Context, Horizontal, Object};
 
 /// The minimum confidence (out of 100) at which a CRS without an area of use
 /// takes the one of the database CRS that PROJ identifies it as.
-/// The value is arbitrary, low enough to still match `+proj=utm +zone=31 +datum=WGS84` to EPSG:32631,
-/// but too high for a hand-made `+proj=tmerc` that only shares its method with EPSG:2311 (confidence 25).
+/// It is the lowest at which PROJ finds the two equivalent, differing only in name,
+/// as for `+proj=utm +zone=31 +datum=WGS84` and EPSG:32631.
+/// Below it, at 25, PROJ only finds their names similar,
+/// as for a hand-made `+proj=tmerc` and EPSG:2311.
 const MIN_IDENTIFY_CONFIDENCE: c_int = 70;
 
 impl Context {
