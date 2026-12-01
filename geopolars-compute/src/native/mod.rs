@@ -70,8 +70,8 @@ pub use has_repeats_in_succession::{
 pub use hausdorff_line::{hausdorff_lines_against_one, hausdorff_lines_pairwise};
 pub use is_ccw::{
     line_strings_are_ccw, line_strings_to_ccw, multi_line_strings_are_ccw,
-    multi_line_strings_to_ccw, multi_polygons_are_ccw, multi_polygons_to_ccw, polygons_are_ccw,
-    polygons_to_ccw,
+    multi_line_strings_to_ccw, multi_polygons_are_ccw, multi_polygons_to_ccw, orient_lines,
+    polygons_are_ccw, polygons_to_ccw,
 };
 pub use is_empty::{
     line_strings_are_empty, multi_line_strings_are_empty, multi_points_are_empty,

@@ -11,7 +11,13 @@ from typing import TYPE_CHECKING
 from polars.plugins import register_plugin_function
 
 from geopolars._docs import doc
-from geopolars._typing import EmptyPolygonExterior, NullParts, OnRowError
+from geopolars._typing import (
+    EmptyPolygonExterior,
+    NewHoles,
+    NewRingOrientation,
+    NullParts,
+    OnRowError,
+)
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import PolygonType
 from geopolars.geo._dispatch import _to_expr, on_geometry
@@ -32,6 +38,8 @@ def _add_holes(
     null_parts: NullParts,
     empty_polygon_exterior: EmptyPolygonExterior,
     on_row_error: OnRowError,
+    new_ring_orientation: NewRingOrientation,
+    new_holes: NewHoles,
 ) -> pl.Expr:
     if not isinstance(geometry, PolygonType):
         msg = f"add_holes expects a polygon column, got: {geometry!r}"
@@ -46,6 +54,8 @@ def _add_holes(
             "null_parts": null_parts,
             "empty_polygon_exterior": empty_polygon_exterior,
             "on_row_error": on_row_error,
+            "new_ring_orientation": new_ring_orientation,
+            "new_holes": new_holes,
         },
     )
 
@@ -59,6 +69,8 @@ def add_holes(
     null_parts: NullParts = "null",
     empty_polygon_exterior: EmptyPolygonExterior = "null",
     on_row_error: OnRowError = "raise",
+    new_ring_orientation: NewRingOrientation = "keep",
+    new_holes: NewHoles = "opposite",
 ) -> pl.Expr:
     """Add the rings of `holes` to each polygon as extra holes,
     after the holes it already has.
@@ -111,6 +123,12 @@ def add_holes(
 
     {closing_rings}
 
+    By default (`new_ring_orientation="keep"`), the added holes run as they are given.
+    With `"ccw"` or `"cw"`, they run against that direction with `new_holes="opposite"` (the default),
+    or along it with `"same"`.
+    The polygon's own rings keep their direction.
+    See :ref:`new_ring_orientation <arg-new_ring_orientation>` on the Common arguments page.
+
     {on_row_error}
 
     .. code-block:: python
@@ -122,6 +140,8 @@ def add_holes(
         "empty_polygon_exterior", empty_polygon_exterior, EmptyPolygonExterior
     )
     validate_one_of("on_row_error", on_row_error, OnRowError)
+    validate_one_of("new_ring_orientation", new_ring_orientation, NewRingOrientation)
+    validate_one_of("new_holes", new_holes, NewHoles)
     return on_geometry(
         polygon,
         lambda column, geometry: _add_holes(
@@ -132,5 +152,7 @@ def add_holes(
             null_parts,
             empty_polygon_exterior,
             on_row_error,
+            new_ring_orientation,
+            new_holes,
         ),
     )

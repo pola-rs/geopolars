@@ -297,7 +297,13 @@ def test_a_row_nulled_by_a_null_hole_does_not_raise() -> None:
 
 
 @pytest.mark.parametrize(
-    "kwargs", [{"null_parts": "skip"}, {"empty_polygon_exterior": "drop"}]
+    "kwargs",
+    [
+        {"null_parts": "skip"},
+        {"empty_polygon_exterior": "drop"},
+        {"new_ring_orientation": "clockwise"},
+        {"new_holes": "against"},
+    ],
 )
 def test_unknown_modes_are_refused(kwargs: dict[str, str]) -> None:
     with pytest.raises(ValueError, match="must be one of"):
@@ -326,6 +332,31 @@ def test_the_polygons_own_rings_are_kept_as_they_are(
     )
 
     assert out.ext.storage().to_list() == [[_EXTERIOR, _OPEN], [[], _HOLE]]
+
+
+@pytest.mark.parametrize(
+    ("new_ring_orientation", "new_holes", "reversed_"),
+    [
+        ("keep", "opposite", False),
+        ("ccw", "opposite", True),
+        ("ccw", "same", False),
+        ("cw", "opposite", False),
+        ("cw", "same", True),
+    ],
+)
+def test_only_the_added_holes_are_oriented(
+    new_ring_orientation: str, new_holes: str, reversed_: bool
+) -> None:
+    # Every ring here runs counter-clockwise.
+    out = _added(
+        _polygons([_EXTERIOR, _HOLE]),
+        _lines(_OTHER_HOLE),
+        new_ring_orientation=new_ring_orientation,
+        new_holes=new_holes,
+    )
+
+    added = _OTHER_HOLE[::-1] if reversed_ else _OTHER_HOLE
+    assert out.ext.storage().to_list() == [[_EXTERIOR, _HOLE, added]]
 
 
 def test_an_empty_hole_is_added() -> None:
