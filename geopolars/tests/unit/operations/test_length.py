@@ -407,6 +407,17 @@ def test_allow_non_lines_leaves_lines_alone(crs: str | None) -> None:
     )
 
 
+def test_the_namespace_passes_on_row_error_on() -> None:
+    """The line runs far outside the region of UTM zone 31N."""
+    df = _lines(
+        [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]], crs="EPSG:32631"
+    )
+
+    out = df.select(gpl.col("line").geo.length(on_row_error="null"))
+
+    assert out.to_series().to_list() == [None]
+
+
 @_ALL_METHODS
 def test_the_namespace_passes_method_and_allow_non_lines_on(
     method: Method, coords: pl.DataFrame

@@ -597,3 +597,14 @@ def test_the_namespace_matches_the_function(
         df.select(gpl.col("a").geo.distance("b", distance_method=method)).to_series(),
         df.select(geo.distance("a", "b", distance_method=method)).to_series(),
     )
+
+
+def test_the_namespace_passes_on_row_error_on() -> None:
+    """The first point lies far outside the region of UTM zone 31N."""
+    df = _pairs(
+        [(2_500_000.0, 5_000_000.0)], [(500_000.0, 5_000_000.0)], crs="EPSG:32631"
+    )
+
+    out = df.select(gpl.col("a").geo.distance("b", on_row_error="null"))
+
+    assert out.to_series().to_list() == [None]
