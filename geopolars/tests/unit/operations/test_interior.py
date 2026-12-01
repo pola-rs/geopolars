@@ -137,34 +137,37 @@ def test_a_null_multipolygon_leaves_no_null_inside_the_interiors() -> None:
         assert level.null_count == 0
 
 
-def _all_null(df: pl.DataFrame) -> pl.DataFrame:
-    """`df` with every row null, keeping the geometries stored under the nulls."""
+def _null_at(df: pl.DataFrame, *rows: int) -> pl.DataFrame:
+    """`df` with `rows` null, keeping the geometries stored under them."""
     column = df.to_series()
     stored = column.ext.storage().to_arrow()
-    masked = pa.ListArray.from_arrays(
-        stored.offsets, stored.values, mask=pa.array([True] * len(stored))
-    )
+    mask = pa.array([i in rows for i in range(len(stored))])
+    masked = pa.LargeListArray.from_arrays(stored.offsets, stored.values, mask=mask)
     return pl.DataFrame(pl.Series(column.name, masked).ext.to(column.dtype))
 
 
+def _stored_values(df: pl.DataFrame) -> int:
+    return len(df.to_series().ext.storage().to_arrow().values)
+
+
 @pytest.mark.parametrize(
-    ("geometries", "levels"),
+    ("geometries", "expected"),
     [
-        (_polygons([_OUTER, _HOLE], [_OUTER, _HOLE]), 2),
-        (_multipolygons([[_OUTER, _HOLE]], [[_OUTER, _HOLE]]), 3),
+        (_polygons([_OUTER, _HOLE], [_OUTER, _OTHER_HOLE]), [None, [_OTHER_HOLE]]),
+        (
+            _multipolygons([[_OUTER, _HOLE]], [[_OUTER, _OTHER_HOLE]]),
+            [None, [[_OTHER_HOLE]]],
+        ),
     ],
     ids=["polygon", "multipolygon"],
 )
-def test_an_all_null_chunk_copies_no_holes(
-    geometries: pl.DataFrame, levels: int
+def test_a_null_row_with_stored_holes_keeps_the_next_rows_in_line(
+    geometries: pl.DataFrame, expected: list
 ) -> None:
-    out = _all_null(geometries).select(geo.interior(geometries.columns[0]))
+    df = _null_at(geometries, 0)
+    assert _stored_values(df) == _stored_values(geometries)
 
-    level = out.to_series().ext.storage().to_arrow()
-    assert level.null_count == 2
-    for _ in range(levels):
-        level = level.values
-    assert len(level) == 0
+    assert _interiors(df) == expected
 
 
 def test_multipolygon_rows_line_up_across_chunks_and_slices() -> None:
