@@ -8,10 +8,10 @@ use polars_arrow::array::BooleanArray;
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
 
-use super::concatenated::{concatenate_parts_onto_geometry, Built};
 use super::coordinate_selection::{which_are_not_selected, CoordinateSelection, NonFinite};
 use super::is_empty::{line_strings_are_empty, polygons_are_empty};
 use crate::inner_nulls::MaskedParts;
+use crate::utils::{concatenate_parts_onto_geometry, Built};
 
 fn keep_without_empty(keep: Option<Bitmap>, is_empty: BooleanArray) -> Option<Bitmap> {
     combine_validities_and(keep.as_ref(), Some(&!is_empty.values()))

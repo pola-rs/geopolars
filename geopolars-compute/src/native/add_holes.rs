@@ -5,9 +5,8 @@ use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::offset::Offsets;
 
-use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
-use crate::utils::offsets_of;
+use crate::utils::{concatenate_parts_onto_geometry, offsets_of, Built, Nested};
 use crate::{EmptyPolygonExterior, GeoComputeError, GeoComputeResult, OnRowError};
 
 fn null_count(validity: &Option<Bitmap>) -> usize {

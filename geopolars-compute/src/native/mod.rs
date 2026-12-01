@@ -6,7 +6,6 @@ mod affine;
 mod area;
 mod bounds;
 mod centroid;
-mod concatenated;
 mod coordinate_selection;
 mod count_coordinates;
 pub mod distance;
