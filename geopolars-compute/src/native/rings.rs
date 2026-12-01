@@ -22,34 +22,11 @@ use polars_arrow::bitmap::Bitmap;
 
 use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
-use crate::utils::{copy_ranges, offsets_of};
+use crate::utils::{copy_ranges, copy_ring_runs, offsets_of};
 
 #[inline(always)]
 fn interior_of(rings: Range<usize>) -> Range<usize> {
     (rings.start + 1).min(rings.end)..rings.end
-}
-
-/// The rings every row of `array` keeps.
-#[inline(always)]
-fn kept_rings_of_polygons(
-    array: &Untrimmed<PolygonArray>,
-    keep: impl Fn(Range<usize>) -> Range<usize> + Copy + 'static,
-) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
-    let rows = array.rows();
-    (0..rows.len()).map(move |i| keep(rows.range(i)))
-}
-
-/// The rings every polygon of the rows of `array` keeps.
-#[inline(always)]
-fn kept_rings_of_multi_polygons(
-    array: &Untrimmed<MultiPolygonArray>,
-    keep: impl Fn(Range<usize>) -> Range<usize> + Copy + 'static,
-) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
-    let polygons = array.polygons();
-    array
-        .rows()
-        .span(0..array.rows().len())
-        .map(move |j| keep(polygons.range(j)))
 }
 
 /// Whether each of the `polygons` of `rings_per_polygon` has at most one ring,
@@ -96,26 +73,20 @@ fn exteriors(
     LineStringArray::from_parts(List::from_offsets(offsets, validity), coords)
 }
 
-/// One multilinestring per item of `kept`,
-/// with its row null where `validity` says.
 #[inline(always)]
 fn interiors(
     rings: &ValidList,
     coords: &ValidCoords,
-    kept: impl Iterator<Item = Range<usize>> + Clone,
-    validity: Option<Bitmap>,
+    kept_rings: impl Iterator<Item = Range<usize>> + Clone,
+    output_validity: Option<Bitmap>,
 ) -> MultiLineStringArray {
-    let ring_lengths = kept
-        .clone()
-        .flat_map(|kept| kept.map(|ring| rings.range(ring).len()));
-    let ring_offsets = offsets_of(ring_lengths);
-    let len = *ring_offsets.last() as usize;
+    // The slices of neighbouring polygons are not merged,
+    // as the next polygon's exterior almost always lies between them.
+    let (polygon_offsets, ring_offsets, coords) = copy_ring_runs(rings, coords, kept_rings);
     MultiLineStringArray::from_parts(
-        List::from_offsets(offsets_of(kept.clone().map(|kept| kept.len())), validity),
-        ValidList::from_offsets(ring_offsets),
-        // Copied one slice per polygon, as in `exteriors`.
-        // Neighbouring slices are not merged, as the next polygon's exterior almost always lies between them.
-        copy_ranges(coords, kept.map(|kept| rings.span(kept)), len),
+        List::from_offsets(polygon_offsets, output_validity),
+        ring_offsets,
+        coords,
     )
 }
 
@@ -126,7 +97,7 @@ pub fn polygon_exteriors(array: &Untrimmed<PolygonArray>) -> LineStringArray {
     exteriors(
         array.rings(),
         array.coords(),
-        kept_rings_of_polygons(array, exterior_of),
+        array.rings_per_polygon().map(exterior_of),
         rows.validity().cloned(),
         shared_coords,
     )
@@ -137,24 +108,22 @@ pub fn polygon_interiors(array: &Untrimmed<PolygonArray>) -> MultiLineStringArra
     interiors(
         array.rings(),
         array.coords(),
-        kept_rings_of_polygons(array, interior_of),
+        array.rings_per_polygon().map(interior_of),
         validity,
     )
 }
 
-/// A list of linestrings per row, one per polygon.
 pub fn multi_polygon_exteriors(array: &Untrimmed<MultiPolygonArray>) -> LineStringLists {
     let rows = array.rows();
     let shared_coords = has_no_holes(array.polygons(), rows.span(0..rows.len()))
         .then(|| array.rows_vertices(0..rows.len()));
-    let kept = kept_rings_of_multi_polygons(array, exterior_of);
+    let kept = array.rings_per_polygon().map(exterior_of);
     let parts = exteriors(array.rings(), array.coords(), kept, None, shared_coords);
     LineStringLists::from_parts(rows.rebased(), parts)
 }
 
-/// A list of multilinestrings per row, one per polygon.
 pub fn multi_polygon_interiors(array: &Untrimmed<MultiPolygonArray>) -> MultiLineStringLists {
-    let kept = kept_rings_of_multi_polygons(array, interior_of);
+    let kept = array.rings_per_polygon().map(interior_of);
     let parts = interiors(array.rings(), array.coords(), kept, None);
     MultiLineStringLists::from_parts(array.rows().rebased(), parts)
 }

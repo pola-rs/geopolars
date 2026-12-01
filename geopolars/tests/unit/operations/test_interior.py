@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import polars as pl
+import pyarrow as pa
 import pytest
 
 from geopolars import geo
@@ -134,6 +135,31 @@ def test_a_null_multipolygon_leaves_no_null_inside_the_interiors() -> None:
     for _ in ("multilinestrings", "linestrings", "coordinates"):
         level = level.values
         assert level.null_count == 0
+
+
+@pytest.mark.parametrize(
+    ("geometries", "expected"),
+    [
+        (_polygons([_OUTER, _HOLE], [_OUTER, _OTHER_HOLE]), [None, [_OTHER_HOLE]]),
+        (
+            _multipolygons([[_OUTER, _HOLE]], [[_OUTER, _OTHER_HOLE]]),
+            [None, [[_OTHER_HOLE]]],
+        ),
+    ],
+    ids=["polygon", "multipolygon"],
+)
+def test_a_null_row_with_stored_holes_keeps_the_next_rows_in_line(
+    geometries: pl.DataFrame, expected: list
+) -> None:
+    column = geometries.to_series()
+    stored = column.ext.storage().to_arrow()
+    # Masks the first row as null, keeping the geometry stored under it.
+    mask = pa.array([True, False])
+    masked = pa.LargeListArray.from_arrays(stored.offsets, stored.values, mask=mask)
+    df = pl.DataFrame(pl.Series(column.name, masked).ext.to(column.dtype))
+    assert len(df.to_series().ext.storage().to_arrow().values) == len(stored.values)
+
+    assert _interiors(df) == expected
 
 
 def test_multipolygon_rows_line_up_across_chunks_and_slices() -> None:

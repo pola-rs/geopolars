@@ -52,6 +52,7 @@ def _build_chunked_points(name: str) -> pl.Series:
         geo.count_coordinates,
         geo.reverse,
         geo.exterior,
+        geo.interior,
         geo.bounds,
     ],
 )

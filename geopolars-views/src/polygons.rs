@@ -124,6 +124,13 @@ impl PolygonArray {
     pub fn rows_vertices(&self, rows: Range<usize>) -> Range<usize> {
         self.rings.span(self.rows.span(rows))
     }
+
+    // TODO: Rename to something like `ring_ranges`
+    /// Gives the range of rings for each polygon (row), null or not.
+    #[inline(always)]
+    pub fn rings_per_polygon(&self) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
+        self.rows.ignoring_validity().ranges()
+    }
 }
 
 /// One multipolygon: a run of polygons.
@@ -230,5 +237,14 @@ impl MultiPolygonArray {
     #[inline(always)]
     pub fn rows_vertices(&self, rows: Range<usize>) -> Range<usize> {
         self.rings.span(self.polygons.span(self.rows.span(rows)))
+    }
+
+    /// Gives the range of rings for each polygon in the rows,
+    /// so an [`Untrimmed`](crate::Untrimmed) view can skip the polygons outside its rows.
+    #[inline(always)]
+    pub fn rings_per_polygon(&self) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
+        self.rows
+            .span(0..self.rows.len())
+            .map(move |j| self.polygons.range(j))
     }
 }

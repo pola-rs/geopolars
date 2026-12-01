@@ -130,6 +130,11 @@ impl Untrimmed<PolygonArray> {
         self.0.rows_vertices(rows)
     }
 
+    #[inline(always)]
+    pub fn rings_per_polygon(&self) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
+        self.0.rings_per_polygon()
+    }
+
     /// See [`Untrimmed::<LineStringArray>::trimmed`].
     pub fn trimmed(self) -> PolygonArray {
         let array = self.0;
@@ -227,6 +232,11 @@ impl Untrimmed<MultiPolygonArray> {
     #[inline(always)]
     pub fn rows_vertices(&self, rows: Range<usize>) -> Range<usize> {
         self.0.rows_vertices(rows)
+    }
+
+    #[inline(always)]
+    pub fn rings_per_polygon(&self) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
+        self.0.rings_per_polygon()
     }
 
     /// See [`Untrimmed::<LineStringArray>::trimmed`].
