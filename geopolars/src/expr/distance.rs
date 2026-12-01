@@ -108,25 +108,33 @@ impl CheckedMethod {
     }
 
     /// Measures one chunk with `planar`, or with `geodesic` where [CheckedMethod] says.
+    /// `"strict"` measures the chunk again with `locating` to name the coordinate in its error.
     pub(crate) fn measure_chunk<A>(
         &self,
-        planar: impl FnOnce(&CheckedPlanar) -> PolarsResult<A>,
+        planar: impl FnOnce(&CheckedPlanar<false>) -> PolarsResult<A>,
+        locating: impl FnOnce(&CheckedPlanar<true>) -> PolarsResult<A>,
         geodesic: impl FnOnce(&GeodesicMetric) -> PolarsResult<A>,
     ) -> PolarsResult<A> {
         let checked = CheckedPlanar::new(self.region);
         let measured = planar(&checked)?;
-        let Some((x, y)) = checked.first_outside() else {
+        if !checked.is_any_outside() {
             return Ok(measured);
-        };
+        }
         if self.adaptive {
             return geodesic(&*geodesic_metric(&self.crs)?);
         }
+        let located = CheckedPlanar::new(self.region);
+        locating(&located)?;
+        let coordinate = match located.first_outside() {
+            Some((x, y)) => format!("the coordinate ({x}, {y})"),
+            None => "a coordinate".to_owned(),
+        };
         let measuring = match self.measuring {
             Measuring::Lengths => "lengths",
             Measuring::Areas => "areas",
         };
         polars_bail!(
-            ComputeError: "the coordinate ({x}, {y}) lies outside the region where {} measures {measuring} \
+            ComputeError: "{coordinate} lies outside the region where {} measures {measuring} \
             on its plane to within {}%, or outside its area of use; \
             pass `distance_method=\"adaptive\"` to measure such chunks along the ellipsoid instead, \
             `\"geodesic\"` to measure everything along it, or `\"planar\"` to measure on the plane anyway",
@@ -267,6 +275,7 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
             measure(inputs, |pair| {
                 checked.measure_chunk(
                     |planar| pair.distances(planar),
+                    |locating| pair.distances(locating),
                     |geodesic| pair.distances(geodesic),
                 )
             })

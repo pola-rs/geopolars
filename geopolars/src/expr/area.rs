@@ -67,6 +67,7 @@ fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
             measure(&inputs[0], |chunk, kind| {
                 checked.measure_chunk(
                     |planar| areas_with(planar, chunk, kind, &kwargs),
+                    |locating| areas_with(locating, chunk, kind, &kwargs),
                     |geodesic| areas_with(geodesic, chunk, kind, &kwargs),
                 )
             })

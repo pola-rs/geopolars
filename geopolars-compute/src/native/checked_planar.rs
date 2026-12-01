@@ -12,50 +12,49 @@ use super::coordinate_selection::{first_outside, is_outside};
 use super::{AreaMetric, Bounds, DistanceMetric, LengthMetric};
 use crate::{BaseMetric, Planar};
 
-/// [Planar], which also notes the first vertex it measures outside a region.
+/// [Planar], which also notes whether it measures a vertex outside a region.
 /// A null row is never measured, so it is never checked either.
+/// Only `LOCATE=true` also notes the first such vertex, which costs a branch per vertex.
 ///
-/// Make a new one for every chunk, so that [first_outside](Self::first_outside) only covers that chunk.
-pub struct CheckedPlanar {
+/// Make a new one for every chunk, so that it only covers that chunk.
+pub struct CheckedPlanar<const LOCATE: bool> {
     region: Bounds,
+    any_outside: Cell<bool>,
     first_outside: Cell<Option<(f64, f64)>>,
 }
 
-impl BaseMetric for CheckedPlanar {}
+impl<const LOCATE: bool> BaseMetric for CheckedPlanar<LOCATE> {}
 
-impl CheckedPlanar {
+impl<const LOCATE: bool> CheckedPlanar<LOCATE> {
     pub fn new(region: Bounds) -> Self {
         Self {
             region,
+            any_outside: Cell::new(false),
             first_outside: Cell::new(None),
         }
     }
 
-    /// The first `x` and `y` measured outside the region, if any. A NaN never lies outside it.
+    /// Whether any `x` and `y` measured lie outside the region. A NaN never lies outside it.
+    pub fn is_any_outside(&self) -> bool {
+        self.any_outside.get()
+    }
+
+    /// The first `x` and `y` measured outside the region. Always `None` if `LOCATE=false`.
     pub fn first_outside(&self) -> Option<(f64, f64)> {
         self.first_outside.get()
     }
 
-    #[cold]
-    #[inline(never)]
-    fn note_outside(&self, x: f64, y: f64) {
-        if self.first_outside.get().is_none() {
-            self.first_outside.set(Some((x, y)));
-        }
-    }
-
-    #[cold]
-    #[inline(never)]
-    fn note_ring_outside(&self, ring: &ScalarLineString) {
-        let x = &ring.coords.x()[ring.vertices.clone()];
-        let y = &ring.coords.y()[ring.vertices.clone()];
-        if let Some((x, y)) = first_outside(&self.region, x, y) {
-            self.note_outside(x, y);
+    #[inline(always)]
+    fn note_if_outside(&self, outside: bool, locate: impl FnOnce() -> Option<(f64, f64)>) {
+        // A plain OR, so that the measuring loop has no branch unless `LOCATE=true`.
+        self.any_outside.set(self.any_outside.get() | outside);
+        if LOCATE && outside && self.first_outside.get().is_none() {
+            self.first_outside.set(locate());
         }
     }
 }
 
-impl DistanceMetric for CheckedPlanar {
+impl<const LOCATE: bool> DistanceMetric for CheckedPlanar<LOCATE> {
     type Vertex = [f64; 3];
     type Error = Infallible;
     // A null slot can hold anything, including a coordinate outside the region.
@@ -64,9 +63,7 @@ impl DistanceMetric for CheckedPlanar {
     #[inline(always)]
     fn vertex(&self, position: [f64; 3]) -> Result<[f64; 3], Infallible> {
         let [x, y, _] = position;
-        if is_outside(&self.region, x, y) {
-            self.note_outside(x, y);
-        }
+        self.note_if_outside(is_outside(&self.region, x, y), || Some((x, y)));
         Ok(position)
     }
 
@@ -76,9 +73,9 @@ impl DistanceMetric for CheckedPlanar {
     }
 }
 
-impl LengthMetric for CheckedPlanar {}
+impl<const LOCATE: bool> LengthMetric for CheckedPlanar<LOCATE> {}
 
-impl AreaMetric for CheckedPlanar {
+impl<const LOCATE: bool> AreaMetric for CheckedPlanar<LOCATE> {
     type Error = Infallible;
     type Chunk = ();
     const CHECKS_COORDS_EARLY: bool = false;
@@ -98,9 +95,11 @@ impl AreaMetric for CheckedPlanar {
     #[inline(always)]
     fn ring_area(&self, _chunk: &(), ring: &ScalarLineString) -> f64 {
         let (twice_signed, outside) = twice_signed_area_checking::<true>(ring, &self.region);
-        if outside {
-            self.note_ring_outside(ring);
-        }
+        self.note_if_outside(outside, || {
+            let x = &ring.coords.x()[ring.vertices.clone()];
+            let y = &ring.coords.y()[ring.vertices.clone()];
+            first_outside(&self.region, x, y)
+        });
         twice_signed.abs() / 2.0
     }
 }

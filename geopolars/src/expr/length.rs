@@ -72,6 +72,7 @@ fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
             measure(&inputs[0], |chunk, kind| {
                 checked.measure_chunk(
                     |planar| lengths(chunk, kind, planar, ignore_nan),
+                    |locating| lengths(chunk, kind, locating, ignore_nan),
                     |geodesic| lengths(chunk, kind, geodesic, ignore_nan),
                 )
             })
