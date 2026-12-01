@@ -21,7 +21,6 @@ use geopolars_views::{
 };
 use polars_arrow::bitmap::Bitmap;
 
-use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
 use crate::utils::{copy_ranges, copy_ring_runs, offsets_of};
 
@@ -234,24 +233,4 @@ pub fn close_open_lines<const Z: bool>(
         closed.coords,
     );
     MaskedParts { view, keep }
-}
-
-/// Appends the linestrings of `holes` to the polygon on the same row of `polygons`, as holes.
-/// Only the linestrings set in the mask of `holes` are added.
-///
-/// `polygons` and `holes` must have the same length and dimension.
-/// `output_validity` must mark every null row of `polygons` as null.
-pub fn polygons_with_added_holes(
-    polygons: &PolygonArray,
-    holes: Option<&MaskedParts<MultiLineStringArray>>,
-    output_validity: Option<Bitmap>,
-) -> PolygonArray {
-    let keep = holes.and_then(|holes| holes.keep.as_ref());
-    let holes = holes.map(|holes| Nested::from(&holes.view));
-    let Built {
-        rows,
-        levels: [rings],
-        coords,
-    } = concatenate_parts_onto_geometry(polygons.into(), None, holes, keep, output_validity);
-    PolygonArray::from_parts(rows, rings, coords)
 }

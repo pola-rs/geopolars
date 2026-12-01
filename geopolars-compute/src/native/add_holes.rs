@@ -5,7 +5,7 @@ use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::offset::Offsets;
 
-use super::rings::polygons_with_added_holes;
+use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
 use crate::utils::offsets_of;
 use crate::{EmptyPolygonExterior, GeoComputeError, GeoComputeResult, OnRowError};
@@ -58,6 +58,26 @@ pub fn holes_added_to_polygons(
         Some(&holes),
         output_validity,
     ))
+}
+
+/// Appends the linestrings of `holes` to the polygon on the same row of `polygons`, as holes.
+/// Only the linestrings set in the mask of `holes` are added.
+///
+/// `polygons` and `holes` must have the same length and dimension.
+/// `output_validity` must mark every null row of `polygons` as null.
+pub fn polygons_with_added_holes(
+    polygons: &PolygonArray,
+    holes: Option<&MaskedParts<MultiLineStringArray>>,
+    output_validity: Option<Bitmap>,
+) -> PolygonArray {
+    let keep = holes.and_then(|holes| holes.keep.as_ref());
+    let holes = holes.map(|holes| Nested::from(&holes.view));
+    let Built {
+        rows,
+        levels: [rings],
+        coords,
+    } = concatenate_parts_onto_geometry(polygons.into(), None, holes, keep, output_validity);
+    PolygonArray::from_parts(rows, rings, coords)
 }
 
 /// Gives an empty exterior to each polygon without rings that is set in `marked`,

@@ -29,7 +29,7 @@ mod selected_coords;
 mod snap_to_grid;
 mod sort_parts;
 
-pub use add_holes::holes_added_to_polygons;
+pub use add_holes::{holes_added_to_polygons, polygons_with_added_holes};
 pub use add_parts::{
     multi_line_strings_with_added_parts, multi_points_with_added_parts,
     multi_polygons_with_added_parts, WithoutEmptyParts,
@@ -103,7 +103,7 @@ pub use reverse::{
 };
 pub use rings::{
     close_open_lines, close_open_rings, multi_polygon_exteriors, multi_polygon_interiors,
-    polygon_exteriors, polygon_interiors, polygons_with_added_holes,
+    polygon_exteriors, polygon_interiors,
 };
 pub use selected_coords::{
     line_strings_with_selected, multi_line_strings_with_selected, multi_points_with_selected,
