@@ -42,8 +42,9 @@ pub fn holes_added_to_polygons(
         EmptyPolygonExterior::Keep => {
             // A polygon without rings would take its first hole as its exterior.
             if room.unset_bits() > 0 {
-                with_empty_exteriors =
-                    Some(holes_added_to_polygons_with_empty_exteriors(polygons, &!&room));
+                with_empty_exteriors = Some(holes_added_to_polygons_with_empty_exteriors(
+                    polygons, &!&room,
+                ));
             }
             (holes, output_validity)
         }

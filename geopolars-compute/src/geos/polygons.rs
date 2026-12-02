@@ -19,11 +19,13 @@ use geos::{Geom, Geometry, GeometryTypes};
 use polars_arrow::bitmap::Bitmap;
 
 use super::{
-    axes, coord_seq, reversed_rings, rows_to_geos, target_orientation, wrong_kind, Axes,
-    CoordsBuilder, GeometryOrientation, GeosGeometries, GeosRow, OffsetsBuilder, Orientation,
-    ToGeos, ToGeosRows, ValidityBuilder,
+    axes, coord_seq, reversed_rings, rows_to_geos, wrong_kind, Axes, CoordsBuilder, GeosGeometries,
+    GeosRow, OffsetsBuilder, ToGeos, ToGeosRows, ValidityBuilder,
 };
-use crate::{EarlyCoordCheck, GeoComputeResult, NewHoles, NewRingOrientation, OnRowError};
+use crate::{
+    EarlyCoordCheck, GeoComputeResult, GeometryOrientation, NewHoles, NewRingOrientation,
+    OnRowError, Orientation,
+};
 
 impl ToGeos for ScalarPolygon<'_> {
     type Geos = Geometry;
@@ -57,7 +59,7 @@ impl ToGeosRows for PolygonArray {
         Ok(GeosGeometries {
             geometries,
             size_hint,
-            orientation: GeometryOrientation::UNKNOWN,
+            orientation: None,
         })
     }
 }
@@ -99,7 +101,7 @@ impl ToGeosRows for MultiPolygonArray {
         Ok(GeosGeometries {
             geometries,
             size_hint,
-            orientation: GeometryOrientation::UNKNOWN,
+            orientation: None,
         })
     }
 }
@@ -171,12 +173,12 @@ impl GeosGeometries {
         new_ring_orientation: NewRingOrientation,
         new_holes: NewHoles,
     ) -> GeoComputeResult<PolygonArray> {
-        let Some(target) = target_orientation(new_ring_orientation, new_holes) else {
+        let Some(target) = new_ring_orientation.target(new_holes) else {
             return with_const_flags!(
                 Z = z;
                 into_polygon_array_with::<Z, false, false, false>(
                     self,
-                    GeometryOrientation::UNKNOWN,
+                    None,
                     on_row_error,
                 )
             );
@@ -187,7 +189,7 @@ impl GeosGeometries {
             Z = z, REVERSED_EXTERIOR = exterior, REVERSED_HOLES = holes;
             into_polygon_array_with::<Z, REVERSED_EXTERIOR, REVERSED_HOLES, true>(
                 self,
-                target,
+                Some(target),
                 on_row_error,
             )
         )
@@ -204,12 +206,12 @@ impl GeosGeometries {
         new_ring_orientation: NewRingOrientation,
         new_holes: NewHoles,
     ) -> GeoComputeResult<MultiPolygonArray> {
-        let Some(target) = target_orientation(new_ring_orientation, new_holes) else {
+        let Some(target) = new_ring_orientation.target(new_holes) else {
             return with_const_flags!(
                 Z = z;
                 into_multi_polygon_array_with::<Z, false, false, false>(
                     self,
-                    GeometryOrientation::UNKNOWN,
+                    None,
                     on_row_error,
                 )
             );
@@ -220,15 +222,14 @@ impl GeosGeometries {
             Z = z, REVERSED_EXTERIOR = exterior, REVERSED_HOLES = holes;
             into_multi_polygon_array_with::<Z, REVERSED_EXTERIOR, REVERSED_HOLES, true>(
                 self,
-                target,
+                Some(target),
                 on_row_error,
             )
         )
     }
 
     fn flag_every_row_if_unknown(&mut self) {
-        let GeometryOrientation { outer, holes } = self.orientation;
-        if outer != Orientation::Unknown && holes != Orientation::Unknown {
+        if self.orientation.is_some() {
             return;
         }
         for row in &mut self.geometries {
@@ -251,7 +252,7 @@ fn into_multi_polygon_array_with<
     const CHECK_FLAGGED_ORIENTATION: bool,
 >(
     geometries: GeosGeometries,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
     on_row_error: OnRowError,
 ) -> GeoComputeResult<MultiPolygonArray> {
     let GeosGeometries {
@@ -313,7 +314,7 @@ fn into_polygon_array_with<
     const CHECK_FLAGGED_ORIENTATION: bool,
 >(
     geometries: GeosGeometries,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
     on_row_error: OnRowError,
 ) -> GeoComputeResult<PolygonArray> {
     let GeosGeometries {
@@ -376,7 +377,7 @@ fn push_multi_polygon<
     rings: &mut OffsetsBuilder,
     polygons: &mut OffsetsBuilder,
     geometry: &Geometry,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
     on_row_error: OnRowError,
 ) -> GeoComputeResult<bool> {
     match geometry.geometry_type()? {
@@ -414,7 +415,7 @@ fn push_polygon<
     coords: &mut CoordsBuilder,
     rings: &mut OffsetsBuilder,
     geometry: &Geometry,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
     on_row_error: OnRowError,
 ) -> GeoComputeResult<bool> {
     match geometry.geometry_type()? {
@@ -442,7 +443,7 @@ fn push_rings<
     coords: &mut CoordsBuilder,
     rings: &mut OffsetsBuilder,
     polygon: &impl Geom,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
 ) -> GeoComputeResult<()> {
     // GEOS gives an empty polygon an empty exterior.
     // We would store that as a ring without vertices.
@@ -450,11 +451,15 @@ fn push_rings<
         return Ok(());
     }
     let exterior = polygon.get_exterior_ring()?;
-    push_ring::<Z, REVERSED_EXTERIOR, CHECK_ORIENTATION>(coords, &exterior, target.outer)?;
+    push_ring::<Z, REVERSED_EXTERIOR, CHECK_ORIENTATION>(
+        coords,
+        &exterior,
+        target.map(|t| t.outer),
+    )?;
     rings.push(coords.len());
     for n in 0..polygon.get_num_interior_rings()? {
         let hole = polygon.get_interior_ring_n(n)?;
-        push_ring::<Z, REVERSED_HOLES, CHECK_ORIENTATION>(coords, &hole, target.holes)?;
+        push_ring::<Z, REVERSED_HOLES, CHECK_ORIENTATION>(coords, &hole, target.map(|t| t.holes))?;
         rings.push(coords.len());
     }
     Ok(())
@@ -464,7 +469,7 @@ fn push_rings<
 fn push_ring<const Z: bool, const REVERSED: bool, const CHECK_ORIENTATION: bool>(
     coords: &mut CoordsBuilder,
     ring: &impl Geom,
-    target: Orientation,
+    target: Option<Orientation>,
 ) -> GeoComputeResult<()> {
     if CHECK_ORIENTATION {
         coords.push_running::<Z>(ring, target)

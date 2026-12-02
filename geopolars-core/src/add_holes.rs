@@ -1,6 +1,7 @@
 use geopolars_compute::native::{close_open_lines, holes_added_to_polygons, orient_lines};
 use geopolars_compute::{
     with_const_flags, EmptyPolygonExterior, NewHoles, NewRingOrientation, NullParts, OnRowError,
+    Orientation,
 };
 use geopolars_views::{downcast, GeometryArray, PolygonArray};
 use polars_arrow::array::Array;
@@ -33,13 +34,8 @@ pub fn add_holes(
         holes = with_const_flags!(Z = z; close_open_lines::<Z>(holes, snap_z, snap_m));
     }
     // After closing, as the direction of a ring is only known once it is closed.
-    let holes_cw = match (new_ring_orientation, new_holes) {
-        (NewRingOrientation::Keep, _) => None,
-        (NewRingOrientation::Ccw, NewHoles::Opposite)
-        | (NewRingOrientation::Cw, NewHoles::Same) => Some(true),
-        _ => Some(false),
-    };
-    if let Some(cw) = holes_cw {
+    if let Some(target) = new_ring_orientation.target(new_holes) {
+        let cw = target.holes == Orientation::Cw;
         holes = with_const_flags!(CW = cw; orient_lines::<CW>(holes));
     }
     let validity = rows_validity(&polygons.rows, holes.rows(), null_parts);

@@ -7,11 +7,10 @@ use geos::{BufferParams, Geom, Geometry, GeometryTypes};
 pub use geos::{CapStyle, JoinStyle};
 use polars_arrow::array::PrimitiveArray;
 
-use super::{
-    unless_split, validity_with_distances, GeometryOrientation, GeosGeometries, GeosRow, ToGeosRows,
-};
+use super::{unless_split, validity_with_distances, GeosGeometries, GeosRow, ToGeosRows};
 use crate::{
-    EarlyCoordCheck, GeoComputeError, GeoComputeResult, NewHoles, NewRingOrientation, OnRowError,
+    EarlyCoordCheck, GeoComputeError, GeoComputeResult, GeometryOrientation, NewHoles,
+    NewRingOrientation, OnRowError,
 };
 
 /// How far away is the buffer?
@@ -120,7 +119,7 @@ fn buffer_via_geos(
         geometries,
         distance,
         // GEOS builds every ring of a buffer anew, whatever way the input's rings run.
-        GeometryOrientation::GEOS_BUILT,
+        Some(GeometryOrientation::GEOS_BUILT),
         on_row_error,
         |distance| geos_distance(distance, style.side),
         |input, distance| {
@@ -142,7 +141,7 @@ fn buffer_via_geos(
 pub(super) fn by_distance_via_geos(
     mut geometries: GeosGeometries,
     distance: BufferDistance,
-    orientation: GeometryOrientation,
+    orientation: Option<GeometryOrientation>,
     on_row_error: OnRowError,
     geos_distance: impl Fn(f64) -> GeoComputeResult<f64>,
     op: impl Fn(&Geometry, f64) -> GeoComputeResult<Geometry>,

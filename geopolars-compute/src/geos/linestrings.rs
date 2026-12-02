@@ -14,8 +14,8 @@ use geos::{Geom, Geometry, GeometryTypes};
 use polars_arrow::bitmap::Bitmap;
 
 use super::{
-    axes, coord_seq, rows_to_geos, wrong_kind, Axes, CoordsBuilder, GeometryOrientation,
-    GeosGeometries, GeosRow, OffsetsBuilder, ToGeos, ToGeosRows, ValidityBuilder,
+    axes, coord_seq, rows_to_geos, wrong_kind, Axes, CoordsBuilder, GeosGeometries, GeosRow,
+    OffsetsBuilder, ToGeos, ToGeosRows, ValidityBuilder,
 };
 use crate::{EarlyCoordCheck, GeoComputeResult, OnRowError};
 
@@ -51,7 +51,7 @@ impl ToGeosRows for LineStringArray {
         Ok(GeosGeometries {
             geometries,
             size_hint,
-            orientation: GeometryOrientation::UNKNOWN,
+            orientation: None,
         })
     }
 }
@@ -102,7 +102,7 @@ pub(super) fn multi_line_strings_to_geos_rows(
     Ok(GeosGeometries {
         geometries,
         size_hint,
-        orientation: GeometryOrientation::UNKNOWN,
+        orientation: None,
     })
 }
 

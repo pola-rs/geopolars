@@ -58,7 +58,7 @@ fn simplify_via_geos_with<const PRESERVE_TOPOLOGY: bool>(
     on_row_error: OnRowError,
 ) -> GeoComputeResult<()> {
     // Both simplifiers keep the rings of the input, whose orientation is unknown.
-    geometries.replace_geometries(GeometryOrientation::UNKNOWN, on_row_error, |_, input| {
+    geometries.replace_geometries(None, on_row_error, |_, input| {
         … // GEOS on `input`
     })
 }
@@ -192,7 +192,7 @@ without its rings being checked.
 A row that may run otherwise, such as one passed through unchanged, must therefore have the flag.
 The rings of a row with the flag are checked when they are copied out of GEOS,
 and only reversed where needed.
-In a column whose `orientation` is even partly `Unknown`, every row is checked this way.
+In a column whose `orientation` is unknown (`None`), every row is checked this way.
 With `new_ring_orientation="keep"`, you indicate that you don't care about the orientation.
 This bypasses checking and reversing, which is faster.
 
