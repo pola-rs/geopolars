@@ -116,18 +116,18 @@ def area(
     ===================  ========================================  ==========================
     `"planar"`           shoelace formula                          coordinate units²
     `"geodesic"`         along the CRS's ellipsoid                 CRS units², m² for degrees
-    `"auto"`             planar if projected, else geodesic        CRS units², m² for degrees
+    `"auto"`             either of the above (see below)           as the one it picks
     ===================  ========================================  ==========================
 
 
-    **Planar** measures the area straight from the coordinates.
-    Does not need to do any projection, which makes it very fast.
-    It does not need to check the CRS at all, unless `distortion` or `on_out_of_bounds` asks for a check.
-    This does mean its area is only right in an equal-area CRS.
-    In any other projected CRS (a UTM zone included),
-    the error depends on the projection area distortion.
+    **Planar** measures the area straight from the coordinates, without any projection,
+    which makes it very fast.
+    Its area is only exact in an equal-area CRS.
+    In any other projected CRS (a UTM zone included), it is off by as much as the CRS distorts areas.
+    The default `distortion="error"` keeps that within 0.5% (see below).
+    Planar only asks PROJ about the CRS for that check, and for the bounds check of `on_out_of_bounds`.
     In a geographic CRS, the coordinates are longitude/latitude,
-    which means that the planar area gives a value in square degrees.
+    so the planar area would be in square degrees.
     For most use cases, this is probably not what you want.
     The default `distortion="error"` therefore refuses such a CRS while the plan is built, as does `"null"`.
     Pass `distortion="ignore"` to get square degrees anyway.

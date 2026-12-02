@@ -201,10 +201,12 @@ so an area-like measurement in one is never checked.
 A CRS written without an area of use, as in WKT1 or a PROJ string,
 takes one as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
 Some have none to take, such as `+proj=merc +lon_0=10` or a projection made for the data at hand.
-`"error"` and `"null"` refuse such a CRS at plan time,
-as it does a CRS that is not accurate anywhere in its area of use, such as Web Mercator,
-and a CRS that is not projected, such as longitude/latitude, whose plane is in degrees.
-Pass `distance_method="geodesic"` for such a CRS,
+`"error"` and `"null"` refuse such a CRS at plan time.
+They also refuse a CRS that is not accurate anywhere in its area of use, such as Web Mercator.
+A CRS that is not projected, such as longitude/latitude, has its plane in degrees.
+`distance_method="auto"` therefore measures it along the ellipsoid,
+and `"error"` and `"null"` refuse `distance_method="planar"` in it.
+Pass `distance_method="geodesic"` for a CRS they refuse,
 or `distortion="ignore"` if you know the plane is accurate enough where your data lies.
 
 .. _arg-allow_geographic:

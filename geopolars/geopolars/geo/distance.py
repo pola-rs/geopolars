@@ -87,7 +87,7 @@ def distance(
     =================  ========================================  ========================
     `"planar"`         Pythagorean                               coordinate units
     `"geodesic"`       along the CRS's ellipsoid                 CRS units, m for degrees
-    `"auto"`           planar if projected, else geodesic        CRS units, m for degrees
+    `"auto"`           either of the above (see below)           as the one it picks
     =================  ========================================  ========================
 
     {distance_method_default}

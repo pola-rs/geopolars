@@ -226,7 +226,8 @@ On the plane of a CRS, `distortion` checks for a coordinate
 where the CRS does not keep {measured} within {tolerance}.
 The default, `distortion="error"`, fails such a row (see `on_row_error`),
 and `distortion="null"` makes it null, whatever `on_row_error` says.
-Both refuse a CRS that keeps them nowhere while the plan is built.
+While the plan is built, both refuse a CRS that keeps them nowhere,
+and a CRS for which PROJ knows no area of use to check against.
 Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead,
 or `distortion="ignore"` to measure it on the plane anyway.
 It has no effect along the ellipsoid, nor without a CRS, as there is nothing to check against.

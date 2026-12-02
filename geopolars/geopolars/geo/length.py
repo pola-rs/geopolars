@@ -76,7 +76,7 @@ def _length(
     )
 
 
-@doc()
+@doc(measured="lengths", tolerance="0.5%")
 def length(
     geometry: IntoExprColumn,
     *,
@@ -87,7 +87,11 @@ def length(
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
-    For details on `distance_method` and `distortion`, see the description in `distance`.
+    `"planar"` and `"geodesic"` measure every segment as `distance` measures two points.
+
+    {distance_method_default}
+
+    {distortion}
 
     A multilinestring gets the sum of the lengths of its parts.
     For a line with a `z`, every segment counts its difference in height too
