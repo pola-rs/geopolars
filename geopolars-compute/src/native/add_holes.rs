@@ -61,7 +61,8 @@ pub fn holes_added_to_polygons(
             (holes, with_room)
         }
     };
-    // After the mode, so that only the holes a polygon gets are checked.
+    // After the mode, as `"empty"` drops the holes of a polygon with an empty exterior,
+    // and those must not null it.
     let z = holes.view.coords.dim().has_z();
     let are_rings = with_const_flags!(Z = z; kept_lines_are_rings_or_empty::<Z>(&holes));
     let output_validity = combine_validities_and(output_validity.as_ref(), Some(&are_rings));

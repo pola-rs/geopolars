@@ -323,8 +323,11 @@ What counts as a new ring:
 
 This complements the `new_ring_orientation` argument,
 so it only affects newly transformed/built/converted rings.
-If `new_holes="opposite"`, then holes are made to go the other direction from exterior rings.
+If `new_holes="opposite"`, then holes are made to go against the direction `new_ring_orientation` asks for,
+and with `new_holes="same"` along it.
 I.e. if `new_ring_orientation="ccw"`, then the holes are made to go clockwise.
+`add_holes` leaves the exterior as it is,
+so its added holes do not necessarily run against the exterior.
 
 This option does nothing if `new_ring_orientation="keep"`
 
