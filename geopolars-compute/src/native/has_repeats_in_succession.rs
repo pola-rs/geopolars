@@ -14,9 +14,9 @@
 //! It then sets `Z` and `M` to the axes that are left.
 
 use geopolars_views::{
-    is_close, is_close_abs, same_place, same_place_within, same_place_within_abs, LineStringArray,
-    List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray, PolygonArray,
-    Tolerance, ValidCoords, ValidList,
+    is_close, is_close_abs, same_place, same_place_within, same_place_within_abs, same_value,
+    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
+    PolygonArray, Tolerance, ValidCoords, ValidList,
 };
 use polars_arrow::array::BooleanArray;
 use polars_arrow::bitmap::{Bitmap, MutableBitmap};
@@ -24,7 +24,8 @@ use polars_arrow::datatypes::ArrowDataType;
 
 use crate::passing::valid_rows_passing;
 
-/// Each variant relies on the tolerance range in its doc.
+/// How close two coordinates have to be to coincide.
+/// Each variant's tolerance lies in the range its doc gives, as [Coincidence::new] ensures.
 #[derive(Debug, Clone, Copy)]
 pub enum Coincidence {
     /// At exactly the same place.
@@ -68,7 +69,7 @@ pub(super) fn coincide_exactly<const Z: bool, const M: bool>(
     same_place::<Z>(coords, i, j)
         && (!M || {
             let m = m_values(coords);
-            m[i] == m[j]
+            same_value(m[i], m[j])
         })
 }
 
@@ -82,7 +83,7 @@ pub(super) fn coincide_within_abs<const Z: bool, const M: bool>(
     same_place_within_abs::<Z>(coords, i, j, abs_tol)
         && (!M || {
             let m = m_values(coords);
-            is_close_abs(m[i], m[j], abs_tol)
+            same_value(m[i], m[j]) || is_close_abs(m[i], m[j], abs_tol)
         })
 }
 
@@ -96,7 +97,7 @@ pub(super) fn coincide_within_rel<const Z: bool, const M: bool>(
     same_place_within::<Z>(coords, i, j, tolerance)
         && (!M || {
             let m = m_values(coords);
-            is_close(m[i], m[j], tolerance)
+            same_value(m[i], m[j]) || is_close(m[i], m[j], tolerance)
         })
 }
 

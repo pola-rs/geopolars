@@ -13,17 +13,19 @@ use std::ops::Range;
 
 use geopolars_views::output::SizeHint;
 use geopolars_views::{
-    List, MultiPolygonArray, PolygonArray, ScalarMultiPolygon, ScalarPolygon, ValidList,
+    same_value, List, MultiPolygonArray, PolygonArray, ScalarMultiPolygon, ScalarPolygon, ValidList,
 };
 use geos::{Geom, Geometry, GeometryTypes};
 use polars_arrow::bitmap::Bitmap;
 
 use super::{
-    axes, coord_seq, reversed_rings, rows_to_geos, target_orientation, wrong_kind, Axes,
-    CoordsBuilder, GeometryOrientation, GeosGeometries, GeosRow, OffsetsBuilder, Orientation,
-    ToGeos, ToGeosRows, ValidityBuilder,
+    axes, coord_seq, reversed_rings, rows_to_geos, wrong_kind, Axes, CoordsBuilder, GeosGeometries,
+    GeosRow, OffsetsBuilder, ToGeos, ToGeosRows, ValidityBuilder,
 };
-use crate::{EarlyCoordCheck, GeoComputeResult, NewHoles, NewRingOrientation, OnRowError};
+use crate::{
+    EarlyCoordCheck, GeoComputeError, GeoComputeResult, GeometryOrientation, NewHoles,
+    NewRingOrientation, OnRowError, Orientation,
+};
 
 impl ToGeos for ScalarPolygon<'_> {
     type Geos = Geometry;
@@ -57,7 +59,7 @@ impl ToGeosRows for PolygonArray {
         Ok(GeosGeometries {
             geometries,
             size_hint,
-            orientation: GeometryOrientation::UNKNOWN,
+            orientation: None,
         })
     }
 }
@@ -99,7 +101,7 @@ impl ToGeosRows for MultiPolygonArray {
         Ok(GeosGeometries {
             geometries,
             size_hint,
-            orientation: GeometryOrientation::UNKNOWN,
+            orientation: None,
         })
     }
 }
@@ -136,7 +138,23 @@ pub(super) fn polygon_enclosed_by_ring_to_geos(
 
 #[inline(always)]
 fn linear_ring_to_geos(axes: &Axes, vertices: Range<usize>) -> GeoComputeResult<Geometry> {
-    Ok(Geometry::create_linear_ring(coord_seq(axes, vertices)?)?)
+    let ring = Geometry::create_linear_ring(coord_seq(axes, vertices.clone())?);
+    // The ends are only looked at once GEOS refuses the ring, keeping the check off every other ring.
+    ring.map_err(|error| match linear_ring_to_geos_nan_ends(axes, vertices) {
+        Some(position) => GeoComputeError::GeosNanRingEnds { position },
+        None => error.into(),
+    })
+}
+
+fn linear_ring_to_geos_nan_ends(axes: &Axes, vertices: Range<usize>) -> Option<(f64, f64)> {
+    if vertices.is_empty() {
+        return None;
+    }
+    let (x, y, ..) = axes;
+    let (first, last) = (vertices.start, vertices.end - 1);
+    let closed = same_value(x[first], x[last]) && same_value(y[first], y[last]);
+    let closed_for_geos = x[first] == x[last] && y[first] == y[last];
+    (closed && !closed_for_geos).then_some((x[first], y[first]))
 }
 
 /// The multipolygon of `polygons` `parts`.
@@ -171,12 +189,12 @@ impl GeosGeometries {
         new_ring_orientation: NewRingOrientation,
         new_holes: NewHoles,
     ) -> GeoComputeResult<PolygonArray> {
-        let Some(target) = target_orientation(new_ring_orientation, new_holes) else {
+        let Some(target) = new_ring_orientation.target(new_holes) else {
             return with_const_flags!(
                 Z = z;
                 into_polygon_array_with::<Z, false, false, false>(
                     self,
-                    GeometryOrientation::UNKNOWN,
+                    None,
                     on_row_error,
                 )
             );
@@ -187,15 +205,15 @@ impl GeosGeometries {
             Z = z, REVERSED_EXTERIOR = exterior, REVERSED_HOLES = holes;
             into_polygon_array_with::<Z, REVERSED_EXTERIOR, REVERSED_HOLES, true>(
                 self,
-                target,
+                Some(target),
                 on_row_error,
             )
         )
     }
 
     /// See [`GeosGeometries::into_polygon_array`].
-    /// GEOS gives a multipolygon of one part as a plain polygon.
-    /// So a polygon is read as a single part, or as none if it is empty.
+    /// As GEOS gives a multipolygon of one part as a plain polygon,
+    /// a polygon is read as a single part (or as none if it is empty).
     /// A geometry that is not a polygon or multipolygon fails the same way.
     pub fn into_multi_polygon_array(
         mut self,
@@ -204,12 +222,12 @@ impl GeosGeometries {
         new_ring_orientation: NewRingOrientation,
         new_holes: NewHoles,
     ) -> GeoComputeResult<MultiPolygonArray> {
-        let Some(target) = target_orientation(new_ring_orientation, new_holes) else {
+        let Some(target) = new_ring_orientation.target(new_holes) else {
             return with_const_flags!(
                 Z = z;
                 into_multi_polygon_array_with::<Z, false, false, false>(
                     self,
-                    GeometryOrientation::UNKNOWN,
+                    None,
                     on_row_error,
                 )
             );
@@ -220,15 +238,14 @@ impl GeosGeometries {
             Z = z, REVERSED_EXTERIOR = exterior, REVERSED_HOLES = holes;
             into_multi_polygon_array_with::<Z, REVERSED_EXTERIOR, REVERSED_HOLES, true>(
                 self,
-                target,
+                Some(target),
                 on_row_error,
             )
         )
     }
 
     fn flag_every_row_if_unknown(&mut self) {
-        let GeometryOrientation { outer, holes } = self.orientation;
-        if outer != Orientation::Unknown && holes != Orientation::Unknown {
+        if self.orientation.is_some() {
             return;
         }
         for row in &mut self.geometries {
@@ -251,7 +268,7 @@ fn into_multi_polygon_array_with<
     const CHECK_FLAGGED_ORIENTATION: bool,
 >(
     geometries: GeosGeometries,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
     on_row_error: OnRowError,
 ) -> GeoComputeResult<MultiPolygonArray> {
     let GeosGeometries {
@@ -313,7 +330,7 @@ fn into_polygon_array_with<
     const CHECK_FLAGGED_ORIENTATION: bool,
 >(
     geometries: GeosGeometries,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
     on_row_error: OnRowError,
 ) -> GeoComputeResult<PolygonArray> {
     let GeosGeometries {
@@ -376,7 +393,7 @@ fn push_multi_polygon<
     rings: &mut OffsetsBuilder,
     polygons: &mut OffsetsBuilder,
     geometry: &Geometry,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
     on_row_error: OnRowError,
 ) -> GeoComputeResult<bool> {
     match geometry.geometry_type()? {
@@ -414,7 +431,7 @@ fn push_polygon<
     coords: &mut CoordsBuilder,
     rings: &mut OffsetsBuilder,
     geometry: &Geometry,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
     on_row_error: OnRowError,
 ) -> GeoComputeResult<bool> {
     match geometry.geometry_type()? {
@@ -428,10 +445,9 @@ fn push_polygon<
     }
 }
 
-/// Appends the rings of `polygon`, each ended in `rings`.
-/// The exterior comes first, then the interiors.
-/// An empty polygon has no rings.
-/// With `CHECK_ORIENTATION=true`, each ring is copied to run as `target`, rather than reversed by `REVERSED_*`.
+/// Appends the rings of `polygon`, and none for an empty polygon.
+/// `REVERSED_EXTERIOR=true` and `REVERSED_HOLES=true` reverse the exterior and the holes.
+/// `CHECK_ORIENTATION=true` instead copies each ring to run as `target`.
 #[inline(always)]
 fn push_rings<
     const Z: bool,
@@ -440,9 +456,9 @@ fn push_rings<
     const CHECK_ORIENTATION: bool,
 >(
     coords: &mut CoordsBuilder,
-    rings: &mut OffsetsBuilder,
+    ring_offsets: &mut OffsetsBuilder,
     polygon: &impl Geom,
-    target: GeometryOrientation,
+    target: Option<GeometryOrientation>,
 ) -> GeoComputeResult<()> {
     // GEOS gives an empty polygon an empty exterior.
     // We would store that as a ring without vertices.
@@ -450,12 +466,16 @@ fn push_rings<
         return Ok(());
     }
     let exterior = polygon.get_exterior_ring()?;
-    push_ring::<Z, REVERSED_EXTERIOR, CHECK_ORIENTATION>(coords, &exterior, target.outer)?;
-    rings.push(coords.len());
+    push_ring::<Z, REVERSED_EXTERIOR, CHECK_ORIENTATION>(
+        coords,
+        &exterior,
+        target.map(|t| t.outer),
+    )?;
+    ring_offsets.push(coords.len());
     for n in 0..polygon.get_num_interior_rings()? {
         let hole = polygon.get_interior_ring_n(n)?;
-        push_ring::<Z, REVERSED_HOLES, CHECK_ORIENTATION>(coords, &hole, target.holes)?;
-        rings.push(coords.len());
+        push_ring::<Z, REVERSED_HOLES, CHECK_ORIENTATION>(coords, &hole, target.map(|t| t.holes))?;
+        ring_offsets.push(coords.len());
     }
     Ok(())
 }
@@ -464,7 +484,7 @@ fn push_rings<
 fn push_ring<const Z: bool, const REVERSED: bool, const CHECK_ORIENTATION: bool>(
     coords: &mut CoordsBuilder,
     ring: &impl Geom,
-    target: Orientation,
+    target: Option<Orientation>,
 ) -> GeoComputeResult<()> {
     if CHECK_ORIENTATION {
         coords.push_running::<Z>(ring, target)

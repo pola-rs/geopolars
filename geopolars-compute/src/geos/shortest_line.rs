@@ -7,7 +7,7 @@ use geopolars_views::{GeometryArray, LineStringArray};
 use geos::{Geom, Geometry};
 
 use super::pairs::{GeosPairs, PairOperation, WhenEmpty};
-use super::{GeometryOrientation, GeosGeometries, GeosRow, GeosRows};
+use super::{GeosGeometries, GeosRow, GeosRows};
 use crate::{EarlyCoordCheck, GeoComputeResult, OnRowError};
 
 struct ShortestLine;
@@ -63,7 +63,7 @@ fn shortest_lines_into_array(
         geometries,
         size_hint,
         // Lines have no rings.
-        orientation: GeometryOrientation::UNKNOWN,
+        orientation: None,
     }
     .into_line_string_array::<false>(on_row_error)
 }

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from polars.plugins import register_plugin_function
 
+from geopolars._docs import doc
 from geopolars._utils import LIB
 from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.geo._dispatch import on_geometry
@@ -34,12 +35,16 @@ def _is_ring(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
     )
 
 
+@doc()
 def is_ring(geometry: IntoExprColumn) -> pl.Expr:
-    """Whether a linestring is a ring: it has at least 4 vertices,
-    and its last vertex lies at exactly the same place as its first, in x, y and z.
-    A multilinestring is a ring when its parts chain into one, in their order:
-    each part ends where the next starts, and the last ends where the first starts.
-    The joined line counts each joint once.
+    """Whether a linestring is a ring.
+    A (valid) ring needs at least 4 vertices to enclose an area.
+    Its last vertex must lie exactly the same place as its first, in x, y, and z.
+    {ring_ends_nan}
+
+    A multilinestring is a ring when its consecutive parts chain into one ring.
+    Each part then ends where the next starts, and the last ends where the first starts.
+    As each joint counts once, the joined line needs at least 4 vertices.
     An empty part breaks the chain.
 
     =======================  =======

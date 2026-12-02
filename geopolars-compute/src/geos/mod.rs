@@ -91,8 +91,8 @@ use polars_arrow::offset::{Offsets, OffsetsBuffer};
 
 use crate::early_coord_check::{first_failing_xy, is_geoarrow_empty_point};
 use crate::{
-    row_or_null, EarlyCoordCheck, GeoComputeError, GeoComputeResult, NewHoles, NewRingOrientation,
-    OnRowError,
+    row_or_null, EarlyCoordCheck, GeoComputeError, GeoComputeResult, GeometryOrientation,
+    OnRowError, Orientation,
 };
 
 /// Converts a single geometry into a GEOS geometry.
@@ -199,7 +199,7 @@ impl ToGeosRows for PointArray {
                 coords: self.coords.len(),
                 parts: [0, 0],
             },
-            orientation: GeometryOrientation::UNKNOWN,
+            orientation: None,
         })
     }
 }
@@ -258,7 +258,7 @@ impl ToGeosRows for MultiPointArray {
         Ok(GeosGeometries {
             geometries,
             size_hint,
-            orientation: GeometryOrientation::UNKNOWN,
+            orientation: None,
         })
     }
 }
@@ -459,31 +459,11 @@ pub struct GeosGeometries {
     /// Sized for the deepest kind, a multipolygon:
     /// rings (or lines), then polygons.
     pub size_hint: SizeHint<2>,
-    /// Holds for every row, except one with `maybe_wrong_orientation=true`.
-    pub orientation: GeometryOrientation,
-}
-
-/// Which way the rings of a polygon run.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Orientation {
-    Cw,
-    Ccw,
-    Unknown,
-}
-
-/// Which way the exteriors and the holes of the polygons in a [`GeosGeometries`] run.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub struct GeometryOrientation {
-    pub outer: Orientation,
-    pub holes: Orientation,
+    /// Every row runs this way, except one with `maybe_wrong_orientation=true`.
+    pub orientation: Option<GeometryOrientation>,
 }
 
 impl GeometryOrientation {
-    pub const UNKNOWN: Self = Self {
-        outer: Orientation::Unknown,
-        holes: Orientation::Unknown,
-    };
-
     /// A clockwise exterior with counter-clockwise holes, as GEOS gives most rings it builds itself
     /// (see "Orientation of new rings" in `docs/source/geo/development/geos-kernel-implementation-guide.md`).
     pub const GEOS_BUILT: Self = Self {
@@ -502,7 +482,7 @@ impl GeosGeometries {
     #[inline(always)]
     fn replace_geometries(
         &mut self,
-        orientation: GeometryOrientation,
+        orientation: Option<GeometryOrientation>,
         on_row_error: OnRowError,
         mut op: impl FnMut(usize, &Geometry) -> GeoComputeResult<Geometry>,
     ) -> GeoComputeResult<()> {
@@ -547,33 +527,20 @@ pub enum GeosRow {
     Failed,
 }
 
-/// The orientation `new_ring_orientation` and `new_holes` ask for.
-/// `None` for `new_ring_orientation="keep"`, which keeps the rings as they are.
-fn target_orientation(
-    new_ring_orientation: NewRingOrientation,
-    new_holes: NewHoles,
-) -> Option<GeometryOrientation> {
-    let (outer, opposite) = match new_ring_orientation {
-        NewRingOrientation::Keep => return None,
-        NewRingOrientation::Ccw => (Orientation::Ccw, Orientation::Cw),
-        NewRingOrientation::Cw => (Orientation::Cw, Orientation::Ccw),
-    };
-    let holes = match new_holes {
-        NewHoles::Opposite => opposite,
-        NewHoles::Same => outer,
-    };
-    Some(GeometryOrientation { outer, holes })
-}
-
 /// Whether to reverse the exterior and the holes of a polygon in a column of `orientation`,
 /// for them to run as `target`.
-/// A ring of [`Orientation::Unknown`] is never reversed here,
+/// A column of unknown orientation is never reversed here,
 /// as every row of such a column has its rings checked instead.
-fn reversed_rings(orientation: GeometryOrientation, target: GeometryOrientation) -> (bool, bool) {
-    let differs = |current, target| current != Orientation::Unknown && current != target;
+fn reversed_rings(
+    orientation: Option<GeometryOrientation>,
+    target: GeometryOrientation,
+) -> (bool, bool) {
+    let Some(orientation) = orientation else {
+        return (false, false);
+    };
     (
-        differs(orientation.outer, target.outer),
-        differs(orientation.holes, target.holes),
+        orientation.outer != target.outer,
+        orientation.holes != target.holes,
     )
 }
 
@@ -684,20 +651,20 @@ impl CoordsBuilder {
     }
 
     /// Appends `ring`, reversed if it does not run as `target`.
-    /// An empty ring, or any ring with an `Unknown` target, is appended as it is.
+    /// An empty ring, or any ring without a `target`, is appended as it is.
     fn push_running<const Z: bool>(
         &mut self,
         ring: &impl Geom,
-        target: Orientation,
+        target: Option<Orientation>,
     ) -> GeoComputeResult<()> {
         let seq = ring.get_coord_seq()?;
         // GEOS can't tell the orientation of an empty ring.
         // It refuses rings of 1 to 3 vertices, so those never get here.
         let reversed = match target {
-            Orientation::Unknown => false,
+            None => false,
             _ if seq.size()? == 0 => false,
-            Orientation::Ccw => !seq.is_ccw()?,
-            Orientation::Cw => seq.is_ccw()?,
+            Some(Orientation::Ccw) => !seq.is_ccw()?,
+            Some(Orientation::Cw) => seq.is_ccw()?,
         };
         if reversed {
             self.push_coord_seq::<Z, true>(&seq)

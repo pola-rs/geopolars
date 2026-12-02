@@ -26,6 +26,9 @@ pub enum GeoComputeError {
     NotClosed { vertices: usize },
     /// A coordinate with a NaN or infinite x or y, which GEOS cannot take.
     GeosNotFinite { position: (f64, f64) },
+    /// A ring whose ends at `position` are the same in x and y only because a NaN equals a NaN.
+    /// GEOS compares them with `==`, so it does not take the ring as closed.
+    GeosNanRingEnds { position: (f64, f64) },
     /// A coordinate with a NaN or infinite value where a native kernel needs a finite one.
     NotFiniteCoordinate {
         x: f64,
@@ -116,6 +119,12 @@ impl fmt::Display for GeoComputeError {
                 "GEOS expects finite x and y, got ({x}, {y}). \
                 GEOS does not support empty points inside a geometry"
             ),
+            Self::GeosNanRingEnds { position: (x, y) } => write!(
+                f,
+                "GEOS cannot close a ring whose ends are ({x}, {y}). \
+                GeoPolars takes these ends as the same in x and y, \
+                as a NaN is equal to a NaN in Polars."
+            ),
             Self::NotFiniteCoordinate { x, y, z, m } => {
                 write!(f, "expects finite coordinates, got ({x}, {y}")?;
                 for value in [z, m].into_iter().flatten() {
@@ -191,6 +200,7 @@ impl std::error::Error for GeoComputeError {
             | Self::NotARing { .. }
             | Self::NotClosed { .. }
             | Self::GeosNotFinite { .. }
+            | Self::GeosNanRingEnds { .. }
             | Self::NotFiniteCoordinate { .. }
             | Self::NotFiniteDistance { .. }
             | Self::NegativeOneSidedDistance { .. }

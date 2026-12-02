@@ -13,7 +13,7 @@
 
 use geopolars_views::{LineStringArray, MultiLineStringArray, MultiPolygonArray, PolygonArray};
 
-use super::{GeometryOrientation, GeosGeometries, ToGeosRows};
+use super::{GeosGeometries, ToGeosRows};
 use crate::{EarlyCoordCheck, GeoComputeResult, NewHoles, NewRingOrientation, OnRowError};
 
 /// Simplifies every linestring to within `tolerance` through GEOS.
@@ -122,7 +122,6 @@ fn simplify_via_geos(
     Ok(geometries)
 }
 
-/// See [`simplify_via_geos`].
 fn simplify_via_geos_with<const PRESERVE_TOPOLOGY: bool>(
     geometries: &mut GeosGeometries,
     tolerance: f64,
@@ -130,7 +129,7 @@ fn simplify_via_geos_with<const PRESERVE_TOPOLOGY: bool>(
 ) -> GeoComputeResult<()> {
     // Both simplifiers keep the rings of the input, whose orientation is unknown.
     // Only an invalid Douglas-Peucker result is rebuilt (with buffer(0)).
-    geometries.replace_geometries(GeometryOrientation::UNKNOWN, on_row_error, |_, input| {
+    geometries.replace_geometries(None, on_row_error, |_, input| {
         let simplified = if PRESERVE_TOPOLOGY {
             input.topology_preserve_simplify(tolerance)
         } else {

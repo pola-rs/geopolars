@@ -1,5 +1,5 @@
 //! Whether a geometry runs counter-clockwise, and making it so.
-//! Implements the Python `is_ccw` and `to_ccw`.
+//! Implements the Python `is_ccw` and `to_ccw`, and orients the holes of `add_holes`.
 //!
 //! # Const generic flags
 //!
@@ -16,8 +16,10 @@ use geopolars_views::{
 use polars_arrow::array::BooleanArray;
 
 use super::area::twice_signed_area;
+use crate::inner_nulls::MaskedParts;
 use crate::per_row::per_row_bool;
 use crate::utils::with_ranges_reversed;
+use crate::Orientation;
 
 /// Whether `ring` runs counter-clockwise, or clockwise if `CW=true`,
 /// by the rules of the Python `is_ccw`.
@@ -71,18 +73,24 @@ pub fn multi_polygons_are_ccw<const HOLES_CW: bool>(
     })
 }
 
-/// Which of `lines` run clockwise, so have to be reversed to run counter-clockwise.
+/// Which of `lines` have to be reversed to run counter-clockwise, or clockwise if `CW=true`.
 /// Collected, as [with_ranges_reversed] goes over them once per axis.
-fn lines_to_flip(
+fn lines_to_flip<const CW: bool>(
     lines: impl Iterator<Item = Range<usize>>,
     coords: &ValidCoords,
 ) -> Vec<Range<usize>> {
     lines
         .filter(|vertices| {
-            ring_runs::<true>(&ScalarLineString {
+            let line = ScalarLineString {
                 coords,
                 vertices: vertices.clone(),
-            })
+            };
+            // A line that runs the way it should not has to be flipped.
+            if CW {
+                ring_runs::<false>(&line)
+            } else {
+                ring_runs::<true>(&line)
+            }
         })
         .collect()
 }
@@ -124,7 +132,7 @@ fn rings_to_flip<const HOLES_CW: bool>(
 
 pub fn line_strings_to_ccw(array: &LineStringArray) -> LineStringArray {
     let rows = array.rows.ignoring_validity().ranges();
-    let flipped = lines_to_flip(rows, &array.coords);
+    let flipped = lines_to_flip::<false>(rows, &array.coords);
     LineStringArray::from_parts(
         array.rows.clone(),
         with_ranges_reversed(&array.coords, flipped.into_iter()),
@@ -142,7 +150,7 @@ pub fn polygons_to_ccw<const HOLES_CW: bool>(array: &PolygonArray) -> PolygonArr
 }
 
 pub fn multi_line_strings_to_ccw(array: &MultiLineStringArray) -> MultiLineStringArray {
-    let flipped = lines_to_flip(array.lines.ranges(), &array.coords);
+    let flipped = lines_to_flip::<false>(array.lines.ranges(), &array.coords);
     MultiLineStringArray::from_parts(
         array.rows.clone(),
         array.lines.clone(),
@@ -159,4 +167,24 @@ pub fn multi_polygons_to_ccw<const HOLES_CW: bool>(array: &MultiPolygonArray) ->
         array.rings.clone(),
         with_ranges_reversed(&array.coords, flipped.into_iter()),
     )
+}
+
+/// Makes every linestring of `lines` run as `orientation`, keeping their mask.
+pub fn orient_lines(
+    lines: MaskedParts<MultiLineStringArray>,
+    orientation: Orientation,
+) -> MaskedParts<MultiLineStringArray> {
+    let MaskedParts { view, keep } = lines;
+    let cw = orientation == Orientation::Cw;
+    let flipped =
+        with_const_flags!(CW = cw; lines_to_flip::<CW>(view.lines.ranges(), &view.coords));
+    if flipped.is_empty() {
+        return MaskedParts { view, keep };
+    }
+    let view = MultiLineStringArray::from_parts(
+        view.rows,
+        view.lines,
+        with_ranges_reversed(&view.coords, flipped.into_iter()),
+    );
+    MaskedParts { view, keep }
 }

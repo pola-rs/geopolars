@@ -99,7 +99,6 @@ What GEOS does with it depends on the operation, and often on where the point is
    * - `is_topologically_equal`
      - gives a wrong answer
 
-
 If this is a function that also takes `include_m`/`include_z`,
 the check only includes the coordinates that these flags specify.
 
@@ -231,20 +230,24 @@ Building and repairing geometries
 `close: CloseRings | None = None`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Closes open rings before they are checked, as `close_rings` does.
-`CloseRings(snap_z=False, snap_m=False)` carries the flags of `close_rings`.
-With `close=None`, an open ring is not a ring, so its polygon is null.
+This argument determines how rings are checked to be closed,
+and therefore what is done if they are not,
+as being closed is required to be valid GeoArrow.
+The default (`close=None`) acknowledges that open rings are invalid, and marks polygons null.
+`CloseRings(snap_z=False, snap_m=False)` instead closes open rings before they are checked.
 
 .. _arg-null_parts:
 
 `null_parts: Literal["drop", "null"] = "null"`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-This argument is used in constructors and functions that add to a geometry like `add_parts`.
-It determines what happens when one of the parts or a coordinate is null.
+This argument says what happens to (new) null parts in constructors
+and functions that add to a geometry like `add_parts`.
 
-- `null_parts="drop"` simply filters them. The other parts of the row are still added.
-  What happens to linestrings and rings that are now too short is set by `short_lines`.
+TODO: this should only look at *new* parts, not at existing parts.
+A part with a null anywhere inside it, such as a null coordinate, counts as a null part too.
+
+- `null_parts="drop"` leaves out the null parts. The other parts of the row are still added.
 - `null_parts="null"` makes the resulting row null.
 
 .. TODO: maybe add an 'empty' option here too? not a priority
@@ -311,7 +314,6 @@ In these cases, you can ask what should be done with the newly added rings:
 What counts as a new ring:
 
 - GEOS output: all rings.
-- Constructors: all rings.
 - add_holes: only the added holes.
 
 .. _arg-new_holes:
@@ -321,8 +323,8 @@ What counts as a new ring:
 
 This complements the `new_ring_orientation` argument,
 so it only affects newly transformed/built/converted rings.
-If `new_holes="opposite"`, then holes are made to go the other direction from exterior rings.
-I.e. if `new_ring_orientation="ccw"`, then the holes are made to go clockwise.
+`new_holes="opposite"` makes the holes go against the direction `new_ring_orientation` asks for.
+`new_holes="same"` makes them follow the same direction. 
 
 This option does nothing if `new_ring_orientation="keep"`
 
@@ -379,13 +381,13 @@ Arguments that come together
 
 Some arguments make another one necessary.
 
-- An expression that can remove points takes `short_lines`,
-  as dropping coordinates or parts can make rings and linestrings too short.
-  One that takes `null_parts` therefore takes `short_lines` too.
+- An expression that can make linestrings or rings too short (see :ref:`short_lines <arg-short_lines>`) takes `short_lines`.
+  One that takes `null_parts` does not need it, as `null_parts="drop"` leaves out whole parts.
 - An expression that takes polygons (or multipolygons) and `short_lines`
   takes `empty_polygon_exterior` too,
   as removing points from a ring can otherwise invalidate a polygon.
-- An expression that takes `new_ring_orientation` and can give polygons takes `new_holes` too.
+- An expression that takes `new_ring_orientation` and can give polygons takes `new_holes` too 
+  ( unless it only adds holes, like `add_holes`).
 - An expression that takes `promote_to_multi` takes `on_row_error` too,
   as `promote_to_multi="never"` makes a result in several parts an error.
 - An expression that takes `early_coord_check` takes `on_row_error` too,

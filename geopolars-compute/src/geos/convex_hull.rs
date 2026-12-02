@@ -48,11 +48,10 @@ use geopolars_views::{
 };
 use geos::{CoordSeq, Geom, Geometry, GeometryTypes};
 
-use super::{
-    axes, coords_pass_early_check, GeometryOrientation, GeosGeometries, GeosRow, GeosRows,
-};
+use super::{axes, coords_pass_early_check, GeosGeometries, GeosRow, GeosRows};
 use crate::{
-    row_or_null, EarlyCoordCheck, GeoComputeResult, NewHoles, NewRingOrientation, OnRowError,
+    row_or_null, EarlyCoordCheck, GeoComputeResult, GeometryOrientation, NewHoles,
+    NewRingOrientation, OnRowError,
 };
 
 // TODO: a geometry crossing the antimeridian is hulled the long way round.
@@ -266,6 +265,6 @@ fn hulls_with<const Z: bool, const ALL_VALID: bool, const EARLY_COORD_CHECK: u8>
             parts: [rows.len(), 0],
         },
         // GEOS builds every hull anew, from a linestring of the row's coordinates.
-        orientation: GeometryOrientation::GEOS_BUILT,
+        orientation: Some(GeometryOrientation::GEOS_BUILT),
     })
 }

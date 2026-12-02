@@ -251,6 +251,17 @@ def test_an_empty_polygon_ignores_the_holes_that_are_dropped() -> None:
     assert out.ext.storage().to_list() == [[[], []], [[]]]
 
 
+@pytest.mark.parametrize(
+    "holes", [_lines(_OPEN), _listed_lines([[], _OPEN])], ids=["single", "listed"]
+)
+def test_an_empty_polygon_does_not_check_the_holes_it_does_not_take(
+    holes: pl.Series,
+) -> None:
+    out = _added(_polygons([[]]), holes, empty_polygon_exterior="empty")
+
+    assert out.ext.storage().to_list() == [[[]]]
+
+
 def test_a_null_hole_still_nulls_an_empty_polygon() -> None:
     out = _added(_polygons([]), _lines(None), empty_polygon_exterior="empty")
 
@@ -269,8 +280,9 @@ def test_a_polygon_without_rings_keeps_its_holes_behind_an_empty_exterior() -> N
     assert out.ext.storage().to_list() == [[[], _HOLE]]
 
 
-def test_an_empty_exterior_with_a_hole_can_raise() -> None:
-    polygons, holes = _polygons([[]]), _lines(_HOLE)
+@pytest.mark.parametrize("hole", [_HOLE, _OPEN], ids=["ring", "open"])
+def test_an_empty_exterior_with_a_hole_can_raise(hole: Ring) -> None:
+    polygons, holes = _polygons([[]]), _lines(hole)
     with pytest.raises(ComputeError, match="empty exterior got a hole with vertices"):
         _added(polygons, holes, empty_polygon_exterior="error")
 
@@ -297,7 +309,12 @@ def test_a_row_nulled_by_a_null_hole_does_not_raise() -> None:
 
 
 @pytest.mark.parametrize(
-    "kwargs", [{"null_parts": "skip"}, {"empty_polygon_exterior": "drop"}]
+    "kwargs",
+    [
+        {"null_parts": "skip"},
+        {"empty_polygon_exterior": "drop"},
+        {"new_ring_orientation": "clockwise"},
+    ],
 )
 def test_unknown_modes_are_refused(kwargs: dict[str, str]) -> None:
     with pytest.raises(ValueError, match="must be one of"):
@@ -314,14 +331,45 @@ def test_an_open_hole_nulls_the_polygon_unless_closed() -> None:
     assert closed.ext.storage().to_list() == [[_EXTERIOR, _HOLE]]
 
 
-def test_an_open_ring_already_in_the_polygon_is_checked_and_closed_too() -> None:
-    polygons, holes = _polygons([_EXTERIOR, _OPEN]), _listed_lines([])
+@pytest.mark.parametrize("close", [None, geo.CloseRings()])
+def test_the_polygons_own_rings_are_kept_as_they_are(
+    close: geo.CloseRings | None,
+) -> None:
+    out = _added(
+        _polygons([_EXTERIOR, _OPEN], [[], _HOLE]),
+        _listed_lines([], []),
+        empty_polygon_exterior="error",
+        close=close,
+    )
 
-    checked = _added(polygons, holes)
-    closed = _added(polygons, holes, close=geo.CloseRings())
+    assert out.ext.storage().to_list() == [[_EXTERIOR, _OPEN], [[], _HOLE]]
 
-    assert checked.is_null().to_list() == [True]
-    assert closed.ext.storage().to_list() == [[_EXTERIOR, _HOLE]]
+
+@pytest.mark.parametrize(
+    ("new_ring_orientation", "added"),
+    [
+        ("keep", [_HOLE, _OTHER_HOLE[::-1]]),
+        ("ccw", [_HOLE, _OTHER_HOLE]),
+        ("cw", [_HOLE[::-1], _OTHER_HOLE[::-1]]),
+    ],
+)
+def test_only_the_added_holes_are_oriented(
+    new_ring_orientation: str, added: list[Ring]
+) -> None:
+    # The polygon's own rings and `_HOLE` run counter-clockwise, `_OTHER_HOLE[::-1]` clockwise.
+    out = _added(
+        _polygons([_EXTERIOR, _THIRD_HOLE]),
+        _listed_lines([_HOLE, _OTHER_HOLE[::-1]]),
+        new_ring_orientation=new_ring_orientation,
+    )
+
+    assert out.ext.storage().to_list() == [[_EXTERIOR, _THIRD_HOLE, *added]]
+
+
+def test_an_empty_hole_is_added() -> None:
+    out = _added(_polygons([_EXTERIOR]), _lines([]))
+
+    assert out.ext.storage().to_list() == [[_EXTERIOR, []]]
 
 
 def test_the_namespace_forwards() -> None:

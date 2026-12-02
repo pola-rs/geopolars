@@ -1,15 +1,15 @@
-use geopolars_compute::native::holes_added_to_polygons;
-use geopolars_compute::{EmptyPolygonExterior, NullParts, OnRowError};
+use geopolars_compute::native::{close_open_lines, holes_added_to_polygons, orient_lines};
+use geopolars_compute::{EmptyPolygonExterior, NewRingOrientation, NullParts, OnRowError};
 use geopolars_views::{downcast, GeometryArray, PolygonArray};
 use polars_arrow::array::Array;
 use polars_core::prelude::PolarsResult;
 
-use crate::parts::{lines_per_row, rows_validity, validated_polygons, CloseRings};
+use crate::parts::{lines_per_row, rows_validity, CloseRings};
 use crate::IntoPolarsResult;
 
-/// Adds `holes` to `polygons`, one chunk of each.
 /// Implements the Python `add_holes`.
 /// `holes` only holds a single ring per row if `listed=false`.
+#[allow(clippy::too_many_arguments)]
 pub fn add_holes(
     polygons: &dyn Array,
     holes: &dyn Array,
@@ -18,9 +18,17 @@ pub fn add_holes(
     empty_polygon_exterior: EmptyPolygonExterior,
     on_row_error: OnRowError,
     close: Option<CloseRings>,
+    new_ring_orientation: NewRingOrientation,
 ) -> PolarsResult<GeometryArray> {
     let polygons = PolygonArray::new(downcast(polygons, "a list of rings")?)?;
-    let holes = lines_per_row(holes, listed, null_parts)?;
+    let mut holes = lines_per_row(holes, listed, null_parts)?;
+    if let Some(CloseRings { snap_z, snap_m }) = close {
+        holes = close_open_lines(holes, snap_z, snap_m);
+    }
+    // After closing, as the direction of a ring is only known once it is closed.
+    if let Some(orientation) = new_ring_orientation.orientation() {
+        holes = orient_lines(holes, orientation);
+    }
     let validity = rows_validity(&polygons.rows, holes.rows(), null_parts);
     let added = holes_added_to_polygons(
         &polygons,
@@ -30,9 +38,5 @@ pub fn add_holes(
         on_row_error,
     )
     .into_polars()?;
-    Ok(GeometryArray::Polygon(validated_polygons(
-        added,
-        close,
-        empty_polygon_exterior,
-    )))
+    Ok(GeometryArray::Polygon(added))
 }

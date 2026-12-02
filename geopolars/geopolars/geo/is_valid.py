@@ -67,10 +67,12 @@ def is_valid_geoarrow(
 
     GeoArrow asks two things (https://geoarrow.org/format.html):
 
-    - only the whole geometry may be null.
-      A part, a ring or a coordinate nested in it may not;
-    - every ring is closed: its last vertex lies at exactly the same place as its first,
-      in x, y and z. An empty ring is closed too.
+    - Only the whole geometry may be null.
+      A part, a ring, or a coordinate nested in it may not.
+    - Every ring is closed.
+      Its last vertex lies at exactly the same place as its first, in x, y, and z.
+      {ring_ends_nan}
+      An empty ring is closed too.
 
     This is all the other operations need to read a geometry.
     For the stricter rules of OGC Simple Features, see `is_valid_ogc`.
@@ -188,15 +190,15 @@ def is_valid_ogc(
     On top of that, per geometry
     (https://docs.ogc.org/is/06-103r4/06-103r4.pdf, sections 6.1.11.1 and 6.1.14):
 
-    =================================  ==============================================================================================
+    =================================  =========================================================================================================================
     geometry                           valid when
-    =================================  ==============================================================================================
+    =================================  =========================================================================================================================
     `PointXY[ZM]`, `MultiPointXY[ZM]`  its coordinates are
     `LineStringXY[ZM]`                 it has no vertices, or at least 2 distinct ones
-    `PolygonXY[ZM]`                    all rings empty, or every ring with at least 4 distinct vertices, fitting together (see below)
+    `PolygonXY[ZM]`                    all rings empty, or the exterior and every non-empty hole with at least 4 distinct vertices, fitting together (see below)
     `MultiLineStringXY[ZM]`            every part valid as a linestring
     `MultiPolygonXY[ZM]`               every part valid as a polygon, and the parts fit together (see below)
-    =================================  ==============================================================================================
+    =================================  =========================================================================================================================
 
     A vertex is distinct when it lies elsewhere in x and y than the one before it.
     So the same vertex twice in a row is fine, as long as there are enough others.

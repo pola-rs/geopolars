@@ -1,7 +1,7 @@
 //! Adding holes to polygons, from another column.
 //! Implements the Python `add_holes`.
 
-use geopolars_compute::{EmptyPolygonExterior, NullParts, OnRowError};
+use geopolars_compute::{EmptyPolygonExterior, NewRingOrientation, NullParts, OnRowError};
 use geopolars_views::Kind;
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
@@ -9,7 +9,9 @@ use serde::Deserialize;
 
 use super::close_rings::CloseRingsKwargs;
 use super::construct::{fields_of, listed_parts, paired_rows, parts_storage};
-use crate::common_arguments::{EmptyPolygonExteriorDef, NullPartsDef, OnRowErrorDef};
+use crate::common_arguments::{
+    EmptyPolygonExteriorDef, NewRingOrientationDef, NullPartsDef, OnRowErrorDef,
+};
 use crate::geoarrow::{describe, ensure_same_crs_unless_bare, geometry_series, Geo};
 
 /// The keyword arguments of the Python `add_holes`.
@@ -23,6 +25,8 @@ pub struct AddHolesKwargs {
     empty_polygon_exterior: EmptyPolygonExterior,
     #[serde(with = "OnRowErrorDef")]
     on_row_error: OnRowError,
+    #[serde(with = "NewRingOrientationDef")]
+    new_ring_orientation: NewRingOrientation,
 }
 
 /// Checks the input fields of `add_holes`.
@@ -67,6 +71,7 @@ fn add_holes(inputs: &[Series], kwargs: AddHolesKwargs) -> PolarsResult<Series> 
         kwargs.empty_polygon_exterior,
         kwargs.on_row_error,
         kwargs.close.map(Into::into),
+        kwargs.new_ring_orientation,
     )?;
     geometry_series(inputs[0].name().clone(), geo, vec![chunk])
 }

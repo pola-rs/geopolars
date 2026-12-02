@@ -584,10 +584,7 @@ def test_rotated_parts_are_ordered_as_polars_sorts_them(
     def ring() -> Vertices:
         if rng.random() < 0.1:
             return []
-        # NaN is not equal to itself, so a first vertex with one in x, y or z cannot close.
-        first = {
-            axis: rng.choice(values[:2] if axis != "m" else values) for axis in axes
-        }
+        first = {axis: rng.choice(values) for axis in axes}
         # Down to one vertex, as a closed ring of fewer than four is rotated too.
         rest = [
             {axis: rng.choice(values) for axis in axes}

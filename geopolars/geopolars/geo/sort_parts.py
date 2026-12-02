@@ -93,14 +93,11 @@ def sort_parts(
     which replaces the old closing vertex (and so its m).
     The start does not depend on `descending`.
 
-    With `rings="rotate"`, every ring has to be closed (see `close_rings`), or empty.
-    Otherwise this raises.
-    The linestrings that the table says are rotated count as rings too.
-    They are not checked for being a ring first,
-    so an open one is not left as it is, but treated the same way.
-    A ring of fewer than four vertices is fine, unlike for `is_ring`.
-    A ring whose first vertex has NaN in x, y, or z never counts as closed,
-    as NaN does not equal itself.
+    Rotating needs every rotated ring to be closed (see `close_rings`) or empty.
+    This includes the linestrings that the table says are rotated as rings.
+    An open one is not skipped, but counts as an error.
+    An (invalid) ring of fewer than four vertices is passed through.
+    {ring_ends_nan}
     {on_row_error}
 
     {empty_and_null}

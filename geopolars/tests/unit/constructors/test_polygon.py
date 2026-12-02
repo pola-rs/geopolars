@@ -387,11 +387,16 @@ def test_a_ring_that_is_no_ring_nulls_the_polygon() -> None:
     """Open, or closed with too few vertices to enclose anything,
     in the exterior or in a hole."""
     there_and_back = _ring_xy((0, 0), (1, 0), (0, 0))
-    out = _from_rings(
-        _TRIANGLE, [_OPEN], [there_and_back], [*_TRIANGLE, _OPEN], [*_TRIANGLE, []], []
-    )
+    out = _from_rings(_TRIANGLE, [_OPEN], [there_and_back], [*_TRIANGLE, _OPEN], [])
 
-    assert out.is_null().to_list() == [False, True, True, True, True, False]
+    assert out.is_null().to_list() == [False, True, True, True, False]
+
+
+def test_an_empty_hole_is_kept() -> None:
+    """As for GEOS. Only an empty exterior needs its holes to be empty too."""
+    out = _from_rings([*_TRIANGLE, []], [[], *_TRIANGLE])
+
+    assert out.ext.storage().to_list() == [[*_TRIANGLE, []], None]
 
 
 def test_close_closes_the_open_rings() -> None:

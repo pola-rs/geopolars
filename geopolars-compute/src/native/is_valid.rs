@@ -66,18 +66,18 @@ pub(crate) fn line_shapes_are_valid(lines: &ValidList, coords: &ValidCoords) -> 
 // TODO: Not yet converted to bitmask pass, but is a good candidate for it.
 // Mark the rings that are empty or have at least 4 distinct vertices in a mask,
 // and fold it with `rows_passing`.
-// The polygons then only need a mask from the offsets: either every ring is empty, or none is.
+// The polygons then only need the offsets too, as an empty exterior needs every hole to be empty.
 #[cfg(feature = "geos")]
 #[inline(always)]
 fn polygon_shape_is_valid(polygon: &ScalarPolygon) -> bool {
     if polygon.has_empty_exterior() {
         return polygon.rings().all(|ring| ring.vertices.is_empty());
     }
-    // FIXME: allow an empty hole next to a non-empty exterior.
-    // GEOS accepts it, and the OGC spec does not rule it out.
-    polygon
-        .rings()
-        .all(|ring| has_at_least_distinct_vertices(ring.coords, ring.vertices, MIN_RING_VERTICES))
+    // An empty hole is valid, as for GEOS.
+    polygon.rings().all(|ring| {
+        ring.vertices.is_empty()
+            || has_at_least_distinct_vertices(ring.coords, ring.vertices, MIN_RING_VERTICES)
+    })
 }
 
 /// [polygon_shape_is_valid] for each of `polygons`, made of `rings`.

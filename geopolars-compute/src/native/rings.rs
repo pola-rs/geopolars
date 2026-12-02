@@ -9,18 +9,18 @@
 //!
 //! ## `Z`
 //!
-//! [close_open_rings] is generic over `Z`.
+//! [close_open_rings_with] is generic over `Z`.
 //! See [same_place] for `Z`.
 
 use std::ops::Range;
 
 use geopolars_views::{
-    exterior_of, same_place, LineStringArray, LineStringLists, List, MultiLineStringArray,
-    MultiLineStringLists, MultiPolygonArray, PolygonArray, Untrimmed, ValidCoords, ValidList,
+    exterior_of, same_place, same_value, LineStringArray, LineStringLists, List,
+    MultiLineStringArray, MultiLineStringLists, MultiPolygonArray, PolygonArray, Untrimmed,
+    ValidCoords, ValidList,
 };
 use polars_arrow::bitmap::Bitmap;
 
-use super::concatenated::{concatenate_parts_onto_geometry, Built, Nested};
 use crate::inner_nulls::MaskedParts;
 use crate::utils::{copy_ranges, copy_ring_runs, offsets_of};
 
@@ -151,7 +151,8 @@ fn closing_of<const Z: bool>(
         return Closing::Keep;
     }
     let (first, last) = (vertices.start, vertices.end - 1);
-    let differs = |axis: Option<&[f64]>| axis.is_some_and(|axis| axis[first] != axis[last]);
+    let differs =
+        |axis: Option<&[f64]>| axis.is_some_and(|axis| !same_value(axis[first], axis[last]));
     let z_differs = Z && differs(coords.z());
     let m_differs = snap_m && differs(coords.m());
     if !same_place::<false>(coords, first, last) || (z_differs && !snap_z) {
@@ -189,12 +190,22 @@ fn closed_axis(
 
 /// Closes every open ring of `rings`, or gives `None` if no ring changes.
 /// See the Python `close_rings` for how a ring is closed, and for `snap_z` and `snap_m`.
-pub fn close_open_rings<const Z: bool>(
+pub fn close_open_rings(
     rings: &ValidList,
     coords: &ValidCoords,
     snap_z: bool,
     snap_m: bool,
-) -> Option<LineStringArray> {
+) -> Option<(ValidList, ValidCoords)> {
+    let z = coords.dim().has_z();
+    with_const_flags!(Z = z; close_open_rings_with::<Z>(rings, coords, snap_z, snap_m))
+}
+
+fn close_open_rings_with<const Z: bool>(
+    rings: &ValidList,
+    coords: &ValidCoords,
+    snap_z: bool,
+    snap_m: bool,
+) -> Option<(ValidList, ValidCoords)> {
     // Checked again in every pass over the rings, rather than stored.
     let closing = |ring: usize| closing_of::<Z>(coords, rings.range(ring), snap_z, snap_m);
     if (0..rings.len()).all(|ring| closing(ring) == Closing::Keep) {
@@ -205,8 +216,8 @@ pub fn close_open_rings<const Z: bool>(
     let offsets = offsets_of(lengths);
     let len = *offsets.last() as usize;
     let closed = |axis: &[f64], snaps: bool| closed_axis(axis, rings, &closing, snaps, len);
-    Some(LineStringArray::from_parts(
-        List::from_offsets(offsets, None),
+    Some((
+        ValidList::from_offsets(offsets),
         ValidCoords::from_axes((
             closed(coords.x(), false),
             closed(coords.y(), false),
@@ -216,22 +227,16 @@ pub fn close_open_rings<const Z: bool>(
     ))
 }
 
-/// Appends the linestrings of `holes` to the polygon on the same row of `polygons`, as holes.
-/// Only the linestrings set in the mask of `holes` are added.
-///
-/// `polygons` and `holes` must have the same length and dimension.
-/// `output_validity` must mark every null row of `polygons` as null.
-pub fn polygons_with_added_holes(
-    polygons: &PolygonArray,
-    holes: Option<&MaskedParts<MultiLineStringArray>>,
-    output_validity: Option<Bitmap>,
-) -> PolygonArray {
-    let keep = holes.and_then(|holes| holes.keep.as_ref());
-    let holes = holes.map(|holes| Nested::from(&holes.view));
-    let Built {
-        rows,
-        levels: [rings],
-        coords,
-    } = concatenate_parts_onto_geometry(polygons.into(), None, holes, keep, output_validity);
-    PolygonArray::from_parts(rows, rings, coords)
+/// Closes every open linestring of `lines` as [close_open_rings] does, keeping their mask.
+pub fn close_open_lines(
+    lines: MaskedParts<MultiLineStringArray>,
+    snap_z: bool,
+    snap_m: bool,
+) -> MaskedParts<MultiLineStringArray> {
+    let MaskedParts { view, keep } = lines;
+    let Some((closed, coords)) = close_open_rings(&view.lines, &view.coords, snap_z, snap_m) else {
+        return MaskedParts { view, keep };
+    };
+    let view = MultiLineStringArray::from_parts(view.rows, closed, coords);
+    MaskedParts { view, keep }
 }

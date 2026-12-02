@@ -118,7 +118,7 @@ _NON_FINITE_PAIRS = [
     ((0, 0), (math.inf, 0), False),
     ((math.inf, 0), (math.inf, 0), True),
     ((math.inf, 0), (-math.inf, 0), False),
-    ((math.nan, 0), (math.nan, 0), False),
+    ((math.nan, 0), (math.nan, 0), True),
 ]
 _NON_FINITE_IDS = ["finite-inf", "inf-inf", "inf-neg-inf", "nan-nan"]
 
@@ -129,7 +129,7 @@ _NON_FINITE_IDS = ["finite-inf", "inf-inf", "inf-neg-inf", "nan-nan"]
     [{}, {"abs_tol": 1e-9}, {"rel_tol": 1e-9}],
     ids=["exact", "abs_tol", "rel_tol"],
 )
-def test_an_infinity_is_only_close_to_itself_and_nan_to_nothing(
+def test_an_infinity_is_only_close_to_itself_and_nan_to_nan(
     tolerance: dict[str, float],
     a: tuple[float, float],
     b: tuple[float, float],

@@ -8,10 +8,10 @@ use geopolars_compute::inner_nulls::{
 use geopolars_compute::native::{
     close_open_rings, multi_polygons_have_only_rings, polygons_have_only_rings,
 };
-use geopolars_compute::{with_const_flags, EmptyPolygonExterior, NullParts};
+use geopolars_compute::{with_const_flags, NullParts};
 use geopolars_views::{
     LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
-    PolygonArray, UncheckedStorage, ValidCoords, ValidList,
+    PolygonArray, UncheckedStorage,
 };
 use polars_arrow::array::Array;
 use polars_arrow::bitmap::Bitmap;
@@ -26,36 +26,22 @@ pub struct CloseRings {
     pub snap_m: bool,
 }
 
-/// Closes the open `rings` like [`close_open_rings`], or gives `None` if no ring changed.
-pub(crate) fn closed_rings(
-    rings: &ValidList,
-    coords: &ValidCoords,
-    closing: CloseRings,
-) -> Option<(ValidList, ValidCoords)> {
-    let CloseRings { snap_z, snap_m } = closing;
-    let z = coords.dim().has_z();
-    let closed = with_const_flags!(Z = z; close_open_rings::<Z>(rings, coords, snap_z, snap_m))?;
-    Some((closed.rows.ignoring_validity().clone(), closed.coords))
-}
-
 /// Nulls out every polygon that does not have only rings (see [polygons_have_only_rings]).
 /// Open rings are closed before that check if there is a `close`.
 pub(crate) fn validated_polygons(
     mut array: PolygonArray,
     close: Option<CloseRings>,
-    empty_polygon_exterior: EmptyPolygonExterior,
 ) -> PolygonArray {
-    if let Some((rings, coords)) =
-        close.and_then(|closing| closed_rings(&array.rings, &array.coords, closing))
-    {
+    if let Some((rings, coords)) = close.and_then(|CloseRings { snap_z, snap_m }| {
+        close_open_rings(&array.rings, &array.coords, snap_z, snap_m)
+    }) {
         array = PolygonArray::from_parts(array.rows, rings, coords);
     }
     // A null row is `false` in the values too.
     let z = array.coords.dim().has_z();
-    let valid =
-        with_const_flags!(Z = z; polygons_have_only_rings::<Z>(&array, empty_polygon_exterior))
-            .values()
-            .clone();
+    let valid = with_const_flags!(Z = z; polygons_have_only_rings::<Z>(&array))
+        .values()
+        .clone();
     PolygonArray::from_parts(
         array.rows.with_validity(Some(valid)),
         array.rings,
@@ -68,9 +54,9 @@ pub(crate) fn validated_multi_polygons(
     mut array: MultiPolygonArray,
     close: Option<CloseRings>,
 ) -> MultiPolygonArray {
-    if let Some((rings, coords)) =
-        close.and_then(|closing| closed_rings(&array.rings, &array.coords, closing))
-    {
+    if let Some((rings, coords)) = close.and_then(|CloseRings { snap_z, snap_m }| {
+        close_open_rings(&array.rings, &array.coords, snap_z, snap_m)
+    }) {
         array = MultiPolygonArray::from_parts(array.rows, array.polygons, rings, coords);
     }
     // A null row is `false` in the values too.

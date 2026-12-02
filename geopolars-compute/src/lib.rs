@@ -47,7 +47,7 @@ pub use empty_polygon_exterior::EmptyPolygonExterior;
 use error::row_or_null;
 pub use error::{CentroidWeight, GeoComputeError, GeoComputeResult};
 pub use metric::{BaseMetric, GeodesicMetric, Planar, WithHeight};
-pub use new_ring_orientation::{NewHoles, NewRingOrientation};
+pub use new_ring_orientation::{GeometryOrientation, NewHoles, NewRingOrientation, Orientation};
 pub use null_parts::NullParts;
 pub use on_out_of_bounds::OnOutOfBounds;
 pub use on_row_error::OnRowError;

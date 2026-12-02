@@ -65,9 +65,12 @@ def test_infinite_ends_are_close_only_to_the_same_infinity() -> None:
     assert _is_ring(same, opposite) == [True, False]
 
 
-def test_a_nan_end_closes_nothing() -> None:
+def test_nan_ends_are_equal_as_in_polars() -> None:
     nan = float("nan")
-    assert _is_ring(_line((nan, 0), (1, 0), (0, 1), (nan, 0))) == [False]
+    same = _line((nan, 0), (1, 0), (0, 1), (nan, 0))
+    one_nan = _line((nan, 0), (1, 0), (0, 1), (0, 0))
+
+    assert _is_ring(same, one_nan) == [True, False]
 
 
 def test_z_counts_but_m_does_not() -> None:

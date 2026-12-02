@@ -9,10 +9,10 @@ use geopolars_views::{
 use geos::{CoordType, Geom, Geometry, GeometryTypes};
 
 use super::pairs::{GeosPairs, PairOperation, WhenEmpty};
-use super::{GeometryOrientation, GeosGeometries, GeosRow, GeosRows};
+use super::{GeosGeometries, GeosRow, GeosRows};
 use crate::{
-    row_or_null, EarlyCoordCheck, GeoComputeError, GeoComputeResult, NewHoles, NewRingOrientation,
-    OnRowError,
+    row_or_null, EarlyCoordCheck, GeoComputeError, GeoComputeResult, GeometryOrientation, NewHoles,
+    NewRingOrientation, OnRowError,
 };
 
 /// The topological dimension of the parts an overlay keeps.
@@ -247,7 +247,7 @@ impl OverlayPairs {
             size_hint: summed_size_hint(self.pairs.size_hints()),
             // GEOS builds every ring of an overlay anew.
             // The copy of `a` that a difference gives for an empty `b` has `maybe_wrong_orientation` instead.
-            orientation: GeometryOrientation::GEOS_BUILT,
+            orientation: Some(GeometryOrientation::GEOS_BUILT),
         })
     }
 }
