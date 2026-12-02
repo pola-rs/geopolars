@@ -2,17 +2,11 @@
 //! which decides whether `distance_method="auto"` measures on it,
 //! and where `distortion="error"` and `"null"` let a measurement on the plane through.
 //!
-//! A distance is held to the same tolerance as a length, and its points are not checked for how far apart they lie.
-//! The geodesic between two points can stray from the straight line between them on the plane,
-//! and even run the other way round the world, across the antimeridian.
-//! A search over pairs across the region, `max_planar_separation`, once found how far apart two points could lie
-//! before the geodesic strayed beyond the tolerance.
-//! The region of a distance was held to 0.4% then, to leave the geodesic room to stray.
-//! Both were dropped once `"auto"` only checked a CRS that keeps most of its area of use accurate.
-//! In every such CRS tried (UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93, Swiss LV95, Gauss-Krüger, and Fiji),
-//! every pair of points in the region measures within about the tolerance on the plane.
-//! The worst, across the region of Fiji (EPSG:3460), is 0.501% off.
-//! Only an area of use around the world, such as World Mercator narrowed to the equator, needs the check.
+//! How far apart the points of a distance lie is not checked, see `distortion` on the Common arguments page.
+//! The CRSes tried there were UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93, Swiss LV95, Gauss-Krüger, and Fiji.
+//! The worst is Fiji (EPSG:3460), where two points across the region measure 0.501% off.
+//! Only a region that runs all the way round the world, such as that of World Mercator narrowed to the equator,
+//! would need that check.
 
 use std::ffi::CString;
 use std::fmt;
@@ -34,10 +28,9 @@ pub const DISTORTION_TOLERANCE: f64 = 0.005;
 
 /// The share of its area of use that a CRS must measure within [DISTORTION_TOLERANCE]
 /// for `distance_method="auto"` to measure on its plane, see [Region::Within].
-/// It lies in the wide gap between the CRSes made for measuring,
-/// of which NZTM keeps the least for areas (0.83),
-/// and the rest, of which CONUS Albers keeps the most for lengths (0.30).
-/// The rest includes polar and conic CRSes, whose accurate part a rectangle fits badly.
+/// CRSes made for measuring keep far more (NZTM, the lowest, 0.83 for areas),
+/// and the rest far less (CONUS Albers, the highest, 0.30 for lengths).
+/// The rest includes polar CRSes and conic ones that span a continent, as a rectangle fits their accurate part badly.
 pub const MIN_ACCURATE_SHARE: f64 = 0.5;
 
 const SAMPLES_PER_AXIS: usize = 41;
@@ -83,10 +76,9 @@ pub enum Region {
 static LENGTH_REGIONS: SharedCache<String, Region> = SharedCache::new();
 static AREA_REGIONS: SharedCache<String, Region> = SharedCache::new();
 
-/// The largest rectangle within the bounds of the area of use of `crs` on its plane
-/// in which its plane measures within [DISTORTION_TOLERANCE].
-/// A CRS without an area of use of its own takes one as the Python `fix_out_of_bounds` describes
-/// under `crs_bounds="area_of_use"`.
+/// Finds the largest rectangle on the plane of `crs` that measures within [DISTORTION_TOLERANCE]
+/// and lies within the bounds of its area of use.
+/// A CRS without an area of use of its own takes one as [Context::area_of_use_degrees] does.
 ///
 /// `crs` is anything PROJ accepts.
 pub fn low_distortion_region(crs: &str, measuring: Measuring) -> PolarsResult<Region> {
@@ -291,7 +283,7 @@ fn largest_close_region_in_samples(close: &[Vec<bool>]) -> Option<[usize; 4]> {
 
 #[cfg(test)]
 mod tests {
-    //! What the Python suite cannot see: the shape of the region.
+    //! Tests the shape of the region, which the Python suite cannot see.
 
     use super::*;
 

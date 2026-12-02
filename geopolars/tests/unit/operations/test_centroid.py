@@ -1303,7 +1303,7 @@ def test_checking_is_refused_where_auto_measures_along_the_ellipsoid(
     kind: str, crs: str, distortion: Distortion
 ) -> None:
     """Where `length` and `area` would measure along the ellipsoid instead,
-    as the CRS keeps too little of its area of use accurate on its plane."""
+    as the CRS keeps too little of its area of use accurate on its plane, or has none."""
     df = _sample_in_crs(kind, crs)
 
     with pytest.raises(

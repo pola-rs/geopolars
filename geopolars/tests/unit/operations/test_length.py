@@ -554,7 +554,7 @@ def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_are
 def test_checked_measures_a_line_along_its_edges_on_the_plane() -> None:
     """Drawn along the equator of World Mercator from about 171°W to 171°E,
     the line is 38,000 km long, although its ends lie only about 19° apart across the antimeridian.
-    Unlike `distance`, `length` therefore does not check how far apart its vertices lie."""
+    It is still measured along its edge on the plane, not along the geodesic the other way round."""
     df = _lines(
         [[(-19_000_000.0, 0.0), (19_000_000.0, 0.0)]], crs=EQUATORIAL_MERCATOR_WKT2
     )
@@ -642,7 +642,7 @@ def test_checked_lets_an_infinite_coordinate_through() -> None:
     assert _lengths(df) == [math.inf, 100_000.0]
 
 
-def test_the_former_distortion_check_is_refused() -> None:
+def test_distortion_value_check_is_refused() -> None:
     with pytest.raises(ValueError, match="`distortion` must be one of"):
         geo.length("line", distortion="check")  # type: ignore[arg-type]
 
@@ -740,7 +740,7 @@ def test_geodesic_ignores_distortion() -> None:
     assert _lengths(df, "geodesic", "error") == _lengths(df, "geodesic", "ignore")
 
 
-def test_without_a_crs_there_is_nothing_to_check() -> None:
+def test_planar_without_a_crs_ignores_distortion() -> None:
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]])
 
     assert _lengths(df, "planar", "error") == [5.0]
@@ -761,7 +761,7 @@ def test_the_namespace_forwards_distortion() -> None:
 
 @pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
 def test_planar_ignores_the_crs(distortion: Distortion) -> None:
-    """Degrees: the space the coordinates lie in, not the ellipsoid."""
+    """The length is in degrees, measured in the space of the coordinates rather than along the ellipsoid."""
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]], crs=WGS84)
 
     assert _lengths(df, "planar", distortion) == [5.0]

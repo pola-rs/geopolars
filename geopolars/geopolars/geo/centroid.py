@@ -129,9 +129,11 @@ def centroid(
     on the Common arguments page).
     Only unchecked planar measurement is supported for now,
     which is why `"planar"` and `"ignore"` are the defaults.
-    A `distance_method` that would measure geodesically raises a `NotImplementedError`.
-    So does `distance_method="auto"` with `distortion="error"` or `"null"` where it would check the coordinates,
-    which is anywhere but for a point, a geometry without a CRS, or a polygon in an equal-area CRS.
+    Any other choice raises a `NotImplementedError` where it would measure geodesically or check the coordinates.
+    With the default `distortion="ignore"`, `distance_method="auto"` measures any geometry in a projected CRS
+    unchecked on the plane.
+    With `distortion="error"` or `"null"`, it only does so for a geometry without a CRS,
+    or for a polygon in an equal-area CRS.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.
@@ -149,9 +151,9 @@ def centroid(
       This method is cheaper, and more useful if your data represents a surface that happens to have elevation data.
     - `"3d"` also considers `z` in the weighing process.
       For a linestring, segments then count their difference in height too.
-      A polygon is measured on the plane facing along its vector area (Newell's method):
-      for a flat polygon that is its own plane,
-      and for a non-flat polygon the plane it casts the largest shadow on.
+      A polygon is measured on the plane facing along its vector area (Newell's method).
+      For a flat polygon, that is its own plane.
+      For a non-flat polygon, it is the plane the polygon casts the largest shadow on.
       With this method, a vertical linestring or polygon will have a centroid too.
       This is more expensive, but more representative if your data represents a sampled data set with height information.
 
@@ -167,8 +169,8 @@ def centroid(
       It fans out from the centre of the ring's length (measured as `weighing_method` says).
       The centroid therefore does not change when a vertex is added on a straight edge.
     - `"vertex_mean"` fans out from the mean of the ring's vertices.
-      It is quicker to find, but adding a vertex on a straight edge moves it,
-      which moves whenever `"anchor"` has an effect (see above).
+      It is quicker to find, but adding a vertex on a straight edge moves it.
+      The centroid then moves too, wherever `anchor` has an effect (see above).
 
     {measure}
     As it is not a position, it never contributes to the weights.
@@ -181,7 +183,7 @@ def centroid(
     gives the empty point as its centroid.
 
     {on_row_error}
-    A geometry without length or area has no centroid. Examples are:
+    A geometry without length or area has no centroid, such as
 
     - a linestring with all its vertices on one spot.
     - a polygon with all its vertices exactly on a line (collinear).
@@ -197,11 +199,10 @@ def centroid(
     A multipolygon only does so when its parts' areas add up to less than nothing,
     but passes silently if the total area is still positive.
 
-    A NaN or an infinity propagates this value through arithmetically,
-    resulting in a centroid that itself is also non-finite.
-    If the axis that this value is used in is part of the weighing process (see `weighing_method`),
-    the entire centroid will be NaN as the summed weight is now non-finite.
-    If it is not used to weigh (`m`, or `z` with `"footprint"`), it only changes that axis.
+    A NaN or infinite value propagates arithmetically, so the centroid is not finite either.
+    On an axis used for weighing (see `weighing_method`), it makes the summed weight non-finite,
+    so the whole centroid is NaN.
+    On an axis that is not (`m`, or `z` with `"footprint"`), it only changes that axis.
 
     A point is its own centroid, whatever the `distance_method`.
     A multipoint gets the mean of its points as its centroid (see `mean_coordinate`),

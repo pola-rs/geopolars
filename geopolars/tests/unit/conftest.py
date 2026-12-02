@@ -57,9 +57,9 @@ LAEA_EUROPE_WKT1_GDAL = (
     'AUTHORITY["EPSG","3035"]]'
 )
 
-# World Mercator (EPSG:3395) with its area of use narrowed from 80°S–84°N to 6°S–6°N,
-# most of which it keeps within the tolerance of `distortion`,
-# so that `distance_method="auto"` checks it on the plane, all the way round the world.
+# World Mercator (EPSG:3395) with its area of use narrowed to 6°S to 6°N (from 80°S to 84°N).
+# It keeps most of that within the tolerance of `distortion`,
+# so `distance_method="auto"` checks it on the plane, all the way round the world.
 EQUATORIAL_MERCATOR_WKT2 = (
     'PROJCRS["World Mercator between 6°S and 6°N",'
     'BASEGEOGCRS["WGS 84",DATUM["World Geodetic System 1984",'

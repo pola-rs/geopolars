@@ -84,9 +84,10 @@ def is_valid_geoarrow(
       no NaN, no infinity.
       The exception is the empty point, which may stand anywhere, also as a vertex.
     - `out_of_bounds`: no coordinate may lie outside the bounds `fix_out_of_bounds` would fix.
-      Its `crs_bounds` says which bounds those are. Its `action` and `short_lines` are ignored here.
-      A NaN or infinite `x` or `y` never lies outside them: `check_finite_coordinates` catches it instead.
-      With `out_of_bounds=None`, the default, bounds are not checked, and PROJ is not asked for any.
+      By default (`None`), PROJ is not even asked for any bounds.
+      The `crs_bounds` of `out_of_bounds` says which bounds are checked. Its `action` and `short_lines` are ignored here.
+      A NaN or infinite `x` or `y` never lies outside them.
+      `check_finite_coordinates` catches it instead.
 
     {empty_point}
 

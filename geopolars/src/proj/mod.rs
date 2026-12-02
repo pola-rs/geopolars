@@ -1,7 +1,6 @@
-//! What PROJ knows about a CRS:
-//! the longitude/latitude CRS behind it and its ellipsoid, its bounds,
-//! where it is meant to be used ([area_of_use]),
-//! whether it is equal-area, and where its plane measures closely enough ([low_distortion]).
+//! What PROJ knows about a CRS, such as the longitude/latitude CRS behind it and its ellipsoid, and its bounds.
+//! It also says where a CRS is meant to be used ([area_of_use]), whether it is equal-area,
+//! and where its plane measures closely enough ([low_distortion]).
 //!
 //! The `proj` crate only exposes transformations,
 //! so we interface directly through `proj-sys`.
@@ -344,8 +343,8 @@ impl Context {
         self.unit_factor(&cs, 0, name)
     }
 
-    /// The part of `crs` that holds `x` and `y`:
-    /// a compound CRS (horizontal + vertical) puts them in its first part,
+    /// The part of `crs` that holds `x` and `y`.
+    /// A compound CRS (horizontal + vertical) puts them in its first part,
     /// and a bound CRS in the CRS it wraps.
     /// PROJ reads a WKT1 CRS with a `TOWGS84` as a bound CRS, which only adds the shift to WGS 84.
     ///
@@ -356,8 +355,8 @@ impl Context {
         crs: &'a Object<'a>,
         name: &str,
     ) -> PolarsResult<Horizontal<'a>> {
-        // A loop, as either can wrap the other: a compound CRS with a bound horizontal part,
-        // or a bound compound CRS.
+        // A loop, as either can wrap the other
+        // (a compound CRS with a bound horizontal part, or a bound compound CRS).
         let mut part: Option<Object<'a>> = None;
         loop {
             let current = part.as_ref().unwrap_or(crs);
@@ -398,7 +397,8 @@ impl Context {
         )
     }
 
-    /// `[west, south, east, north]` in degrees, taken through `from_lonlat` to `[xmin, ymin, xmax, ymax]`.
+    /// Projects the area `[west, south, east, north]` in degrees through `from_lonlat`,
+    /// as the bounds `[xmin, ymin, xmax, ymax]` it covers on the plane.
     ///
     /// # Safety
     /// `from_lonlat` must come from [transformation_from_lonlat](Self::transformation_from_lonlat) in this context.

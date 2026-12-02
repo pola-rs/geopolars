@@ -35,7 +35,7 @@ impl OutOfBoundsAction {
     }
 }
 
-/// `coords`, with x and y clamped into `bounds`, sharing z and m.
+/// Clamps the x and y of `coords` into `bounds`, sharing z and m.
 /// A NaN or infinite value is left alone, as it never lies outside them.
 fn clamped(coords: &ValidCoords, bounds: &Bounds) -> ValidCoords {
     let [xmin, ymin, xmax, ymax] = *bounds;

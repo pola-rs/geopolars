@@ -128,16 +128,12 @@ def area(
     Measuring on the plane only asks PROJ about the CRS for that check, and for the bounds check of `on_out_of_bounds`.
     In a geographic CRS, the coordinates are longitude/latitude,
     so the planar area would be in square degrees.
-    For most use cases, this is probably not what you want,
-    which is why `distance_method="auto"` measures such a CRS geodesically.
+    As that is rarely what you want, `distance_method="auto"` measures such a CRS geodesically.
 
     **Geodesic** takes the CRS into consideration.
-    It measures every ring as the region its geodesic edges enclose on the CRS's own ellipsoid.
-    The result is in the unit of the CRS's `x` and `y` squared
-    (such as square US survey feet for EPSG:2263),
-    or in square metres when those are degrees.
-
-    `"geodesic"` refuses a geometry without a CRS.
+    It measures every ring as the region its geodesic edges enclose on the CRS's own ellipsoid
+    (for EPSG:2263, in square US survey feet).
+    It refuses a geometry without a CRS.
 
     {crs_without_ellipsoid}
 
@@ -154,11 +150,6 @@ def area(
     (its shadow on the x/y plane), not the area of its surface in 3D.
     A tilted 3D polygon gets less than its true area, and a vertical one gets `0.0`.
 
-    An empty polygon encloses nothing, so it gets `0.0`.
-    Every other geometry (points, linestrings, and their multi forms)
-    is refused while the plan is built.
-    `allow_non_polygons=True` gives each of them `0.0` instead.
-
     =======================  ============
     in                       out
     =======================  ============
@@ -170,30 +161,25 @@ def area(
     `MultiPolygonXY[ZM]`     `f64`
     =======================  ============
 
+    A geometry this table refuses is refused while the plan is built.
+    `allow_non_polygons=True` gives it `0.0` instead.
+    A closed ring of fewer than 4 vertices cannot span a surface, so it gets `0.0`.
 
-    A closed ring of fewer than 4 vertices cannot span a surface,
-    so it encloses nothing and gets `0.0`.
-
-    A NaN or infinite coordinate never gives a finite area.
-    This takes precedence over the length of the ring.
-    (One edge case: with `early_coord_check="off"`,
-    PROJ can take an infinite coordinate to a finite longitude/latitude when measuring geodesic,
-    such as `y=-inf` in Web Mercator to the south pole, which then gives a finite area.
-    `on_out_of_bounds` does not catch it, as it never counts an infinity as outside the bounds.)
+    A NaN or infinite coordinate never gives a finite area, however short its ring.
+    There is one exception, with `early_coord_check="off"` and `"geodesic"`.
+    PROJ can then take an infinite coordinate to a finite longitude/latitude,
+    such as `y=-inf` in Web Mercator to the south pole, which gives a finite area.
+    `on_out_of_bounds` does not catch it, as it never counts an infinity as outside the bounds.
     An empty point in a ring is a NaN coordinate too, so it gives NaN.
     Use `.fill_nan(None)` on the area to make these null instead,
     or `null_out_invalid_ogc` on the polygons before measuring them.
 
-
     A polygon that is not valid by OGC can lead to unexpected behaviour such as negative areas.
-    Examples where this happens are:
-    polygons with an empty exterior and a non-empty hole,
-    polygons with holes that are larger than their exterior,
-    or polygons with duplicate holes.
+    This happens, for example, for a polygon with an empty exterior and a non-empty hole,
+    one with a hole larger than its exterior, or one with duplicate holes.
     In a multipolygon, a negative value is summed normally.
-
     Parts where the winding order changes inside of a ring (such as in a self-intersecting bow-tie)
-    way cancel rather than add.
+    may cancel rather than add.
 
     This operation always uses the smallest area that can be enclosed by the polygon.
     A polygon that covers more than half the ellipsoid is not supported,
@@ -204,8 +190,6 @@ def area(
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
     By default, a geodesic row also fails when it holds a coordinate outside the bounds of its CRS (see below).
-    A row that `distance_method="auto"` measures on the plane fails
-    when `distortion="error"` finds one of its vertices where the plane is not accurate enough.
 
     {early_coord_check}
     Only `"geodesic"` runs the check, as the planar formula costs no more than the check does.

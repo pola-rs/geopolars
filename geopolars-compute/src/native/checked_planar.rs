@@ -1,11 +1,9 @@
 //! Measuring on the plane while checking that the coordinates lie where the plane is close enough,
 //! for `distortion="error"` and `"null"`.
 //!
-//! A distance is checked as it is measured, in a mask with a `bool` per row ([checked_pairwise]).
+//! A distance is checked as it is measured, by [checked_pairwise].
 //! A length or an area is checked row by row as it is measured, by [CheckedPlanar].
-//!
-//! A NaN or infinite coordinate never lies outside the region,
-//! so that it comes out in the measurement as it does with [Planar].
+//! A NaN or infinite coordinate never fails the check, see [is_outside].
 
 use std::cell::{Cell, RefCell};
 use std::convert::Infallible;
@@ -90,7 +88,7 @@ pub fn checked_against_one<const Z: bool>(
     )
 }
 
-/// `values` as distances, nulled on the valid rows that `outside` marks.
+/// Builds the distances from `values`, nulling the valid rows that `outside` marks.
 /// With [OnRowError::Raise], the first such row fails instead, with what `failure_at` gives for it.
 fn null_rows_outside(
     values: Vec<f64>,
@@ -142,20 +140,20 @@ pub struct CheckedPlanar {
 }
 
 impl CheckedPlanar {
-    /// What `measure` measures with a new [CheckedPlanar],
+    /// Measures with a new [CheckedPlanar] through `measure_with`,
     /// failing every row in which it found a vertex outside `region`.
     /// A row that fails goes to `on_row_error`, and [OnRowError::Raise] returns the first vertex outside.
     pub fn measure<E>(
         region: Bounds,
         on_row_error: OnRowError,
-        measure: impl FnOnce(&Self) -> Result<PrimitiveArray<f64>, E>,
+        measure_with: impl FnOnce(&Self) -> Result<PrimitiveArray<f64>, E>,
     ) -> Result<Result<PrimitiveArray<f64>, OutsideRegion>, E> {
         let metric = Self {
             region,
             rows_outside: RefCell::default(),
             first_outside: Cell::new(None),
         };
-        let measured = measure(&metric)?;
+        let measured = measure_with(&metric)?;
         if let (OnRowError::Raise, Some((x, y))) = (on_row_error, metric.first_outside.get()) {
             return Ok(Err(OutsideRegion { x, y }));
         }

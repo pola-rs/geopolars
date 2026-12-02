@@ -115,8 +115,8 @@ fn crs_bounds(
         .map_err(|e| polars_exception(py, e))
 }
 
-/// What [resolve_distance_method] gives Python:
-/// where to measure by its name, and the region to check against.
+/// The name of the [MeasureOn](expr::distance::MeasureOn) that [resolve_distance_method] picks,
+/// and the region it checks against.
 type ResolvedForPython = (&'static str, Option<[f64; 4]>);
 
 /// See `GeoArrowType._resolve_distance_method`.

@@ -50,10 +50,10 @@ pub trait DistanceMetric: BaseMetric {
     fn vertex(&self, position: [f64; 3]) -> Result<Self::Vertex, Self::Error>;
     /// How long the segment `ab` is.
     fn segment<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64;
-    /// The distance between the points on every row of `a` and `b` at once,
-    /// straight from their coordinates, so that it vectorises.
-    /// It cannot fail a row, so a metric whose [vertex](Self::vertex) can fail
-    /// returns `None`, which makes [pairwise] go row by row instead.
+    /// The distance between the points on every row of `a` and `b` at once, straight from their coordinates.
+    /// It cannot fail a row.
+    /// A metric whose [vertex](Self::vertex) can fail therefore returns `None`.
+    /// [pairwise] then goes row by row instead.
     ///
     /// Only called where no point has to be skipped,
     /// as with [MEASURES_NULL_SLOTS](Self::MEASURES_NULL_SLOTS) or when every point is valid.
@@ -175,7 +175,9 @@ pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
     (values, any_outside.then_some(outside))
 }
 
-/// The first `n` z values if `Z=true`, which needs a z axis, and nothing otherwise.
+/// The first `n` values of `z`, or nothing if `Z=false`.
+///
+/// `z` must hold them if `Z=true`.
 #[inline(always)]
 fn z_up_to<const Z: bool>(z: Option<&[f64]>, n: usize) -> &[f64] {
     if Z {
@@ -290,8 +292,7 @@ where
 }
 
 /// The distance between the single point at `one` and every point of `many`.
-/// `one` is prepared (reprojected) once, rather than on every row.
-/// With `on_row_error=`[OnRowError::Null], an error on `one` makes every row null.
+/// An error on `one` fails every row, as `on_row_error` says.
 pub fn against_one<const Z: bool, M: DistanceMetric>(
     metric: &M,
     one: [f64; 3],

@@ -31,7 +31,8 @@ pub trait AreaMetric: BaseMetric {
     const CHECKS_COORDS_EARLY: bool;
     /// Prepares measuring the rings whose vertices lie within `vertices` of `coords`.
     fn prepare_chunk(&self, coords: &ValidCoords, vertices: Range<usize>) -> Self::Chunk;
-    /// Fails row `row` if it cannot be measured, or notes it, before its rings are.
+    /// Checks row `row` before its rings are measured.
+    /// It either fails the row right away, or notes it to fail once the chunk is measured.
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk) over `coords`.
     fn check_row(
         &self,

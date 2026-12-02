@@ -81,6 +81,7 @@ def distance(
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
+    Either side may be a single point, which is then measured to every point on the other side.
 
     =================  ========================================  ========================
     `distance_method`  measured                                  in
@@ -102,16 +103,15 @@ def distance(
     which are not the same length east-west as north-south.
     **Geodesic** takes the points to the longitude/latitude the CRS is defined on
     (for a projected CRS, the one it projects from, without shifting the datum),
-    and measures along the geodesic between them on that CRS's own ellipsoid.
-    The result is in the unit of the CRS's `x` and `y` (such as US survey feet for EPSG:2263),
-    or in metres when those are degrees.
+    and measures along the geodesic between them on that CRS's own ellipsoid
+    (for EPSG:2263, in US survey feet).
     Points without a CRS have no ellipsoid, so `"geodesic"` refuses them.
 
     {same_crs_pair}
     Bring one onto the CRS of the other with `to_crs`, or declare a missing one with `set_crs`.
 
-    When both points have a `z`, the difference in height counts too:
-    the distance is `sqrt(d² + Δz²)`, with `d` the distance above.
+    When both points have a `z`, the difference in height counts too.
+    The distance is then `sqrt(d² + Δz²)`, with `d` the distance above.
     With `"geodesic"`, `z` is taken to be in the same unit as the result,
     and the geodesic is measured at the surface of the ellipsoid
     (a few parts per million short at aircraft heights).
@@ -121,12 +121,9 @@ def distance(
     An empty point gives a NaN distance.
     Measured on the plane, a point with an infinite `x` or `y` gives an infinite or NaN one,
     as `distortion` never counts it as outside the region.
-    Either side may be a single point, in which case its distance to all the other points is measured.
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its points to longitude/latitude.
-    A row that `distance_method="auto"` measures on the plane fails
-    when `distortion="error"` finds one of its points where the plane is not accurate enough.
     When the single point fails, every row does.
 
     .. code-block:: python

@@ -126,8 +126,7 @@ It is marked experimental.
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that *measure* a distance or an area.
-This chooses where distances or areas are measured for this operation:
-on the plane, or along the ellipsoid.
+This chooses whether distances or areas are measured on the plane or along the ellipsoid.
 Whether a measurement on the plane is checked for accuracy is up to `distortion` (see below).
 For more information on the difference between the options,
 see `docs/source/geo/concepts/crs.md`.
@@ -166,30 +165,28 @@ nor on a geometry without a CRS, which has nothing to check against.
   wherever the data lies.
 
 A projected CRS is only accurate on its plane in part of the world.
-While the plan is built, `"error"` and `"null"` look up that part:
-the largest rectangle within the bounds of the area of use of the CRS on its plane
-in which the scale PROJ gives for it stays within 0.5%.
-A length-like measurement looks at how the CRS scales lengths,
-and an area-like measurement at how it scales areas,
-as a CRS that keeps lengths close need not keep areas close.
-It then measures on the plane, as that is much faster,
+While the plan is built, `"error"` and `"null"` look up that part as a rectangle on the plane.
+It is the largest rectangle in which the scale PROJ gives for the CRS stays within 0.5%,
+and lies within the bounds of the CRS's area of use, taken onto the plane.
+A length-like measurement looks at how the CRS scales lengths.
+An area-like one looks at how it scales areas, which a CRS that keeps lengths close need not keep close too.
+The measurement then runs on the plane, as that is much faster,
 and checks every coordinate against the rectangle on the way.
-A NaN or infinite coordinate never lies outside it,
-so it comes out in the measurement as a NaN or infinity, as with `distortion="ignore"`.
-It never lies outside the bounds of `on_out_of_bounds` either.
-`distance`, `length`, and `area` all measure along straight lines on the plane:
-between the two points, or along the edges.
-`"geodesic"` takes them to be geodesics instead,
-which can stray from the straight line on the plane,
-or even run the other way round the world, across the antimeridian.
-How far apart two points or vertices lie is not checked,
-so for points or edges hundreds of kilometres apart, the two can differ by more than 0.5%.
+
+A row with a coordinate outside the rectangle fails as the list above says.
+By default, `on_row_error` then raises an error that names the coordinate.
+A NaN or infinite coordinate never lies outside the rectangle, nor outside the bounds of `on_out_of_bounds`.
+It therefore comes out in the measurement as a NaN or infinity, as with `distortion="ignore"`.
+
+The check looks at each coordinate on its own, not at how far apart they lie.
+`distance`, `length`, and `area` all measure along straight lines on the plane,
+between the two points or along the edges.
+`"geodesic"` takes these to be geodesics instead.
+A geodesic can stray from the straight line on the plane,
+and even run the other way round the world, across the antimeridian.
+For points or edges hundreds of kilometres apart, the two can therefore differ by more than 0.5%.
 In the CRSes made for measuring that were tried, such as UTM zones and national grids,
 even the two points furthest apart in the rectangle stay within about 0.5%.
-When a coordinate lies outside the rectangle,
-`"error"` fails that row, which goes to `on_row_error`.
-By default, that raises an error that names them.
-With `"null"`, only that row is null.
 
 CRSes made for measuring keep lengths within 0.5% across their whole area of use,
 such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
@@ -199,12 +196,10 @@ CRSes made for measuring easily pass that, with more than 80% even for a wide on
 In every other projected CRS, the check would fail most of the data,
 so `"auto"` measures it along the ellipsoid instead.
 World Mercator (EPSG:3395), for one, only keeps lengths within about 5.7° of the equator.
-Web Mercator (EPSG:3857) keeps them nowhere,
-as it stretches distances north-south by 0.67% even on the equator.
-A polar or conic CRS keeps them in a ring or band along the parallels,
-of which a rectangle holds only a small part.
-An equal-area CRS keeps areas everywhere,
-so `"auto"` measures an area in one on the plane, unchecked.
+A polar CRS, or a conic one that spans a continent, keeps them in a ring or band along the parallels.
+A rectangle only holds a small part of that.
+For an area, `"auto"` looks at how the CRS scales areas instead.
+An equal-area CRS keeps them everywhere, so `"auto"` measures an area in one on the plane, unchecked.
 
 A CRS written without an area of use, as in WKT1 or a PROJ string,
 takes one as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.

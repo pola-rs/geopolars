@@ -587,8 +587,8 @@ def test_a_projected_crs_is_measured_on_its_own_ellipsoid() -> None:
 
 
 def test_a_projected_crs_in_feet_is_measured_in_square_feet() -> None:
-    """New York Long Island is in US survey feet, projected from NAD83:
-    the same ring is the same area, in square feet rather than square metres."""
+    """New York Long Island is in US survey feet, projected from NAD83.
+    The same ring is therefore the same area, in square feet rather than square metres."""
     ring = [
         {"x": -74.0, "y": 40.7},
         {"x": -73.9, "y": 40.7},
@@ -875,8 +875,8 @@ def test_checked_nulls_a_multipolygon_with_one_polygon_outside_the_region() -> N
 
 
 def test_checked_ignores_the_bounds_by_default() -> None:
-    """`on_out_of_bounds="auto"` ignores the bounds when measuring on the plane, as `"auto"` does,
-    so the region check catches the square, not the area of use."""
+    """`distance_method="auto"` measures UTM 31N on the plane, where `on_out_of_bounds="auto"` ignores the bounds.
+    The region check therefore catches the square, not the area of use."""
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
     area = partial(geo.area, crs_bounds="area_of_use")
 
@@ -888,7 +888,7 @@ def test_checked_ignores_the_bounds_by_default() -> None:
 @pytest.mark.parametrize(
     "crs",
     [
-        # Stretches areas by at least 1.3%, even on the equator.
+        # Stretches areas by about 0.67%, even on the equator.
         "EPSG:3857",
         # Accurate only in a ring around 71°S.
         "EPSG:3031",

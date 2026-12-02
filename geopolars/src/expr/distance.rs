@@ -50,21 +50,18 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
     geodesic_metric(geo.metadata.crs()?)
 }
 
-/// The `distance_method` of the Python `distance`, `length`, `area` and `centroid`,
+/// The `distance_method` of the Python `distance`, `length`, `area`, and `centroid`,
 /// which [resolve_distance_method] turns into a [MeasureOn] while the plan is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DistanceMethod {
-    /// On the plane, checked, where the CRS keeps most of its area of use accurate,
-    /// and along the ellipsoid anywhere else, see [resolve_distance_method].
+    /// See [resolve_distance_method].
     Auto,
     /// On the plane, unchecked, whatever the CRS.
     Planar,
     Geodesic,
 }
 
-/// The `distortion` of the Python `distance`, `length`, `area` and `centroid`:
-/// whether `distance_method="auto"` checks a measurement on the plane against the region [low_distortion_region] finds,
-/// and what becomes of a row that fails the check.
+/// The `distortion` of the Python `distance`, `length`, `area`, and `centroid`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum Distortion {
@@ -85,15 +82,9 @@ pub(crate) enum MeasureOn {
     Geodesic,
 }
 
-/// Where `method` measures a geometry with `metadata`, and the region to check against, if any,
-/// as described under `distance_method` and `distortion` on the Common arguments page.
-/// Without a CRS, everything but `"geodesic"` measures on the plane, and there is nothing to check.
-/// `"planar"` measures on the plane of any CRS, unchecked.
-/// `"auto"` with `distortion="ignore"` does so in a projected CRS, and goes along the ellipsoid in any other.
-/// `"auto"` with `distortion="error"` or `"null"` only measures on the plane
-/// where the CRS keeps at least [MIN_ACCURATE_SHARE] of its area of use accurate,
-/// checking against the region [low_distortion_region] finds there, unless the CRS keeps what is `measuring` everywhere.
-/// Anywhere else, including a CRS without an area of use, it goes along the ellipsoid.
+/// Resolves where `method` measures a geometry with `metadata`, and the region to check against, if any.
+/// It implements `distance_method` and `distortion` as the Common arguments page describes them,
+/// with [MIN_ACCURATE_SHARE] as the share of its area of use a CRS must keep accurate for `"auto"`.
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
     distortion: Distortion,
@@ -135,13 +126,11 @@ const INSTEAD_OF_CHECKING: &str =
     "pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
     or `distance_method=\"planar\"` to measure on the plane anyway";
 
-/// `distortion="error"` or `"null"` on the plane of a projected CRS.
-/// Each chunk is measured on the plane, and then checked.
+/// Measures on the plane of a projected CRS, checking the coordinates for `distortion="error"` or `"null"`.
 /// A row fails if a coordinate lies outside the region [low_distortion_region] finds within the area of use of the CRS.
 pub(crate) struct CheckedMethod {
     region: Bounds,
-    /// What becomes of a row that fails the check.
-    /// The rest of the measurement goes by the `on_row_error` the user passed.
+    /// What becomes of a row that fails the check, which can differ from the `on_row_error` the user passed.
     on_failed_check: OnRowError,
     measuring: Measuring,
     crs_label: String,
@@ -171,8 +160,9 @@ impl CheckedMethod {
         })
     }
 
-    /// Fails the rows of one chunk that `check` finds outside the region,
-    /// as the [OnRowError] it is given says, with an error that names the CRS for the first one.
+    /// Fails the rows of one chunk that `check` finds outside the region.
+    /// `check` gets the region, and the [OnRowError] to fail those rows with.
+    /// When that raises, the error names the CRS.
     pub(crate) fn check_chunk(
         &self,
         check: impl FnOnce(

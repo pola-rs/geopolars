@@ -24,7 +24,8 @@ use crate::{GeodesicMetric, OnRowError, Planar};
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
 pub trait LengthMetric: DistanceMetric {
-    /// Looks at the vertices of row `row`, which lie within `vertices` of `coords`, just before it is measured.
+    /// Checks row `row`, whose vertices lie within `vertices` of `coords`, just before it is measured.
+    /// It cannot fail the row itself, but may note it to fail once every row is measured.
     #[inline(always)]
     fn check_row(&self, _row: usize, _coords: &ValidCoords, _vertices: Range<usize>) {}
 }

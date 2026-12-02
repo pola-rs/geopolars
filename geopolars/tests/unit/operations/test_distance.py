@@ -277,6 +277,7 @@ def test_checked_measures_a_crs_made_for_measuring_on_the_plane() -> None:
         ("EPSG:3031", (90.0, -71.0), (90.5, -71.0)),
         # Accurate only near its two standard parallels.
         ("EPSG:5070", (-100.0, 40.0), (-99.5, 40.0)),
+        # Accurate only near its central meridian and the equator.
         ("ESRI:54008", (0.0, 0.0), (0.01, 0.0)),
         # Equal-area, so `area` measures it on the plane, but distances only near its centre.
         ("EPSG:3035", (10.0, 52.0), (10.5, 52.0)),
@@ -324,7 +325,7 @@ def test_checked_refuses_a_point_outside_the_region(
     against_one: bool, with_null: bool
 ) -> None:
     """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use.
-    With a null, the points are measured one row at a time, and otherwise all at once.
+    A null row is measured and checked too, but cannot fail.
     Against one point, the far one is among the many."""
     near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
     a = [far, None] if with_null else [far]

@@ -87,31 +87,23 @@ def length(
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
-    `"planar"` and `"geodesic"` measure every segment with the formula `distance` uses for two points.
-    As in `distance`, `distortion` does not limit how long a segment is.
-    On the plane, a segment is the straight edge between its vertices,
-    which stays within the region that `distortion` checks them against.
+    Every segment is measured with the formula `distance` uses for two points.
 
     {distance_method_default}
 
     {distortion}
+    As in `distance`, `distortion` does not limit how long a segment is.
+    On the plane, the straight edge between two vertices that pass the check lies within the region too.
 
     A multilinestring gets the sum of the lengths of its parts.
     For a line with a `z`, every segment counts its difference in height too
     (with `"geodesic"`, taken to be in the unit of the result).
     `m` is ignored.
 
-    A vertex with a NaN in `x` or `y` (or `z`, for a line with a `z`) makes the length NaN,
-    unless `ignore_nan` is set: then it is skipped, and the line runs on to the next vertex.
+    A vertex with a NaN in `x` or `y` (or `z`, for a line with a `z`) makes the length NaN.
+    With `ignore_nan=True`, it is skipped instead, and the line runs on to the next vertex.
     Measured on the plane, a vertex with an infinite `x` or `y` makes it infinite or NaN,
     as `distortion` never counts it as outside the region.
-
-    An empty linestring, or one of a single vertex, has a length of `0.0`.
-    A null geometry has no length.
-    Every other geometry (points, polygons and their multi forms)
-    is refused while the plan is built,
-    unless `allow_non_lines` is set: then each of them gets `0.0`
-    (and a null stays null).
 
     =======================  ============
     in                       out
@@ -124,10 +116,11 @@ def length(
     `MultiPolygonXY[ZM]`     refused
     =======================  ============
 
+    A geometry this table refuses is refused while the plan is built.
+    `allow_non_lines=True` gives it `0.0` instead.
+
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
-    A row that `distance_method="auto"` measures on the plane fails
-    when `distortion="error"` finds one of its vertices where the plane is not accurate enough.
 
     .. code-block:: python
 

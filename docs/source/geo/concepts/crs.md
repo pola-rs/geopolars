@@ -80,7 +80,8 @@ as that is much faster.
 While measuring, `distortion="error"` (also the default) checks that the coordinates lie
 where the CRS keeps distances within 0.5%, and raises an error for those that do not.
 `distortion="null"` makes those rows null instead.
-That catches data outside the area a CRS is meant for, even data just past it.
+The check is against a rectangle on the plane, which often reaches a little beyond the area a CRS is meant for.
+It therefore catches data far outside that area, but data just past it usually passes.
 
 Other projected CRSes keep distances close in only a small part of the area they are meant for, or nowhere at all.
 Web Mercator (EPSG:3857), for one, stretches distances north-south by 0.67% even on the equator.

@@ -218,23 +218,17 @@ such as a geocentric one or a local engineering grid, has no ellipsoid to measur
 so it is refused while the plan is built.
 Pass `distance_method="planar"` to measure it on its `x` and `y` anyway.""",
     "distance_method_default": """\
-The default, `distance_method="auto"`, measures `"planar"` without a CRS,
-and `"geodesic"` in a CRS that is not projected, such as one in longitude/latitude.
-It measures a projected CRS `"planar"` when the CRS keeps {measured} within {tolerance}
-in at least half of its area of use, as a UTM zone or a national grid does.
-It measures any other projected CRS `"geodesic"`.
-That includes polar, conic, and Mercator CRSes, and a CRS for which PROJ knows no area of use.
-With `distortion="ignore"`, it measures every projected CRS `"planar"`.
-An explicit `"planar"` always measures on the plane, and never checks or refuses a CRS.
-See :ref:`distance_method <arg-distance_method>` on the Common arguments page.""",
+The default, `distance_method="auto"`, measures a projected CRS on the plane
+when the CRS keeps {measured} within {tolerance} in at least half of its area of use,
+as a UTM zone or a national grid does.
+See :ref:`distance_method <arg-distance_method>` on the Common arguments page
+for how it measures any other CRS, or a geometry without one.""",
     "distortion": """\
 When `distance_method="auto"` measures on the plane of a CRS,
-`distortion` checks every coordinate against the part of the area of use where the CRS keeps {measured} within {tolerance}.
-That part is a rectangle, so a coordinate just past the area of use fails too.
-The default, `distortion="error"`, fails a row with a coordinate outside it (see `on_row_error`).
-`distortion="null"` makes such a row null instead, whatever `on_row_error` says.
-`distortion` has no effect with `"planar"` or `"geodesic"`, nor without a CRS.
-See :ref:`distortion <arg-distortion>` on the Common arguments page for where the plane is accurate enough.""",
+`distortion` checks that every coordinate lies where the CRS keeps {measured} within {tolerance}.
+The default, `distortion="error"`, fails a row with a coordinate outside that part (see `on_row_error`).
+`distortion="null"` makes such a row null instead.
+See :ref:`distortion <arg-distortion>` on the Common arguments page for how that part is found.""",
     "early_coord_check": """\
 This expression can check for NaNs and nested empty points early.
 See :ref:`early_coord_check <arg-early_coord_check>` on the Common arguments page.""",
