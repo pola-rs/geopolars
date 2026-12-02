@@ -103,7 +103,8 @@ def length(
     A vertex with a NaN in `x` or `y` (or `z`, for a line with a `z`) makes the length NaN.
     With `ignore_nan=True`, it is skipped instead, and the line runs on to the next vertex.
     Measured on the plane, a vertex with an infinite `x` or `y` makes it infinite or NaN,
-    as `distortion` never counts it as outside the region.
+    as `distortion` never counts an infinite value as outside the region.
+    It still checks the other value of the vertex.
 
     =======================  ============
     in                       out

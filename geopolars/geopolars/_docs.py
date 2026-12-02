@@ -219,16 +219,16 @@ so it is refused while the plan is built.
 Pass `distance_method="planar"` to measure it on its `x` and `y` anyway.""",
     "distance_method_default": """\
 The default, `distance_method="auto"`, measures a projected CRS on the plane
-when the CRS keeps {measured} within {tolerance} in at least half of its area of use,
+when the CRS keeps {measured} within {tolerance} over at least half of the bounds of its area of use,
 as a UTM zone or a national grid does.
 See :ref:`distance_method <arg-distance_method>` on the Common arguments page
 for how it measures any other CRS, or a geometry without one.""",
     "distortion": """\
 When `distance_method="auto"` measures on the plane of a CRS,
-`distortion` checks that every coordinate lies where the CRS keeps {measured} within {tolerance}.
-The default, `distortion="error"`, fails a row with a coordinate outside that part (see `on_row_error`).
+`distortion` checks every coordinate against a rectangle in which the CRS keeps {measured} within {tolerance}.
+The default, `distortion="error"`, fails a row with a coordinate outside that rectangle (see `on_row_error`).
 `distortion="null"` makes such a row null instead.
-See :ref:`distortion <arg-distortion>` on the Common arguments page for how that part is found.""",
+See :ref:`distortion <arg-distortion>` on the Common arguments page for how the rectangle is found.""",
     "early_coord_check": """\
 This expression can check for NaNs and nested empty points early.
 See :ref:`early_coord_check <arg-early_coord_check>` on the Common arguments page.""",

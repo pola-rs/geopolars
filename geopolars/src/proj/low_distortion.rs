@@ -26,16 +26,17 @@ use crate::cache::SharedCache;
 /// UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
 pub const DISTORTION_TOLERANCE: f64 = 0.005;
 
-/// The share of its area of use that a CRS must measure within [DISTORTION_TOLERANCE]
+/// The share of the bounds of its area of use that a CRS must measure within [DISTORTION_TOLERANCE]
 /// for `distance_method="auto"` to measure on its plane, see [Region::Within].
 /// CRSes made for measuring keep far more (NZTM, the lowest, 0.83 for areas),
 /// and the rest far less (CONUS Albers, the highest, 0.30 for lengths).
-/// The rest includes polar CRSes and conic ones that span a continent, as a rectangle fits their accurate part badly.
+/// The rest includes polar CRSes and conic ones that span a continent,
+/// which only keep a band along the parallels within the tolerance.
 pub const MIN_ACCURATE_SHARE: f64 = 0.5;
 
 const SAMPLES_PER_AXIS: usize = 41;
 
-/// How often an edge of the region is halved towards the first distorted sample beyond it.
+/// How many times the gap between an edge of the region and the distorted sample beyond it is halved.
 const REFINE_STEPS: usize = 20;
 
 /// What the plane has to keep close to the ellipsoid.
@@ -201,8 +202,10 @@ fn largest_close_region(
     let [i0, j0, i1, j1] = largest_close_region_in_samples(&close)?;
     // The grid can be far coarser than the region, such as the band of about 1300 km around the equator
     // of World Mercator between samples 850 km apart.
-    // Each edge with a sample beyond it is therefore moved outwards,
-    // halfway towards that sample at a time, as long as `is_close` holds along the whole edge.
+    // Each edge with a sample beyond it is therefore moved outwards by bisection towards that sample,
+    // as far as `is_close` holds at every sample along the moved edge.
+    // The strip the edge sweeps is not sampled.
+    // The edges are moved one after another, so a later edge spans the new position of an earlier one.
     let mut region = [xs[i0], ys[j0], xs[i1], ys[j1]];
     let last = SAMPLES_PER_AXIS - 1;
     let beyond = [

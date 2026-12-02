@@ -138,7 +138,7 @@ see `docs/source/geo/concepts/crs.md`.
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
 - `distance_method="auto"` (default) picks one of the two from the CRS.
   It picks `"planar"` for a geometry without a CRS,
-  and for a projected CRS that keeps at least half of its area of use accurate (see `distortion` below),
+  and for a projected CRS that is accurate over at least half of the bounds of its area of use (see `distortion` below),
   such as a UTM zone or a national grid.
   It picks `"geodesic"` for any other CRS.
   With `distortion="ignore"`, it picks `"planar"` for every projected CRS.
@@ -159,7 +159,8 @@ and what happens to a row where it is not.
 It has no effect with `distance_method="planar"` or `"geodesic"`,
 nor on a geometry without a CRS, which has nothing to check against.
 
-- `distortion="error"` (default) fails a row where the plane is not accurate, and `on_row_error` handles it.
+- `distortion="error"` (default) fails a row with a coordinate outside the rectangle described below,
+  and `on_row_error` handles it.
 - `distortion="null"` makes such a row null, whatever `on_row_error` says.
 - `distortion="ignore"` skips the check, and has `"auto"` measure every projected CRS on the plane,
   wherever the data lies.
@@ -175,8 +176,10 @@ and checks every coordinate against the rectangle on the way.
 
 A row with a coordinate outside the rectangle fails as the list above says.
 By default, `on_row_error` then raises an error that names the coordinate.
-A NaN or infinite coordinate never lies outside the rectangle, nor outside the bounds of `on_out_of_bounds`.
-It therefore comes out in the measurement as a NaN or infinity, as with `distortion="ignore"`.
+A NaN or infinite `x` or `y` never lies outside the rectangle, nor outside the bounds of `on_out_of_bounds`.
+The other value of the coordinate is still checked.
+A coordinate whose other value lies inside therefore comes out in the measurement as a NaN or infinity,
+as with `distortion="ignore"`.
 
 The check looks at each coordinate on its own, not at how far apart they lie.
 `distance`, `length`, and `area` all measure along straight lines on the plane,
@@ -184,15 +187,17 @@ between the two points or along the edges.
 `"geodesic"` takes these to be geodesics instead.
 A geodesic can stray from the straight line on the plane,
 and even run the other way round the world, across the antimeridian.
-For points or edges hundreds of kilometres apart, the two can therefore differ by more than 0.5%.
-In the CRSes made for measuring that were tried, such as UTM zones and national grids,
-even the two points furthest apart in the rectangle stay within about 0.5%.
+Even so, in the CRSes made for measuring that were tried, such as UTM zones and national grids,
+the two points furthest apart in the rectangle measure within about 0.5% on the plane.
+Only a rectangle that runs all the way round the world could let the two differ by more.
 
 CRSes made for measuring keep lengths within 0.5% across their whole area of use,
 such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
 `distance_method="auto"` only measures a projected CRS on the plane
-when it keeps at least half of its area of use within the tolerance.
-CRSes made for measuring easily pass that, with more than 80% even for a wide one such as Lambert-93.
+when it keeps at least half of the bounds of its area of use within the tolerance.
+Those bounds are a rectangle on the plane, which reaches past an area of use that is not one.
+CRSes made for measuring therefore fall short of the whole,
+but easily pass, with more than 80% even for a wide one such as Lambert-93.
 In every other projected CRS, the check would fail most of the data,
 so `"auto"` measures it along the ellipsoid instead.
 World Mercator (EPSG:3395), for one, only keeps lengths within about 5.7° of the equator.

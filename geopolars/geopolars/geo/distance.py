@@ -120,7 +120,8 @@ def distance(
     `m` is always ignored.
     An empty point gives a NaN distance.
     Measured on the plane, a point with an infinite `x` or `y` gives an infinite or NaN one,
-    as `distortion` never counts it as outside the region.
+    as `distortion` never counts an infinite value as outside the region.
+    It still checks the other value of the point.
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its points to longitude/latitude.

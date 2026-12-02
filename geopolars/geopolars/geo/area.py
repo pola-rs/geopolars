@@ -194,8 +194,9 @@ def area(
     {early_coord_check}
     Only `"geodesic"` runs the check, as the planar formula costs no more than the check does.
     A geodesic row that fails it gets NaN, without being measured.
-    Measured planar, a NaN or infinite coordinate is simply propagated arithmetically,
-    as neither `distortion` nor `on_out_of_bounds` counts it as outside.
+    Measured planar, a NaN or infinite `x` or `y` is simply propagated arithmetically,
+    as neither `distortion` nor `on_out_of_bounds` counts such a value as outside.
+    They still check the other value of the coordinate.
 
     {on_out_of_bounds}
 

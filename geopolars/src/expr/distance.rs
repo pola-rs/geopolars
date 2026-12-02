@@ -84,7 +84,7 @@ pub(crate) enum MeasureOn {
 
 /// Resolves where `method` measures a geometry with `metadata`, and the region to check against, if any.
 /// It implements `distance_method` and `distortion` as the Common arguments page describes them,
-/// with [MIN_ACCURATE_SHARE] as the share of its area of use a CRS must keep accurate for `"auto"`.
+/// with [MIN_ACCURATE_SHARE] as the share of the bounds of its area of use a CRS must keep accurate for `"auto"`.
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
     distortion: Distortion,
