@@ -1,13 +1,23 @@
 //! Where a projected CRS measures closely enough on its plane,
 //! which decides whether `distance_method="auto"` measures on it,
-//! where `distortion="error"` and `"null"` let a measurement on the plane through,
-//! and how far apart two points there may lie ([max_planar_separation]).
+//! and where `distortion="error"` and `"null"` let a measurement on the plane through.
+//!
+//! A distance is held to the same tolerance as a length, and its points are not checked for how far apart they lie.
+//! The geodesic between two points can stray from the straight line between them on the plane,
+//! and even run the other way round the world, across the antimeridian.
+//! A search over pairs across the region, `max_planar_separation`, once found how far apart two points could lie
+//! before the geodesic strayed beyond the tolerance.
+//! The region of a distance was held to 0.4% then, to leave the geodesic room to stray.
+//! Both were dropped once `"auto"` only checked a CRS that keeps most of its area of use accurate.
+//! In every such CRS tried (UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93, Swiss LV95, Gauss-Krüger, and Fiji),
+//! every pair of points in the region measures within about the tolerance on the plane.
+//! The worst, across the region of Fiji (EPSG:3460), is 0.501% off.
+//! Only an area of use around the world, such as World Mercator narrowed to the equator, needs the check.
 
 use std::ffi::CString;
 use std::fmt;
 use std::ptr;
 
-use geopolars_compute::native::DistanceMetric;
 use polars::prelude::*;
 use proj_sys::{
     proj_create, proj_factors, proj_get_prime_meridian, proj_log_level,
@@ -15,23 +25,18 @@ use proj_sys::{
     PJ_LOG_LEVEL_PJ_LOG_NONE, PJ_LP,
 };
 
-use super::{build_geodesic_metric, is_equal_area, Context, Object};
+use super::{is_equal_area, Context, Object};
 use crate::cache::SharedCache;
 
 /// The largest relative error the plane may make in a short length, or in a small area.
 /// UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
 pub const DISTORTION_TOLERANCE: f64 = 0.005;
 
-/// The part of [DISTORTION_TOLERANCE] that [Measuring::Distances] keeps back
-/// for the geodesic between two points straying from the straight line between them on the plane.
-/// Without it, two points where the scale is already at the tolerance could not stray at all.
-pub const STRAY_TOLERANCE: f64 = 0.001;
-
-/// The share of its area of use that a CRS must measure within [Measuring::tolerance]
+/// The share of its area of use that a CRS must measure within [DISTORTION_TOLERANCE]
 /// for `distance_method="auto"` to measure on its plane, see [Region::Within].
 /// It lies in the wide gap between the CRSes made for measuring,
-/// of which Lambert-93 keeps the least for areas (0.84),
-/// and the rest, of which CONUS Albers keeps the most for distances (0.24).
+/// of which NZTM keeps the least for areas (0.83),
+/// and the rest, of which CONUS Albers keeps the most for lengths (0.30).
 /// The rest includes polar and conic CRSes, whose accurate part a rectangle fits badly.
 pub const MIN_ACCURATE_SHARE: f64 = 0.5;
 
@@ -43,33 +48,21 @@ const REFINE_STEPS: usize = 20;
 /// What the plane has to keep close to the ellipsoid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Measuring {
+    /// Lengths, also those between two separate points.
     Lengths,
-    /// Lengths, measured between two separate points rather than along a line, see [STRAY_TOLERANCE].
-    Distances,
     Areas,
-}
-
-impl Measuring {
-    /// The largest relative error the plane may make in what is measured, at any point of the region.
-    pub fn tolerance(self) -> f64 {
-        match self {
-            Self::Distances => DISTORTION_TOLERANCE - STRAY_TOLERANCE,
-            Self::Lengths | Self::Areas => DISTORTION_TOLERANCE,
-        }
-    }
 }
 
 impl fmt::Display for Measuring {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Lengths => "lengths",
-            Self::Distances => "distances",
             Self::Areas => "areas",
         })
     }
 }
 
-/// Where a CRS measures within [Measuring::tolerance] on its plane, see [low_distortion_region].
+/// Where a CRS measures within [DISTORTION_TOLERANCE] on its plane, see [low_distortion_region].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Region {
     NotProjected,
@@ -88,11 +81,10 @@ pub enum Region {
 }
 
 static LENGTH_REGIONS: SharedCache<String, Region> = SharedCache::new();
-static DISTANCE_REGIONS: SharedCache<String, Region> = SharedCache::new();
 static AREA_REGIONS: SharedCache<String, Region> = SharedCache::new();
 
 /// The largest rectangle within the bounds of the area of use of `crs` on its plane
-/// in which its plane measures within [Measuring::tolerance].
+/// in which its plane measures within [DISTORTION_TOLERANCE].
 /// A CRS without an area of use of its own takes one as the Python `fix_out_of_bounds` describes
 /// under `crs_bounds="area_of_use"`.
 ///
@@ -100,7 +92,6 @@ static AREA_REGIONS: SharedCache<String, Region> = SharedCache::new();
 pub fn low_distortion_region(crs: &str, measuring: Measuring) -> PolarsResult<Region> {
     let regions = match measuring {
         Measuring::Lengths => &LENGTH_REGIONS,
-        Measuring::Distances => &DISTANCE_REGIONS,
         Measuring::Areas => &AREA_REGIONS,
     };
     regions.with_or_build(
@@ -159,13 +150,13 @@ fn low_distortion_region_uncached(crs: &str, measuring: Measuring) -> PolarsResu
             let error = match measuring {
                 // The Tissot semi-axes are the largest and smallest scale at this point,
                 // so a short length in any direction is off by at most this much.
-                Measuring::Lengths | Measuring::Distances => f64::max(
+                Measuring::Lengths => f64::max(
                     factors.tissot_semimajor - 1.0,
                     1.0 - factors.tissot_semiminor,
                 ),
                 Measuring::Areas => (factors.areal_scale - 1.0).abs(),
             };
-            error <= measuring.tolerance()
+            error <= DISTORTION_TOLERANCE
         };
         Ok(match largest_close_region(extent, is_close) {
             Some((region, accurate_share)) => Region::Within {
@@ -298,114 +289,6 @@ fn largest_close_region_in_samples(close: &[Vec<bool>]) -> Option<[usize; 4]> {
     best
 }
 
-static MAX_SEPARATIONS: SharedCache<String, f64> = SharedCache::new();
-
-/// The points per axis of the region from which [max_planar_separation] tries pairs.
-const SEPARATION_STARTS_PER_AXIS: usize = 9;
-
-/// The directions, over half a turn, in which [max_planar_separation] tries pairs.
-const SEPARATION_DIRECTIONS: usize = 8;
-
-/// How often [max_planar_separation] halves the separation down from the diagonal of the region.
-const SEPARATION_HALVINGS: usize = 12;
-
-/// How often [max_planar_separation] bisects between the last separation that holds and the first that does not.
-const SEPARATION_REFINE_STEPS: usize = 16;
-
-/// How far apart two points within the [Measuring::Distances] region of `crs` may lie
-/// for their distance on its plane to stay within [DISTORTION_TOLERANCE] of the geodesic between them,
-/// found by trying pairs from points across that region in several directions.
-/// Further apart, the geodesic can stray from the straight line between them on the plane,
-/// or even run the other way round the world, across the antimeridian.
-/// Infinite if every pair tried holds.
-///
-/// The scale in that region is off by at most [Measuring::tolerance], which leaves every pair the rest of [DISTORTION_TOLERANCE] to stray,
-/// so that the separation follows from how the geodesic strays, and not from how close the scale already is to the tolerance.
-///
-/// `crs` is anything PROJ accepts.
-pub fn max_planar_separation(crs: &str) -> PolarsResult<f64> {
-    MAX_SEPARATIONS.with_or_build(
-        crs,
-        || match low_distortion_region(crs, Measuring::Distances)? {
-            Region::Within { region, .. } => max_planar_separation_uncached(crs, region),
-            // `distance` only checks pairs with a region, which `low_distortion_region` gave it.
-            other => polars_bail!(
-                ComputeError: "cannot check distances on the plane of {crs}, which has no region for them: {other:?}"
-            ),
-        },
-        |&max_separation| Ok(max_separation),
-    )
-}
-
-fn max_planar_separation_uncached(crs: &str, region: [f64; 4]) -> PolarsResult<f64> {
-    let metric = build_geodesic_metric(crs)?;
-    let [xmin, ymin, xmax, ymax] = region;
-    let steps = (SEPARATION_STARTS_PER_AXIS - 1) as f64;
-    let starts: Vec<[f64; 2]> = (0..SEPARATION_STARTS_PER_AXIS)
-        .flat_map(|i| {
-            (0..SEPARATION_STARTS_PER_AXIS).map(move |j| {
-                [
-                    xmin + (xmax - xmin) * i as f64 / steps,
-                    ymin + (ymax - ymin) * j as f64 / steps,
-                ]
-            })
-        })
-        .collect();
-    let directions: Vec<[f64; 2]> = (0..SEPARATION_DIRECTIONS)
-        .map(|k| {
-            let angle = std::f64::consts::PI * k as f64 / SEPARATION_DIRECTIONS as f64;
-            [angle.cos(), angle.sin()]
-        })
-        .collect();
-    let is_within = |x: f64, y: f64| (xmin..=xmax).contains(&x) && (ymin..=ymax).contains(&y);
-    // A pair that does not fit in the region is skipped, as its far point fails the region check anyway.
-    // A pair PROJ cannot reproject fails.
-    let holds_at = |separation: f64| {
-        starts.iter().all(|&[x, y]| {
-            directions.iter().all(|&[dx, dy]| {
-                let [far_x, far_y] = [x + dx * separation, y + dy * separation];
-                if !is_within(far_x, far_y) {
-                    return true;
-                }
-                let (Ok(start), Ok(far)) = (
-                    metric.vertex([x, y, 0.0]),
-                    metric.vertex([far_x, far_y, 0.0]),
-                ) else {
-                    return false;
-                };
-                let geodesic = metric.segment::<false>(start, far);
-                (separation / geodesic - 1.0).abs() <= DISTORTION_TOLERANCE
-            })
-        })
-    };
-    // Up from a short separation, assuming that a separation that holds also holds for every shorter one.
-    // That need not be exact, as a pair whose far point leaves the region is skipped,
-    // so the longest separations are tried with the fewest pairs.
-    let diagonal = (xmax - xmin).hypot(ymax - ymin);
-    let mut holds = 0.0;
-    let mut fails = None;
-    for halvings in (0..=SEPARATION_HALVINGS).rev() {
-        let separation = diagonal / 2f64.powi(halvings as i32);
-        if !holds_at(separation) {
-            fails = Some(separation);
-            break;
-        }
-        holds = separation;
-    }
-    let Some(mut fails) = fails else {
-        return Ok(f64::INFINITY);
-    };
-    for _ in 0..SEPARATION_REFINE_STEPS {
-        let middle = (holds + fails) / 2.0;
-        if holds_at(middle) {
-            holds = middle;
-        } else {
-            fails = middle;
-        }
-    }
-    Ok(holds)
-}
-
 #[cfg(test)]
 mod tests {
     //! What the Python suite cannot see: the shape of the region.
@@ -495,14 +378,5 @@ mod tests {
         // The scale reaches 1.005 at about 5.7° north and south.
         assert!((550_000.0..700_000.0).contains(&-ymin), "{ymin}");
         assert!((550_000.0..700_000.0).contains(&ymax), "{ymax}");
-    }
-
-    #[test]
-    fn mercator_holds_distances_to_a_narrower_band_than_lengths() {
-        let [_, ymin, _, ymax] = region("EPSG:3395", Measuring::Distances);
-
-        // The scale reaches 1.004 at about 5.1° north and south.
-        assert!((530_000.0..600_000.0).contains(&-ymin), "{ymin}");
-        assert!((530_000.0..600_000.0).contains(&ymax), "{ymax}");
     }
 }

@@ -102,7 +102,7 @@ impl DistanceMetric for Planar {
         a: &ValidCoords,
         b: &ValidCoords,
     ) -> Option<Vec<f64>> {
-        Some(planar_pairwise_values::<Z, false>(a, b, &Bounds::default(), f64::INFINITY).0)
+        Some(planar_pairwise_values::<Z, false>(a, b, &Bounds::default()).0)
     }
 
     #[inline(always)]
@@ -111,19 +111,18 @@ impl DistanceMetric for Planar {
         one: [f64; 3],
         many: &ValidCoords,
     ) -> Option<Vec<f64>> {
-        Some(planar_against_one_values::<Z, false>(one, many, &Bounds::default(), f64::INFINITY).0)
+        Some(planar_against_one_values::<Z, false>(one, many, &Bounds::default()).0)
     }
 }
 
 /// [Planar] distances between the points on the same row of `a` and `b`, straight from their coordinates.
-/// They come with a mask of the rows that have a point outside `region`, or points more than `max_separation` apart.
+/// They come with a mask of the rows that have a point outside `region`.
 /// The mask is `None` if `CHECK=false`, or if it would mark no row.
 #[inline(always)]
 pub(super) fn planar_pairwise_values<const Z: bool, const CHECK: bool>(
     a: &ValidCoords,
     b: &ValidCoords,
     region: &Bounds,
-    max_separation: f64,
 ) -> (Vec<f64>, Option<Vec<bool>>) {
     let n = a.len();
     let [az, bz] = [a.z(), b.z()].map(|axis| z_up_to::<Z>(axis, n));
@@ -140,9 +139,7 @@ pub(super) fn planar_pairwise_values<const Z: bool, const CHECK: bool>(
     let mut any_outside = false;
     for (i, (((value, &ax), &ay), (&bx, &by))) in rows.enumerate() {
         if CHECK {
-            let row_outside = is_outside(region, ax, ay)
-                | is_outside(region, bx, by)
-                | is_too_far_apart([ax, ay, 0.0], [bx, by, 0.0], max_separation);
+            let row_outside = is_outside(region, ax, ay) | is_outside(region, bx, by);
             outside[i] = row_outside;
             any_outside |= row_outside;
         }
@@ -159,7 +156,6 @@ pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
     one: [f64; 3],
     many: &ValidCoords,
     region: &Bounds,
-    max_separation: f64,
 ) -> (Vec<f64>, Option<Vec<bool>>) {
     let n = many.len();
     let z = z_up_to::<Z>(many.z(), n);
@@ -170,24 +166,13 @@ pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
     let mut any_outside = false;
     for (i, ((value, &x), &y)) in rows.enumerate() {
         if CHECK {
-            let row_outside =
-                is_outside(region, x, y) | is_too_far_apart(one, [x, y, 0.0], max_separation);
+            let row_outside = is_outside(region, x, y);
             outside[i] = row_outside;
             any_outside |= row_outside;
         }
         *value = Planar.segment::<Z>(one, [x, y, if Z { z[i] } else { 0.0 }]);
     }
     (values, any_outside.then_some(outside))
-}
-
-/// Whether `a` and `b` lie more than `max_separation` apart in `x` and `y`.
-/// A NaN or infinite coordinate never does.
-#[inline(always)]
-pub(super) fn is_too_far_apart(a: [f64; 3], b: [f64; 3], max_separation: f64) -> bool {
-    let [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    let squared = dx * dx + dy * dy;
-    // Finite points only come out infinite when they lie far outside the region, which fails them anyway.
-    (max_separation * max_separation < squared) & (squared < f64::INFINITY)
 }
 
 /// The first `n` z values if `Z=true`, which needs a z axis, and nothing otherwise.

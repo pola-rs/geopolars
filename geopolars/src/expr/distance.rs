@@ -5,7 +5,7 @@
 use std::fmt::Display;
 use std::rc::Rc;
 
-use geopolars_compute::native::{Bounds, DistanceMetric, Outside};
+use geopolars_compute::native::{Bounds, DistanceMetric, OutsideRegion};
 use geopolars_compute::{GeodesicMetric, OnRowError, Planar};
 use geopolars_core::{
     checked_distances_to_one, checked_pairwise_distances, distances_to_one, pairwise_distances,
@@ -23,8 +23,8 @@ use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
 use crate::proj::{
-    build_geodesic_metric, is_projected, low_distortion_region, max_planar_separation, Measuring,
-    Region, DISTORTION_TOLERANCE, MIN_ACCURATE_SHARE,
+    build_geodesic_metric, is_projected, low_distortion_region, Measuring, Region,
+    DISTORTION_TOLERANCE, MIN_ACCURATE_SHARE,
 };
 
 thread_local! {
@@ -137,16 +137,13 @@ const INSTEAD_OF_CHECKING: &str =
 
 /// `distortion="error"` or `"null"` on the plane of a projected CRS.
 /// Each chunk is measured on the plane, and then checked.
-/// A row fails if a coordinate lies outside the region where the plane measures within [Measuring::tolerance],
-/// or, for [checking_pairs](Self::checking_pairs), if two points lie further apart than [max_planar_separation].
+/// A row fails if a coordinate lies outside the region where the plane measures within [DISTORTION_TOLERANCE].
 pub(crate) struct CheckedMethod {
     region: Bounds,
-    max_separation: f64,
     /// What becomes of a row that fails the check.
     /// The rest of the measurement goes by the `on_row_error` the user passed.
     on_failed_check: OnRowError,
     measuring: Measuring,
-    crs: String,
     crs_label: String,
 }
 
@@ -168,23 +165,9 @@ impl CheckedMethod {
         };
         Ok(Self {
             region,
-            max_separation: f64::INFINITY,
             on_failed_check,
             measuring,
-            crs: crs.to_owned(),
             crs_label: metadata.crs_label().unwrap_or(crs).to_owned(),
-        })
-    }
-
-    /// Also checks that the two points of a distance lie close enough together.
-    /// A line or a polygon is not checked like this:
-    /// on the plane, it is measured along the straight edges it is drawn with,
-    /// and those stay within the region.
-    pub(crate) fn checking_pairs(self) -> PolarsResult<Self> {
-        let max_separation = max_planar_separation(&self.crs)?;
-        Ok(Self {
-            max_separation,
-            ..self
         })
     }
 
@@ -192,41 +175,31 @@ impl CheckedMethod {
     /// as the [OnRowError] it is given says, with an error that names the CRS for the first one.
     pub(crate) fn check_chunk(
         &self,
-        check: impl FnOnce(Bounds, OnRowError) -> PolarsResult<Result<PrimitiveArray<f64>, Outside>>,
+        check: impl FnOnce(
+            Bounds,
+            OnRowError,
+        ) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>>,
     ) -> PolarsResult<PrimitiveArray<f64>> {
         check(self.region, self.on_failed_check)?.map_err(|outside| self.outside_error(outside))
     }
 
     fn distances(&self, pair: ChunkPair<'_>) -> PolarsResult<PrimitiveArray<f64>> {
-        let max_separation = self.max_separation;
         // On the plane, nothing but the check can fail a row.
         self.check_chunk(|region, on_row_error| match pair {
-            ChunkPair::Pairwise(a, b) => {
-                checked_pairwise_distances(a, b, region, max_separation, on_row_error)
-            }
+            ChunkPair::Pairwise(a, b) => checked_pairwise_distances(a, b, region, on_row_error),
             ChunkPair::ToOne { one, many } => {
-                checked_distances_to_one(one, many, region, max_separation, on_row_error)
+                checked_distances_to_one(one, many, region, on_row_error)
             }
         })
     }
 
-    fn outside_error(&self, outside: Outside) -> PolarsError {
+    fn outside_error(&self, OutsideRegion { x, y }: OutsideRegion) -> PolarsError {
         let crs = &self.crs_label;
         let measuring = self.measuring;
-        let problem = match outside {
-            Outside::Pair((ax, ay), (bx, by)) => format!(
-                "the points ({ax}, {ay}) and ({bx}, {by}) lie too far apart for {crs} \
-                to measure the distance between them on its plane to within {}%",
-                DISTORTION_TOLERANCE * 100.0
-            ),
-            Outside::Coordinate(x, y) => format!(
-                "the coordinate ({x}, {y}) lies outside the region where {crs} measures {measuring} \
-                on its plane to within {}%",
-                measuring.tolerance() * 100.0
-            ),
-        };
+        let tolerance = DISTORTION_TOLERANCE * 100.0;
         polars_err!(
-            ComputeError: "{problem}; {INSTEAD_OF_CHECKING}. \
+            ComputeError: "the coordinate ({x}, {y}) lies outside the region where {crs} measures {measuring} \
+            on its plane to within {tolerance}%; {INSTEAD_OF_CHECKING}. \
             Pass `distortion=\"null\"` to make such a row null instead"
         )
     }
@@ -363,12 +336,11 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
             geodesic_crs(&fields)?;
             let checked = CheckedMethod::new(
                 region,
-                Measuring::Distances,
+                Measuring::Lengths,
                 &fields[0],
                 kwargs.distortion,
                 on_row_error,
-            )?
-            .checking_pairs()?;
+            )?;
             measure(inputs, |pair| checked.distances(pair))
         }
     }

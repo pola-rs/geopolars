@@ -4,7 +4,7 @@
 //! A distance is checked as it is measured, in a mask with a `bool` per row ([checked_pairwise]).
 //! A length or an area is checked row by row as it is measured, by [CheckedPlanar].
 //!
-//! A NaN or infinite coordinate never lies outside the region, nor too far from another point,
+//! A NaN or infinite coordinate never lies outside the region,
 //! so that it comes out in the measurement as it does with [Planar].
 
 use std::cell::{Cell, RefCell};
@@ -19,42 +19,37 @@ use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::datatypes::ArrowDataType;
 
 use super::coordinate_selection::{first_outside, is_outside};
-use super::distance::{
-    distances_from_nan, is_too_far_apart, planar_against_one_values, planar_pairwise_values,
-};
+use super::distance::{distances_from_nan, planar_against_one_values, planar_pairwise_values};
 use super::{AreaMetric, Bounds, DistanceMetric, LengthMetric};
 use crate::{BaseMetric, OnRowError, Planar};
 
-/// [pairwise](super::pairwise) with [Planar],
-/// failing every row with a point outside `region`, or with points more than `max_separation` apart.
-/// A row that fails goes to `on_row_error`, and [OnRowError::Raise] returns what the first one failed on.
+/// [pairwise](super::pairwise) with [Planar], failing every row with a point outside `region`.
+/// A row that fails goes to `on_row_error`, and [OnRowError::Raise] returns the first point outside.
 ///
 /// `a` and `b` must have the same length.
 pub fn checked_pairwise<const Z: bool>(
     a: &PointArray,
     b: &PointArray,
     region: Bounds,
-    max_separation: f64,
     on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, Outside> {
+) -> Result<PrimitiveArray<f64>, OutsideRegion> {
     let (a_coords, b_coords) = (a.coords.ignoring_validity(), b.coords.ignoring_validity());
     // Null points are measured and checked too, so that the loop has no branch.
     // Only the rows where both are valid can fail.
-    let (values, outside) =
-        planar_pairwise_values::<Z, true>(a_coords, b_coords, &region, max_separation);
+    let (values, outside) = planar_pairwise_values::<Z, true>(a_coords, b_coords, &region);
     null_rows_outside(
         values,
         outside,
         [a.coords.validity(), b.coords.validity()],
         on_row_error,
         |i| {
-            pair_check_failure(
-                &region,
-                max_separation,
-                xy_at(a_coords, i),
-                xy_at(b_coords, i),
-            )
-            .expect("the mask only marks a row that fails the check")
+            // The mask marks this row, so if `a` lies inside the region, `b` does not.
+            let a = OutsideRegion::at(a_coords, i);
+            if is_outside(&region, a.x, a.y) {
+                a
+            } else {
+                OutsideRegion::at(b_coords, i)
+            }
         },
     )
 }
@@ -66,15 +61,17 @@ pub fn checked_against_one<const Z: bool>(
     one: [f64; 3],
     many: &PointArray,
     region: Bounds,
-    max_separation: f64,
     on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, Outside> {
+) -> Result<PrimitiveArray<f64>, OutsideRegion> {
     if let Some(every_row_nan) = distances_from_nan::<Z>(one, many) {
         return Ok(every_row_nan);
     }
     if is_outside(&region, one[0], one[1]) {
         return match on_row_error {
-            OnRowError::Raise => Err(Outside::Coordinate(one[0], one[1])),
+            OnRowError::Raise => Err(OutsideRegion {
+                x: one[0],
+                y: one[1],
+            }),
             OnRowError::Null => Ok(PrimitiveArray::new_null(
                 ArrowDataType::Float64,
                 many.coords.len(),
@@ -83,17 +80,13 @@ pub fn checked_against_one<const Z: bool>(
     }
     let coords = many.coords.ignoring_validity();
     // Null points are measured and checked too, as in `checked_pairwise`.
-    let (values, outside) =
-        planar_against_one_values::<Z, true>(one, coords, &region, max_separation);
+    let (values, outside) = planar_against_one_values::<Z, true>(one, coords, &region);
     null_rows_outside(
         values,
         outside,
         [many.coords.validity(), None],
         on_row_error,
-        |i| {
-            pair_check_failure(&region, max_separation, one, xy_at(coords, i))
-                .expect("the mask only marks a row that fails the check")
-        },
+        |i| OutsideRegion::at(coords, i),
     )
 }
 
@@ -104,8 +97,8 @@ fn null_rows_outside(
     outside: Option<Vec<bool>>,
     [a_validity, b_validity]: [Option<&Bitmap>; 2],
     on_row_error: OnRowError,
-    failure_at: impl Fn(usize) -> Outside,
-) -> Result<PrimitiveArray<f64>, Outside> {
+    failure_at: impl Fn(usize) -> OutsideRegion,
+) -> Result<PrimitiveArray<f64>, OutsideRegion> {
     let is_valid = |validity: Option<&Bitmap>, i| validity.is_none_or(|valid| valid.get_bit(i));
     let failed: Vec<usize> = outside
         .unwrap_or_default()
@@ -120,34 +113,20 @@ fn null_rows_outside(
     Ok(f64_array_masked(values, a_validity, b_validity, &failed))
 }
 
-fn xy_at(coords: &ValidCoords, i: usize) -> [f64; 3] {
-    [coords.x()[i], coords.y()[i], 0.0]
-}
-
-fn pair_check_failure(
-    region: &Bounds,
-    max_separation: f64,
-    a: [f64; 3],
-    b: [f64; 3],
-) -> Option<Outside> {
-    let [[ax, ay, _], [bx, by, _]] = [a, b];
-    if is_outside(region, ax, ay) {
-        Some(Outside::Coordinate(ax, ay))
-    } else if is_outside(region, bx, by) {
-        Some(Outside::Coordinate(bx, by))
-    } else if is_too_far_apart(a, b, max_separation) {
-        Some(Outside::Pair((ax, ay), (bx, by)))
-    } else {
-        None
-    }
-}
-
-/// What a row failed the check on.
+/// A coordinate outside the region, which a row failed the check on.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Outside {
-    Coordinate(f64, f64),
-    /// Two points further apart than the maximum separation, although both lie within the region.
-    Pair((f64, f64), (f64, f64)),
+pub struct OutsideRegion {
+    pub x: f64,
+    pub y: f64,
+}
+
+impl OutsideRegion {
+    fn at(coords: &ValidCoords, i: usize) -> Self {
+        Self {
+            x: coords.x()[i],
+            y: coords.y()[i],
+        }
+    }
 }
 
 /// [Planar], which also checks the coordinates of every row it measures against a region,
@@ -170,7 +149,7 @@ impl CheckedPlanar {
         region: Bounds,
         on_row_error: OnRowError,
         measure: impl FnOnce(&Self) -> Result<PrimitiveArray<f64>, E>,
-    ) -> Result<Result<PrimitiveArray<f64>, Outside>, E> {
+    ) -> Result<Result<PrimitiveArray<f64>, OutsideRegion>, E> {
         let metric = Self {
             region,
             rows_outside: RefCell::default(),
@@ -178,7 +157,7 @@ impl CheckedPlanar {
         };
         let measured = measure(&metric)?;
         if let (OnRowError::Raise, Some((x, y))) = (on_row_error, metric.first_outside.get()) {
-            return Ok(Err(Outside::Coordinate(x, y)));
+            return Ok(Err(OutsideRegion { x, y }));
         }
         let failed = metric.rows_outside.into_inner();
         let validity = combine_validities_and(

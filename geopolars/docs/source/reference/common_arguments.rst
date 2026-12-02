@@ -174,24 +174,19 @@ and an area-like measurement at how it scales areas,
 as a CRS that keeps lengths close need not keep areas close.
 It then measures on the plane, as that is much faster,
 and checks every coordinate against the rectangle on the way.
-A NaN or infinite coordinate never lies outside it, nor too far from another point,
+A NaN or infinite coordinate never lies outside it,
 so it comes out in the measurement as a NaN or infinity, as with `distortion="ignore"`.
 It never lies outside the bounds of `on_out_of_bounds` either.
-`distance` also checks that the two points lie close enough together
-for their distance on the plane to stay within 0.5% of the geodesic between them,
-which can stray far from the straight line on the plane,
+`distance`, `length`, and `area` all measure along straight lines on the plane:
+between the two points, or along the edges.
+`"geodesic"` takes them to be geodesics instead,
+which can stray from the straight line on the plane,
 or even run the other way round the world, across the antimeridian.
-To leave the geodesic room to stray, `distance` looks up its rectangle with 0.4% instead of 0.5%.
-How close the points have to be is worked out once for each CRS, from pairs across that rectangle:
-a UTM zone or a national grid has no limit,
-and a Mercator CRS whose area of use only spans a band around the equator
-only refuses points far enough apart for the geodesic to leave that band,
-such as points on either side of the antimeridian.
-`length` and `area` need no such check,
-as they measure along the straight edges on the plane.
-`"geodesic"` takes edges to be geodesics instead,
-so for edges hundreds of kilometres long, the two can differ by more than 0.5%.
-When a coordinate lies outside the rectangle, or two points lie too far apart,
+How far apart two points or vertices lie is not checked,
+so for points or edges hundreds of kilometres apart, the two can differ by more than 0.5%.
+In the CRSes made for measuring that were tried, such as UTM zones and national grids,
+even the two points furthest apart in the rectangle stay within about 0.5%.
+When a coordinate lies outside the rectangle,
 `"error"` fails that row, which goes to `on_row_error`.
 By default, that raises an error that names them.
 With `"null"`, only that row is null.

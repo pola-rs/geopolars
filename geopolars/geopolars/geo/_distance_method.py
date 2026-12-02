@@ -10,7 +10,7 @@ if TYPE_CHECKING:
     from geopolars._typing import DistanceMethod, Distortion
     from geopolars.datatypes import GeoArrowType
 
-Measuring = Literal["lengths", "distances", "areas"]
+Measuring = Literal["lengths", "areas"]
 MeasureOn = Literal["planar", "geodesic"]
 Bounds = list[float]
 

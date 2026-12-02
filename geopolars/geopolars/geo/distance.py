@@ -52,7 +52,7 @@ def _distance(
         msg = "a geodesic distance needs a CRS to measure on, but neither point declares one"
         raise TypeError(msg)
     measure_on, region = _resolve_distance_method(
-        a_dtype, distance_method, distortion, "distances"
+        a_dtype, distance_method, distortion, "lengths"
     )
 
     # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
@@ -71,7 +71,7 @@ def _distance(
     )
 
 
-@doc(measured="distances", tolerance="0.4%")
+@doc(measured="distances", tolerance="0.5%")
 def distance(
     a: IntoExprColumn,
     b: IntoExprColumn,
@@ -93,10 +93,9 @@ def distance(
     {distance_method_default}
 
     {distortion}
-    `distortion` also checks that the two points lie close enough together
-    for the straight line between them on the plane to be within 0.5% of the geodesic.
-    It holds the points to 0.4% rather than 0.5%,
-    so that the geodesic has 0.1% left to stray from the straight line.
+    It does not check how far apart the two points lie.
+    On the plane, their distance is the straight line between them,
+    even where the geodesic strays from it, such as between two points on either side of the antimeridian.
     {crs_without_ellipsoid}
     **Planar** measures straight from the coordinates.
     For longitude/latitude, it therefore comes out in degrees,
@@ -127,8 +126,7 @@ def distance(
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its points to longitude/latitude.
     A row that `distance_method="auto"` measures on the plane fails
-    when `distortion="error"` finds one of its points where the plane is not accurate enough,
-    or the two points too far apart.
+    when `distortion="error"` finds one of its points where the plane is not accurate enough.
     When the single point fails, every row does.
 
     .. code-block:: python

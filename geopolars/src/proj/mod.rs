@@ -17,8 +17,7 @@ use std::ptr;
 use geopolars_compute::proj::Transformation;
 use geopolars_compute::GeodesicMetric;
 pub use low_distortion::{
-    low_distortion_region, max_planar_separation, Measuring, Region, DISTORTION_TOLERANCE,
-    MIN_ACCURATE_SHARE,
+    low_distortion_region, Measuring, Region, DISTORTION_TOLERANCE, MIN_ACCURATE_SHARE,
 };
 use polars::prelude::*;
 use proj_sys::{

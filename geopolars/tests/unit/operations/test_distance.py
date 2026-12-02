@@ -393,82 +393,23 @@ def test_checked_names_the_first_point_outside_the_region(
         _distances(df)
 
 
-_EQUATORIAL_MERCATOR = EQUATORIAL_MERCATOR_WKT2
-
-
 @pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
-@pytest.mark.parametrize("with_null", [False, True], ids=["all-valid", "with-a-null"])
-def test_checked_refuses_points_on_either_side_of_the_antimeridian(
-    against_one: bool, with_null: bool
+@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
+def test_checked_does_not_check_how_far_apart_the_points_lie(
+    distortion: Distortion, against_one: bool
 ) -> None:
     """Both lie on the equator of World Mercator, inside its region,
-    341° apart on the plane but only about 19° apart across the antimeridian."""
-    west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
-    a = [west, None] if with_null else [west]
-    df = _pairs(a, [east] * len(a), crs=_EQUATORIAL_MERCATOR)
+    341° apart on the plane but only about 19° apart across the antimeridian.
+    The distance is the straight line between them on the plane all the same."""
+    df = _pairs(
+        [(-19_000_000.0, 0.0)], [(19_000_000.0, 0.0)], crs=EQUATORIAL_MERCATOR_WKT2
+    )
     other = df["b"].head(1) if against_one else "b"
 
-    def by(distance_method: DistanceMethod) -> list[float | None]:
-        out = df.select(geo.distance("a", other, distance_method=distance_method))
-        return out.to_series().to_list()
+    out = df.select(geo.distance("a", other, distortion=distortion))
 
-    with pytest.raises(
-        ComputeError, match=r"\(-?19000000, 0\) and \(-?19000000, 0\) lie too far apart"
-    ):
-        by("auto")
-
-
-def test_ignoring_distortion_measures_points_on_either_side_of_the_antimeridian() -> (
-    None
-):
-    """As above, but straight across the plane."""
-    df = _pairs([(-19_000_000.0, 0.0)], [(19_000_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
-
-    assert _distances(df, "auto", "ignore") == [38_000_000.0]
-
-
-@pytest.mark.parametrize("distortion", ["error", "null"])
-def test_planar_does_not_check_points_too_far_apart(distortion: Distortion) -> None:
-    df = _pairs([(-19_000_000.0, 0.0)], [(19_000_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
-
-    assert _distances(df, "planar", distortion) == [38_000_000.0]
-
-
-def test_checked_refuses_points_whose_geodesic_leaves_the_band() -> None:
-    """At about 4.5°N in World Mercator, inside its region, but 170° apart:
-    the geodesic between them bends far north of the band, so the plane is about 2% off."""
-    df = _pairs(
-        [(-9_500_000.0, 500_000.0)],
-        [(9_500_000.0, 500_000.0)],
-        crs=_EQUATORIAL_MERCATOR,
-    )
-
-    with pytest.raises(ComputeError, match="lie too far apart"):
-        _distances(df)
-
-
-@pytest.mark.parametrize("km", [40, 1_000])
-def test_checked_measures_points_far_apart_along_the_equator_of_world_mercator(
-    km: int,
-) -> None:
-    """On the equator, World Mercator keeps distances exactly, and the equator is itself a geodesic.
-    Before the points were held to 0.4%, a pair on the edge of the band left no room to stray,
-    which refused any two points further apart than about 37 km."""
-    df = _pairs([(0.0, 0.0)], [(km * 1_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
-
-    assert _distances(df) == _distances(df, "planar") == [km * 1_000.0]
-    assert _distances(df, "geodesic") == pytest.approx([km * 1_000.0], rel=1e-9)
-
-
-def test_checked_holds_points_to_less_than_lines() -> None:
-    """At about 5.4°N, World Mercator stretches lengths by 0.45%:
-    within 0.5% for a line, but not within the 0.4% that leaves a distance room to stray."""
-    df = _pairs([(0.0, 600_000.0)], [(1_000.0, 600_000.0)], crs=_EQUATORIAL_MERCATOR)
-
-    with pytest.raises(
-        ComputeError, match=r"\(0, 600000\) lies outside the region where .* distances"
-    ):
-        _distances(df)
+    assert out.to_series().to_list() == [38_000_000.0]
+    assert _distances(df, "geodesic") < [3_000_000.0]
 
 
 def test_checked_measures_points_far_apart_in_a_utm_zone_on_the_plane() -> None:
@@ -498,13 +439,6 @@ def test_checked_nulls_only_the_row_with_a_point_outside_the_region(
 
     expected = [None, 100_000.0, *([None] if with_null else [])]
     assert _distances_or_null(df, other) == expected
-
-
-def test_checked_nulls_only_the_row_with_points_too_far_apart() -> None:
-    west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
-    df = _pairs([west, (0.0, 0.0)], [east, (1_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
-
-    assert _distances_or_null(df) == [None, 1_000.0]
 
 
 def test_checked_nulls_every_row_when_the_single_point_lies_outside_the_region() -> (
@@ -538,13 +472,6 @@ def test_distortion_null_nulls_only_the_row_with_a_point_outside_the_region(
 
     expected = [None, 100_000.0, *([None] if with_null else [])]
     assert _distances_nulling_distortion(df, other) == expected
-
-
-def test_distortion_null_nulls_only_the_row_with_points_too_far_apart() -> None:
-    west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
-    df = _pairs([west, (0.0, 0.0)], [east, (1_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
-
-    assert _distances_nulling_distortion(df) == [None, 1_000.0]
 
 
 def test_distortion_null_nulls_every_row_when_the_single_point_lies_outside_the_region() -> (
@@ -595,24 +522,6 @@ def test_checked_lets_an_infinite_single_point_through() -> None:
     out = df.select(geo.distance("a", df["b"].head(1)))
 
     assert out.to_series().to_list() == [math.inf, math.inf]
-
-
-@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
-def test_checked_does_not_hold_an_infinite_point_too_far_apart(
-    against_one: bool,
-) -> None:
-    """World Mercator limits how far apart two points may lie, unlike a UTM zone."""
-    df = _pairs(
-        [(0.0, 0.0), (0.0, 0.0)],
-        [(math.inf, 0.0), (1_000.0, 0.0)],
-        crs=_EQUATORIAL_MERCATOR,
-    )
-    other = df["b"].head(1) if against_one else "b"
-
-    out = df.select(geo.distance("a", other))
-
-    expected = [math.inf, math.inf] if against_one else [math.inf, 1_000.0]
-    assert out.to_series().to_list() == expected
 
 
 def test_the_ellipsoid_is_the_one_the_crs_declares() -> None:
