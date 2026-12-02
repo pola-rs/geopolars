@@ -234,6 +234,8 @@ Building and repairing geometries
 Closes open rings before they are checked, as `close_rings` does.
 `CloseRings(snap_z=False, snap_m=False)` carries the flags of `close_rings`.
 With `close=None`, an open ring is not a ring, so its polygon is null.
+`add_holes` only checks and closes the holes it adds.
+It leaves the rings a polygon already has as they are.
 
 .. _arg-null_parts:
 
@@ -241,11 +243,10 @@ With `close=None`, an open ring is not a ring, so its polygon is null.
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 This argument is used in constructors and functions that add to a geometry like `add_parts`.
-It determines what happens when one of the parts or a coordinate is null.
+It determines what happens to a null part.
+A part with a null anywhere inside it, such as a null coordinate, counts as a null part too.
 
-- `null_parts="drop"` simply filters them. The other parts of the row are still added.
-  Where that drops single coordinates,
-  what happens to linestrings and rings that are now too short is set by `short_lines`.
+- `null_parts="drop"` leaves out the null parts. The other parts of the row are added as they are.
 - `null_parts="null"` makes the resulting row null.
 
 .. TODO: maybe add an 'empty' option here too? not a priority
@@ -381,8 +382,7 @@ Arguments that come together
 Some arguments make another one necessary.
 
 - An expression that can make linestrings or rings too short (see :ref:`short_lines <arg-short_lines>`) takes `short_lines`.
-  This holds for one taking `null_parts` only if `null_parts="drop"` can drop single coordinates:
-  dropping whole parts, as `add_holes` does, leaves the other parts as they were.
+  One that takes `null_parts` does not need it, as `null_parts="drop"` leaves out whole parts.
 - An expression that takes polygons (or multipolygons) and `short_lines`
   takes `empty_polygon_exterior` too,
   as removing points from a ring can otherwise invalidate a polygon.

@@ -189,19 +189,18 @@ def is_valid_ogc(
     On top of that, per geometry
     (https://docs.ogc.org/is/06-103r4/06-103r4.pdf, sections 6.1.11.1 and 6.1.14):
 
-    =================================  ==============================================================================================
+    =================================  =========================================================================================================================
     geometry                           valid when
-    =================================  ==============================================================================================
+    =================================  =========================================================================================================================
     `PointXY[ZM]`, `MultiPointXY[ZM]`  its coordinates are
     `LineStringXY[ZM]`                 it has no vertices, or at least 2 distinct ones
-    `PolygonXY[ZM]`                    all rings empty, or every ring with at least 4 distinct vertices, fitting together (see below)
+    `PolygonXY[ZM]`                    all rings empty, or the exterior and every non-empty hole with at least 4 distinct vertices, fitting together (see below)
     `MultiLineStringXY[ZM]`            every part valid as a linestring
     `MultiPolygonXY[ZM]`               every part valid as a polygon, and the parts fit together (see below)
-    =================================  ==============================================================================================
+    =================================  =========================================================================================================================
 
     A vertex is distinct when it lies elsewhere in x and y than the one before it.
     So the same vertex twice in a row is fine, as long as there are enough others.
-    A polygon may also have empty holes next to its exterior, as for GEOS.
     A linestring may cross itself (see `is_simple`).
 
     A polygon's rings also have to fit together, in x and y:

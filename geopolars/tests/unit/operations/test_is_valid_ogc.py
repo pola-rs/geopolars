@@ -159,7 +159,8 @@ def test_a_multilinestring_with_one_invalid_line_is_invalid() -> None:
     ]
 
 
-# Polygons: all rings empty, or each non-empty ring with at least 4 distinct vertices.
+# Polygons: all rings empty,
+# or the exterior and each non-empty hole with at least 4 distinct vertices.
 
 
 def test_a_polygon_with_a_hole_is_valid() -> None:

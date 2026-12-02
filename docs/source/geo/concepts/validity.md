@@ -26,6 +26,8 @@ In GeoPolars, a geometry valid by OGC has to be valid by GeoArrow as well.
 - A linestring has at least 2 different vertices (or none, making it empty).
 - A ring has at least 4 vertices once repeats in succession are left out, counting the one that closes it
   (A ring with fewer vertices can only go back and forth, so it has no area).
+  An empty hole is fine too, as in GEOS.
+  An empty exterior is only fine when every hole is empty as well, making the polygon empty.
 - The rings of a polygon do not cross themselves or each other, and its holes lie *inside* its exterior.
 - The parts of a multipolygon do not overlap.
 
@@ -108,7 +110,7 @@ Without an x, the check only runs when that argument is given.
 | There are no NaN/inf values in the coordinates (except 'empty', see geoarrow) | all + Box | | `check_finite_coordinates=True` | x | `filter_coordinates` |
 | There are no empty coordinates | all but Point, MultiPoint | | | only allowed in multipoints | `filter_coordinates` |
 | A linestring's vertices do not all lie at one place in x and y (`[A, A]` is invalid) (exception: empty) | LineString, MultiLineString[^1] | | | x | |
-| Every ring is empty, or every ring has at least 4 vertices that lie elsewhere in x and y than the vertex before (`[A, B, B, A]` is invalid) | Polygon, MultiPolygon[^1] | | | x | |
+| Every ring is empty, or the exterior and every non-empty hole have at least 4 vertices that lie elsewhere in x and y than the vertex before (`[A, B, B, A]` is invalid) | Polygon, MultiPolygon[^1] | | | x | |
 | Holes lie inside the exterior and outside each other, and rings touch only at points | Polygon, MultiPolygon[^1] | | | x (`check_polygon_self_overlap`) | |
 | Rings that touch at points do not cut the area into separate pieces (e.g. a hole touching the exterior twice) | Polygon, MultiPolygon[^1] | | | only with every topology check on | |
 | Parts share no area, and touch only at points | MultiPolygon | | | x (`check_multi_polygon_self_overlap`) | |

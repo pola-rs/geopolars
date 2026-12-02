@@ -113,11 +113,14 @@ The GeoArrow spec states the following:
 > "The first coordinate and the last coordinate of a ring
 > must be identical (i.e., rings must be closed)".
 
-For comparison, we follow Polars: a NaN is equal to a NaN.
-This makes a ring starting on a vertex with a NaN
-and ending on NaN in the same axis valid.
-The exception is `is_equal`, which follows `pl.Expr.is_close`:
-there a NaN is only equal to a NaN with `nans_equal=True`.
+When GeoPolars compares coordinates, it follows `==` in Polars, where a NaN is equal to a NaN.
+This holds when it checks that a ring is closed, finds repeated points, or joins linestrings.
+A ring whose first and last vertex are equal in x, y and z, NaNs included, is therefore closed.
+It is still not valid by OGC (see below).
+
+Two expressions deviate from this.
+`is_equal` follows `pl.Expr.is_close`, where a NaN is only equal to a NaN with `nans_equal=True`.
+In a multipoint, `is_simple` never lets a NaN lie at the same place as anything.
 
 Non-finite numbers can also have implications on the validity of a geometry.
 It also becomes impossible to tell whether two shapes cross.
