@@ -3,7 +3,7 @@
 
 use geopolars_compute::native::{AreaMetric, Bounds};
 use geopolars_compute::{EarlyCoordCheck, GeoComputeError, OnOutOfBounds, OnRowError, Planar};
-use geopolars_core::{areas, PolygonKind};
+use geopolars_core::{areas, fail_polygons_outside, PolygonKind};
 use polars::prelude::*;
 use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
@@ -63,10 +63,10 @@ fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
         (MeasureOn::Planar, Some(region)) => {
             let checked = CheckedMethod::new(region, Measuring::Areas, &inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
-                checked.measure_chunk(
-                    |planar| areas_with(planar, chunk, kind, &kwargs),
-                    |row_checked| areas_with(row_checked, chunk, kind, &kwargs),
-                )
+                let measured = areas_with(&Planar, chunk, kind, &kwargs)?;
+                checked.check_chunk(|region| {
+                    fail_polygons_outside(chunk, kind, measured, region, kwargs.on_row_error)
+                })
             })
         }
     }

@@ -6,6 +6,7 @@ import math
 from typing import Literal
 
 import polars as pl
+import pyarrow as pa
 import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
@@ -552,6 +553,36 @@ def test_checked_names_the_first_coordinate_outside_the_region() -> None:
         ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
     ):
         _lengths(df)
+
+
+def test_checked_names_the_first_line_outside_the_region() -> None:
+    df = _lines(
+        [
+            [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+            [(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)],
+            [(2_600_000.0, 5_000_000.0), (500_000.0, 5_000_000.0)],
+        ],
+        crs="EPSG:32631",
+    )
+
+    with pytest.raises(
+        ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
+    ):
+        _lengths(df)
+
+
+def test_checked_does_not_check_a_null_line() -> None:
+    """The null line still holds two vertices far east of UTM zone 31N."""
+    x = pa.array([2_500_000.0, 2_600_000.0, 500_000.0, 500_000.0])
+    y = pa.array([5_000_000.0, 5_000_000.0, 5_000_000.0, 5_100_000.0])
+    vertices = pa.StructArray.from_arrays([x, y], names=["x", "y"])
+    offsets = pa.array([0, 2, 4], pa.int32())
+    storage = pa.ListArray.from_arrays(offsets, vertices, mask=pa.array([True, False]))
+    df = pl.DataFrame(pl.Series("line", storage).ext.to(LineStringXY(crs="EPSG:32631")))
+
+    # The check goes over the whole chunk first, so the null line must really cover them.
+    assert df["line"].ext.storage().to_arrow().offsets.to_pylist() == [0, 2, 4]
+    assert _lengths(df) == [None, 100_000.0]
 
 
 def test_checked_nulls_only_the_line_with_a_coordinate_outside_the_region() -> None:

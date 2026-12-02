@@ -1,4 +1,6 @@
-use geopolars_compute::native::{multi_polygon_areas, polygon_areas, AreaMetric, Bounds};
+use geopolars_compute::native::{
+    fail_rows_outside, multi_polygon_areas, polygon_areas, AreaMetric, Bounds, Outside,
+};
 use geopolars_compute::{EarlyCoordCheck, GeoComputeError, OnOutOfBounds, OnRowError};
 use geopolars_views::{downcast, MultiPolygonArray, PolygonArray};
 use polars_arrow::array::{Array, PrimitiveArray};
@@ -43,4 +45,41 @@ pub fn areas(
         }
     }
     .map_err(|e| polars_err!(ComputeError: "{e}"))
+}
+
+/// Fails every row of `measured`, the areas of `chunk`, with a vertex outside `region`,
+/// as [fail_rows_outside] does.
+/// The inner error is the first vertex outside, with [OnRowError::Raise].
+pub fn fail_polygons_outside(
+    chunk: &dyn Array,
+    kind: PolygonKind,
+    measured: PrimitiveArray<f64>,
+    region: Bounds,
+    on_row_error: OnRowError,
+) -> PolarsResult<Result<PrimitiveArray<f64>, Outside>> {
+    let failed = match kind {
+        PolygonKind::Polygon => {
+            let array = PolygonArray::new_untrimmed(downcast(chunk, "a list of rings")?)?;
+            fail_rows_outside(
+                measured,
+                array.coords(),
+                array.rows_vertices(0..array.rows().len()),
+                |i| array.row_vertices(i),
+                region,
+                on_row_error,
+            )
+        }
+        PolygonKind::MultiPolygon => {
+            let array = MultiPolygonArray::new_untrimmed(downcast(chunk, "a list of polygons")?)?;
+            fail_rows_outside(
+                measured,
+                array.coords(),
+                array.rows_vertices(0..array.rows().len()),
+                |i| array.row_vertices(i),
+                region,
+                on_row_error,
+            )
+        }
+    };
+    Ok(failed)
 }

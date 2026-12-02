@@ -3,7 +3,7 @@
 
 use geopolars_compute::native::Bounds;
 use geopolars_compute::{OnRowError, Planar};
-use geopolars_core::{lengths, LineKind};
+use geopolars_core::{fail_lines_outside, lengths, LineKind};
 use polars::prelude::*;
 use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
@@ -71,10 +71,10 @@ fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
         (MeasureOn::Planar, Some(region)) => {
             let checked = CheckedMethod::new(region, Measuring::Lengths, &inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
-                checked.measure_chunk(
-                    |planar| lengths(chunk, kind, planar, ignore_nan, on_row_error),
-                    |row_checked| lengths(chunk, kind, row_checked, ignore_nan, on_row_error),
-                )
+                let measured = lengths(chunk, kind, &Planar, ignore_nan, on_row_error)?;
+                checked.check_chunk(|region| {
+                    fail_lines_outside(chunk, kind, measured, region, on_row_error)
+                })
             })
         }
     }

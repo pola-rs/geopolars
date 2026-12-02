@@ -812,6 +812,50 @@ def test_planar_checks_the_region_by_default() -> None:
     assert _areas(_area_by("planar", distortion="ignore"), df) == [16.0]
 
 
+def test_checked_names_the_first_polygon_outside_the_region() -> None:
+    df = _polygons(
+        [
+            [_utm_square()],
+            [_utm_square(x=2_500_000.0)],
+            [_utm_square(x=2_600_000.0)],
+        ],
+        crs=_UTM_31N,
+    )
+
+    with pytest.raises(
+        ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
+    ):
+        _areas(geo.area, df)
+
+
+def _short_ring_outside() -> list[dict[str, float]]:
+    """There and back again, so it encloses nothing, far east of UTM zone 31N."""
+    there = _utm_square(x=2_500_000.0)[1]
+    back = _utm_square(x=2_500_000.0)[0]
+    return [back, there, back]
+
+
+def test_checked_checks_a_ring_too_short_to_enclose_anything() -> None:
+    df = _relabelled([_short_ring_outside()], crs=_UTM_31N)
+
+    with pytest.raises(
+        ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
+    ):
+        _areas(geo.area, df)
+
+
+def test_checked_nulls_a_short_ring_whatever_else_is_in_its_chunk() -> None:
+    """The ring used to only be checked when another polygon in the chunk failed."""
+    area = partial(geo.area, on_row_error="null")
+    alone = _relabelled([_short_ring_outside()], crs=_UTM_31N)
+    square = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
+    beside = pl.concat([alone, square], rechunk=True)
+
+    assert beside.n_chunks() == 1
+    assert _areas(area, alone) == [None]
+    assert _areas(area, beside) == [None, None]
+
+
 def test_checked_nulls_only_the_polygon_outside_the_region() -> None:
     df = _polygons([[_utm_square(x=2_500_000.0)], None, [_utm_square()]], crs=_UTM_31N)
     area = partial(geo.area, on_row_error="null")

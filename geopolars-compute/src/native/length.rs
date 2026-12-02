@@ -28,7 +28,7 @@ impl LengthMetric for Planar {}
 impl LengthMetric for GeodesicMetric {}
 
 // TODO: walk each line's coordinate slices with partial sums, as `twice_signed_area` does,
-// with the region check of `CheckedPlanar` fused per lane, so that planar lengths vectorise.
+// so that planar lengths vectorise.
 // That changes the order of the sum, so planar lengths would change in their last bits.
 #[inline(always)]
 fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(

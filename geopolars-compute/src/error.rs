@@ -59,10 +59,6 @@ pub enum GeoComputeError {
     },
     /// A polygon whose holes take out more area than its exterior holds.
     HolesExceedExterior,
-    /// A coordinate outside the region where a projected CRS measures on its plane closely enough.
-    OutsidePlanarRegion { position: (f64, f64) },
-    /// Two points too far apart for a projected CRS to measure the distance between them on its plane.
-    TooFarApartForPlane { a: (f64, f64), b: (f64, f64) },
     #[cfg(feature = "geos")]
     Geos(geos::Error),
 }
@@ -190,20 +186,6 @@ impl fmt::Display for GeoComputeError {
                 "a centroid needs a geometry with area, got one whose holes take out more area \
                 than its exterior holds, which is not valid OGC"
             ),
-            // `distortion="check"` replaces these two messages with ones that name the CRS
-            // and its tolerance, so the user never sees them.
-            Self::OutsidePlanarRegion { position: (x, y) } => write!(
-                f,
-                "({x}, {y}) lies outside the region where the CRS measures on its plane closely enough"
-            ),
-            Self::TooFarApartForPlane {
-                a: (ax, ay),
-                b: (bx, by),
-            } => write!(
-                f,
-                "({ax}, {ay}) and ({bx}, {by}) lie too far apart \
-                for the CRS to measure the distance between them on its plane closely enough"
-            ),
             #[cfg(feature = "geos")]
             Self::Geos(source) => write!(f, "{source}"),
         }
@@ -226,9 +208,7 @@ impl std::error::Error for GeoComputeError {
             | Self::HoleInEmptyExterior
             | Self::OutOfBounds { .. }
             | Self::CentroidWithoutWeight { .. }
-            | Self::HolesExceedExterior
-            | Self::OutsidePlanarRegion { .. }
-            | Self::TooFarApartForPlane { .. } => None,
+            | Self::HolesExceedExterior => None,
             #[cfg(feature = "geos")]
             Self::Geos(source) => Some(source),
         }

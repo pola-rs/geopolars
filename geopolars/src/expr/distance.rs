@@ -5,7 +5,7 @@
 use std::fmt::Display;
 use std::rc::Rc;
 
-use geopolars_compute::native::{Bounds, CheckedPlanar, DistanceMetric, Outside, RowCheckedPlanar};
+use geopolars_compute::native::{Bounds, DistanceMetric, Outside};
 use geopolars_compute::proj::Transformation;
 use geopolars_compute::{GeodesicMetric, OnRowError, Planar};
 use geopolars_core::{
@@ -170,7 +170,7 @@ const INSTEAD_OF_CHECKING: &str =
     or `distortion=\"ignore\"` to measure on the plane anyway";
 
 /// `distortion="check"` on the plane of a projected CRS.
-/// Each chunk is measured on the plane.
+/// Each chunk is measured on the plane, and then checked.
 /// A row fails if a coordinate lies outside the region where the plane measures within [Measuring::tolerance],
 /// or, for [checking_pairs](Self::checking_pairs), if two points lie further apart than [max_planar_separation].
 pub(crate) struct CheckedMethod {
@@ -208,31 +208,13 @@ impl CheckedMethod {
         })
     }
 
-    /// Measures one chunk of lengths or areas with `planar`.
-    /// Only a chunk where something fails the check of [CheckedMethod] is measured again, with `row_checked`,
-    /// which sends each row that fails to `on_row_error`.
-    ///
-    /// `planar` and `row_checked` must measure the same chunk in the same way, with only the metric differing.
-    pub(crate) fn measure_chunk<A>(
+    /// Fails the rows of one chunk that `check` finds outside the region,
+    /// with an error that names the CRS for the first one.
+    pub(crate) fn check_chunk(
         &self,
-        planar: impl FnOnce(&CheckedPlanar) -> PolarsResult<A>,
-        row_checked: impl FnOnce(&RowCheckedPlanar) -> PolarsResult<A>,
-    ) -> PolarsResult<A> {
-        let (measured, any_outside) = CheckedPlanar::measure(self.region, planar);
-        let measured = measured?;
-        if !any_outside {
-            return Ok(measured);
-        }
-        let (measured, first_outside) = RowCheckedPlanar::measure(self.region, row_checked);
-        let error = match measured {
-            Ok(measured) => return Ok(measured),
-            Err(error) => error,
-        };
-        // `planar` measured the same rows without failing, so this error comes from the check.
-        match first_outside {
-            Some(outside) => Err(self.outside_error(outside)),
-            None => Err(error),
-        }
+        check: impl FnOnce(Bounds) -> PolarsResult<Result<PrimitiveArray<f64>, Outside>>,
+    ) -> PolarsResult<PrimitiveArray<f64>> {
+        check(self.region)?.map_err(|outside| self.outside_error(outside))
     }
 
     fn distances(
@@ -240,16 +222,15 @@ impl CheckedMethod {
         pair: ChunkPair<'_>,
         on_row_error: OnRowError,
     ) -> PolarsResult<PrimitiveArray<f64>> {
-        let (region, max_separation) = (self.region, self.max_separation);
-        let distances = match pair {
+        let max_separation = self.max_separation;
+        self.check_chunk(|region| match pair {
             ChunkPair::Pairwise(a, b) => {
                 checked_pairwise_distances(a, b, region, max_separation, on_row_error)
             }
             ChunkPair::ToOne { one, many } => {
                 checked_distances_to_one(one, many, region, max_separation, on_row_error)
             }
-        };
-        distances?.map_err(|outside| self.outside_error(outside))
+        })
     }
 
     fn outside_error(&self, outside: Outside) -> PolarsError {
