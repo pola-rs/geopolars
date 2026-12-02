@@ -140,6 +140,8 @@ def area(
     {crs_without_ellipsoid}
 
     {distance_method_default}
+
+    {distortion}
     An equal-area CRS keeps areas everywhere, so `distortion="check"` has nothing to check in it.
 
     A hole is always subtracted from the exterior, whichever way their rings wind.

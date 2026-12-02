@@ -220,13 +220,15 @@ Pass `distance_method="planar", distortion="ignore"` to measure it on its `x` an
     "distance_method_default": """\
 The default, `distance_method="auto"`, measures `"planar"` without a CRS or in a projected CRS,
 and `"geodesic"` in any other.
+See :ref:`distance_method <arg-distance_method>` on the Common arguments page.""",
+    "distortion": """\
 On the plane of a CRS, the default `distortion="check"` fails a row with a coordinate
 where the CRS does not keep {measured} within {tolerance} (see `on_row_error`),
 and refuses a CRS that keeps them nowhere while the plan is built.
 Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead,
 or `distortion="ignore"` to measure it on the plane anyway.
-See :ref:`distance_method <arg-distance_method>` and :ref:`distortion <arg-distortion>`
-on the Common arguments page for where the plane is accurate enough.""",
+It has no effect along the ellipsoid, nor without a CRS, as there is nothing to check against.
+See :ref:`distortion <arg-distortion>` on the Common arguments page for where the plane is accurate enough.""",
     "early_coord_check": """\
 This expression can check for NaNs and nested empty points early.
 See :ref:`early_coord_check <arg-early_coord_check>` on the Common arguments page.""",

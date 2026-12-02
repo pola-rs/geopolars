@@ -90,6 +90,8 @@ def distance(
     =================  ========================================  ========================
 
     {distance_method_default}
+
+    {distortion}
     `distortion="check"` also checks that the two points lie close enough together
     for the straight line between them on the plane to be within 0.5% of the geodesic.
     It holds the points to 0.4% rather than 0.5%,
