@@ -448,7 +448,6 @@ class ExprGeoNameSpace:
         empty_polygon_exterior: EmptyPolygonExterior = "null",
         on_row_error: OnRowError = "raise",
         new_ring_orientation: NewRingOrientation = "keep",
-        new_holes: NewHoles = "opposite",
     ) -> pl.Expr:
         from geopolars.geo.add_holes import add_holes
 
@@ -460,7 +459,6 @@ class ExprGeoNameSpace:
             empty_polygon_exterior=empty_polygon_exterior,
             on_row_error=on_row_error,
             new_ring_orientation=new_ring_orientation,
-            new_holes=new_holes,
         )
 
     def add_parts(

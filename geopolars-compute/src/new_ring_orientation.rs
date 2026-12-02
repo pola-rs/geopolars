@@ -13,9 +13,7 @@ const_enum!(
 const_enum!(
     /// Whether the holes that [enum@NewRingOrientation] orients run against the exterior or along it.
     /// Implements `new_holes`, which `geopolars/docs/source/reference/common_arguments.rst` documents.
-    #[derive(Default)]
     pub enum NewHoles {
-        #[default]
         Opposite,
         Same,
     }
@@ -36,17 +34,24 @@ pub struct GeometryOrientation {
 }
 
 impl NewRingOrientation {
-    /// The orientation `self` and `new_holes` ask for.
+    /// The way `self` asks the new rings to run.
     /// `None` for [NewRingOrientation::Keep], which keeps the rings as they are.
+    pub fn orientation(self) -> Option<Orientation> {
+        match self {
+            NewRingOrientation::Keep => None,
+            NewRingOrientation::Ccw => Some(Orientation::Ccw),
+            NewRingOrientation::Cw => Some(Orientation::Cw),
+        }
+    }
+
+    /// The way `self` and `new_holes` ask the exteriors and holes to run.
+    /// `None` for [NewRingOrientation::Keep].
     pub fn target(self, new_holes: NewHoles) -> Option<GeometryOrientation> {
-        let (outer, opposite) = match self {
-            NewRingOrientation::Keep => return None,
-            NewRingOrientation::Ccw => (Orientation::Ccw, Orientation::Cw),
-            NewRingOrientation::Cw => (Orientation::Cw, Orientation::Ccw),
-        };
-        let holes = match new_holes {
-            NewHoles::Opposite => opposite,
-            NewHoles::Same => outer,
+        let outer = self.orientation()?;
+        let holes = match (new_holes, outer) {
+            (NewHoles::Same, _) => outer,
+            (NewHoles::Opposite, Orientation::Ccw) => Orientation::Cw,
+            (NewHoles::Opposite, Orientation::Cw) => Orientation::Ccw,
         };
         Some(GeometryOrientation { outer, holes })
     }

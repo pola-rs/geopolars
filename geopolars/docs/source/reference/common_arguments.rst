@@ -317,7 +317,6 @@ In these cases, you can ask what should be done with the newly added rings:
 What counts as a new ring:
 
 - GEOS output: all rings.
-- Constructors: all rings.
 - add_holes: only the added holes.
 
 .. _arg-new_holes:
@@ -330,8 +329,7 @@ so it only affects newly transformed/built/converted rings.
 If `new_holes="opposite"`, then holes are made to go against the direction `new_ring_orientation` asks for,
 and with `new_holes="same"` along it.
 I.e. if `new_ring_orientation="ccw"`, then the holes are made to go clockwise.
-`add_holes` leaves the exterior as it is,
-so its added holes do not necessarily run against the exterior.
+`add_holes` does not take it, as the only new rings it makes are holes.
 
 This option does nothing if `new_ring_orientation="keep"`
 
@@ -393,7 +391,8 @@ Some arguments make another one necessary.
 - An expression that takes polygons (or multipolygons) and `short_lines`
   takes `empty_polygon_exterior` too,
   as removing points from a ring can otherwise invalidate a polygon.
-- An expression that takes `new_ring_orientation` and can give polygons takes `new_holes` too.
+- An expression that takes `new_ring_orientation` and can give polygons takes `new_holes` too,
+  unless it only adds holes, like `add_holes`.
 - An expression that takes `promote_to_multi` takes `on_row_error` too,
   as `promote_to_multi="never"` makes a result in several parts an error.
 - An expression that takes `early_coord_check` takes `on_row_error` too,
