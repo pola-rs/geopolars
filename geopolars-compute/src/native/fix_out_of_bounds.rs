@@ -36,10 +36,20 @@ impl OutOfBoundsAction {
 }
 
 /// `coords`, with x and y clamped into `bounds`, sharing z and m.
+/// A NaN or infinite value is left alone, as it never lies outside them.
 fn clamped(coords: &ValidCoords, bounds: &Bounds) -> ValidCoords {
     let [xmin, ymin, xmax, ymax] = *bounds;
     let clamp = |axis: &[f64], min: f64, max: f64| -> Vec<f64> {
-        axis.iter().map(|value| value.clamp(min, max)).collect()
+        // Clamped first and then picked, so that the loop has no branch.
+        let clamp_finite = |value: f64| {
+            let clamped = value.clamp(min, max);
+            if value.is_finite() {
+                clamped
+            } else {
+                value
+            }
+        };
+        axis.iter().map(|&value| clamp_finite(value)).collect()
     };
     coords.with_positions([
         Some(clamp(coords.x(), xmin, xmax)),

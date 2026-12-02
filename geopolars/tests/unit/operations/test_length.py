@@ -615,6 +615,14 @@ def test_distortion_null_nulls_only_the_line_with_a_coordinate_outside_the_regio
     assert out.to_series().to_list() == [None, None, 100_000.0]
 
 
+def test_checked_lets_an_infinite_coordinate_through() -> None:
+    """As a NaN, an infinite coordinate is not outside the region, so it comes out in the length."""
+    inside = [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)]
+    df = _lines([[(math.inf, 5_000_000.0), inside[1]], inside], crs="EPSG:32631")
+
+    assert _lengths(df) == [math.inf, 100_000.0]
+
+
 def test_the_former_distortion_check_is_refused() -> None:
     with pytest.raises(ValueError, match="`distortion` must be one of"):
         geo.length("line", distortion="check")  # type: ignore[arg-type]

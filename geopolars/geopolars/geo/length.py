@@ -96,6 +96,8 @@ def length(
 
     A vertex with a NaN in `x` or `y` (or `z`, for a line with a `z`) makes the length NaN,
     unless `ignore_nan` is set: then it is skipped, and the line runs on to the next vertex.
+    A vertex with an infinite `x` or `y` makes it infinite or NaN,
+    as `distortion` never counts it as outside the region.
 
     An empty linestring, or one of a single vertex, has a length of `0.0`.
     A null geometry has no length.

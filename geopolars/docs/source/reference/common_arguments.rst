@@ -169,6 +169,9 @@ and an area-like measurement at how it scales areas,
 as a CRS that keeps lengths close need not keep areas close.
 It then measures on the plane, as that is much faster,
 and checks every coordinate against the rectangle on the way.
+A NaN or infinite coordinate never lies outside it, nor too far from another point,
+so it comes out in the measurement as a NaN or infinity, as with `distortion="ignore"`.
+It never lies outside the bounds of `on_out_of_bounds` either.
 `distance` also checks that the two points lie close enough together
 for their distance on the plane to stay within 0.5% of the geodesic between them,
 which can stray far from the straight line on the plane,
@@ -232,10 +235,8 @@ Its default here is `"crs_wrapped_longitude"`, which lets longitudes from 180 to
 Data stored from 0 to 360 then measures as it would from -180 to 180,
 as does a box across the antimeridian (see `to_polygon`).
 
-An infinite `x` or `y` lies outside the bounds.
-A NaN one never does, so neither does an empty point inside a geometry.
-Infinite values will be caught by `early_coord_check` instead if the expression uses it (and it is enabled),
-as that runs before this check.
+A NaN or infinite `x` or `y` never lies outside the bounds, so neither does an empty point inside a geometry.
+They are caught by `early_coord_check` instead, if the expression uses it (and it is enabled).
 
 - `on_out_of_bounds="auto"` (default) is `"error"` when measuring geodesic,
   and `"ignore"` when measuring on the plane, as `"auto"` does in a projected CRS.

@@ -180,11 +180,14 @@ pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
     (values, any_outside.then_some(outside))
 }
 
-/// Whether `a` and `b` lie more than `max_separation` apart in `x` and `y`. A NaN never does.
+/// Whether `a` and `b` lie more than `max_separation` apart in `x` and `y`.
+/// A NaN or infinite coordinate never does.
 #[inline(always)]
 pub(super) fn is_too_far_apart(a: [f64; 3], b: [f64; 3], max_separation: f64) -> bool {
     let [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    dx * dx + dy * dy > max_separation * max_separation
+    let squared = dx * dx + dy * dy;
+    // Finite points only come out infinite when they lie far outside the region, which fails them anyway.
+    (max_separation * max_separation < squared) & (squared < f64::INFINITY)
 }
 
 /// The first `n` z values if `Z=true`, which needs a z axis, and nothing otherwise.

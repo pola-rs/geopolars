@@ -370,9 +370,9 @@ def test_a_non_finite_x_gives_a_non_finite_area(
     (square,) = _areas(area, _rings([_SQUARE], crs=crs))
 
     for early_coord_check in ("finite", "finite_and_empty", "off"):
-        # With the check off, an infinite x would otherwise lie outside the bounds of WGS84.
+        # A non-finite x never lies outside the bounds, so checking them changes nothing.
         checked = partial(
-            area, early_coord_check=early_coord_check, on_out_of_bounds="ignore"
+            area, early_coord_check=early_coord_check, on_out_of_bounds="error"
         )
         got = _areas(checked, df)
         assert got[0] == square
@@ -967,6 +967,32 @@ def test_checked_checks_both_ends_of_an_unclosed_ring(axis: str, vertex: int) ->
     df = _relabelled([ring], crs=_UTM_31N)
 
     with pytest.raises(ComputeError, match="lies outside the region"):
+        _areas(geo.area, df)
+
+
+@pytest.mark.parametrize("value", [math.inf, -math.inf])
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_checked_lets_an_infinite_coordinate_through(axis: str, value: float) -> None:
+    """As a NaN, an infinite coordinate is not outside the region, so it comes out in the area."""
+    broken = _utm_square()
+    broken[1] = {**broken[1], axis: value}
+    df = _polygons([[broken], [_utm_square()]], crs=_UTM_31N)
+
+    got = _areas(geo.area, df)
+
+    assert got[0] is not None
+    assert not math.isfinite(got[0])
+    assert got[1] == 16.0
+
+
+def test_checked_still_fails_the_finite_axis_of_an_infinite_coordinate() -> None:
+    broken = _utm_square()
+    broken[1] = {"x": math.inf, "y": -10_000_000.0}
+    df = _rings([broken], crs=_UTM_31N)
+
+    with pytest.raises(
+        ComputeError, match=r"\(inf, -10000000\) lies outside the region"
+    ):
         _areas(geo.area, df)
 
 

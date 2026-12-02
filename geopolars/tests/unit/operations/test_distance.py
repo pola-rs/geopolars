@@ -527,6 +527,46 @@ def test_checked_measures_a_chunk_without_a_point_outside_the_region_as_usual() 
     assert _distances_or_null(df) == [100_000.0, None, 200_000.0]
 
 
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+def test_checked_lets_an_infinite_point_through(against_one: bool) -> None:
+    """As a NaN, an infinite coordinate is not outside the region, so it comes out in the distance."""
+    near = (500_000.0, 5_000_000.0)
+    df = _pairs([(math.inf, 5_000_000.0), (500_000.0, 5_100_000.0)], [near] * 2, crs="EPSG:32631")
+    other = df["b"].head(1) if against_one else "b"
+
+    out = df.select(geo.distance("a", other))
+
+    assert out.to_series().to_list() == [math.inf, 100_000.0]
+
+
+def test_checked_lets_an_infinite_single_point_through() -> None:
+    df = _pairs(
+        [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        [(math.inf, 5_000_000.0), (500_000.0, 5_000_000.0)],
+        crs="EPSG:32631",
+    )
+
+    out = df.select(geo.distance("a", df["b"].head(1)))
+
+    assert out.to_series().to_list() == [math.inf, math.inf]
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+def test_checked_does_not_hold_an_infinite_point_too_far_apart(
+    against_one: bool,
+) -> None:
+    """World Mercator limits how far apart two points may lie, unlike a UTM zone."""
+    df = _pairs(
+        [(0.0, 0.0), (0.0, 0.0)], [(math.inf, 0.0), (1_000.0, 0.0)], crs=_WORLD_MERCATOR
+    )
+    other = df["b"].head(1) if against_one else "b"
+
+    out = df.select(geo.distance("a", other))
+
+    expected = [math.inf, math.inf] if against_one else [math.inf, 1_000.0]
+    assert out.to_series().to_list() == expected
+
+
 def test_the_ellipsoid_is_the_one_the_crs_declares() -> None:
     """On a unit sphere, a quarter of the equator is a quarter turn long."""
     sphere = "+proj=longlat +R=1 +type=crs"

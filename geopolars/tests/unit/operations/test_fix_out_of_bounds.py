@@ -119,17 +119,23 @@ def test_a_point_outside_is_fixed(action: str, fixed: Coord | None) -> None:
     ]
 
 
-def test_a_nan_beside_a_number_is_dropped_but_not_clamped() -> None:
-    line = _A + _line((NAN, 0)) + _B
+@pytest.mark.parametrize("action", ["drop", "clamp"])
+@pytest.mark.parametrize("value", [NAN, INF, -INF])
+def test_a_non_finite_value_beside_a_number_is_not_outside(
+    value: float, action: str
+) -> None:
+    """`filter_coordinates` finds such a value instead."""
+    line = _A + _line((value, 0)) + _B
 
-    assert _fix(LineStringXY(crs=WGS84), line) == [_A + _B]
-    assert _fix(LineStringXY(crs=WGS84), line, action="clamp") == [_nan_as_str(line)]
+    out = _fix(LineStringXY(crs=WGS84), line, action=action)
+
+    assert out == [_nan_as_str(line)]
 
 
-def test_an_infinity_is_clamped_onto_the_bound() -> None:
-    out = _fix(PointXY(crs=WGS84), *_line((INF, -INF)), action="clamp")
+def test_a_finite_value_beside_an_infinity_is_still_clamped() -> None:
+    out = _fix(PointXY(crs=WGS84), *_line((INF, -100)), action="clamp")
 
-    assert out == _line((180, -90))
+    assert out == _line((INF, -90))
 
 
 def test_a_multipoint_can_lose_all_of_its_points() -> None:

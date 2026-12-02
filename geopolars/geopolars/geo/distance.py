@@ -122,6 +122,8 @@ def distance(
     and they are measured as if neither had one.
     `m` is always ignored.
     An empty point gives a NaN distance.
+    A point with an infinite `x` or `y` gives an infinite or NaN one,
+    as `distortion` never counts it as outside the region.
     Either side may be a single point, in which case its distance to all the other points is measured.
 
     {on_row_error}

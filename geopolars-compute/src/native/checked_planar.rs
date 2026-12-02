@@ -3,6 +3,9 @@
 //!
 //! A distance is checked as it is measured, in a mask with a `bool` per row ([checked_pairwise]).
 //! A length or an area is checked row by row as it is measured, by [CheckedPlanar].
+//!
+//! A NaN or infinite coordinate never lies outside the region, nor too far from another point,
+//! so that it comes out in the measurement as it does with [Planar].
 
 use std::cell::{Cell, RefCell};
 use std::convert::Infallible;
