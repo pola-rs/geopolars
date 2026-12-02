@@ -9,7 +9,7 @@ use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::distance::{geodesic_metric_of, CheckedMethod, Distortion, MeasureOn};
+use super::distance::{geodesic_metric_of, CheckedMethod, MeasureOn};
 use crate::common_arguments::{EarlyCoordCheckDef, OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{describe, per_chunk};
 use crate::proj::Measuring;
@@ -17,11 +17,7 @@ use crate::proj::Measuring;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AreaKwargs {
-    distance_method: MeasureOn,
-    /// To check against, see [CheckedMethod::new].
-    region: Option<Bounds>,
-    /// Only read with a `region`.
-    distortion: Distortion,
+    measure_on: MeasureOn,
     #[serde(with = "OnRowErrorDef")]
     on_row_error: OnRowError,
     #[serde(with = "EarlyCoordCheckDef")]
@@ -40,34 +36,34 @@ fn area_dtype(field: &Field) -> PolarsResult<Field> {
 }
 
 fn kernel_output_type_area(input_fields: &[Field], kwargs: AreaKwargs) -> PolarsResult<Field> {
-    match kwargs.distance_method {
+    match kwargs.measure_on {
         MeasureOn::Geodesic => {
             // Builds the metric, so that a CRS PROJ cannot measure in fails while the plan is built.
             geodesic_metric_of(&input_fields[0])?;
         }
-        MeasureOn::Planar => {}
+        MeasureOn::Planar | MeasureOn::Checked { .. } => {}
     }
     area_dtype(&input_fields[0])
 }
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_area)]
 fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
-    match (kwargs.distance_method, kwargs.region) {
-        (MeasureOn::Planar, None) => measure(&inputs[0], |chunk, kind| {
+    match kwargs.measure_on {
+        MeasureOn::Planar => measure(&inputs[0], |chunk, kind| {
             areas_with(&Planar, chunk, kind, &kwargs)
         }),
-        (MeasureOn::Geodesic, _) => {
+        MeasureOn::Geodesic => {
             let metric = geodesic_metric_of(&inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
                 areas_with(&*metric, chunk, kind, &kwargs)
             })
         }
-        (MeasureOn::Planar, Some(region)) => {
+        MeasureOn::Checked { region, on_outside } => {
             let checked = CheckedMethod::new(
                 region,
+                on_outside,
                 Measuring::Areas,
                 &inputs[0].field(),
-                kwargs.distortion,
                 kwargs.on_row_error,
             )?;
             measure(&inputs[0], |chunk, kind| {

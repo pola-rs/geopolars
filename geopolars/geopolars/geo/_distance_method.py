@@ -4,7 +4,7 @@ as described under `distance_method` and `distortion` on the Common arguments pa
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
     from geopolars._typing import DistanceMethod, Distortion
@@ -25,3 +25,14 @@ def _resolve_distance_method(
     Decided in Rust.
     """
     return geometry._resolve_distance_method(distance_method, distortion, measuring)
+
+
+def _measure_on_kwarg(
+    measure_on: MeasureOn, region: Bounds | None, distortion: Distortion
+) -> MeasureOn | dict[str, dict[str, Any]]:
+    """The `measure_on` kwarg of the kernels, see `MeasureOn` in `src/expr/distance.rs`.
+    There is only a region to check against with `distortion="error"` or `"null"`.
+    """
+    if region is None:
+        return measure_on
+    return {"checked": {"region": region, "on_outside": distortion}}

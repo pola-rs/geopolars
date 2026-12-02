@@ -17,7 +17,10 @@ from geopolars._typing import DistanceMethod, Distortion, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.geo._dispatch import on_geometry
-from geopolars.geo._distance_method import _resolve_distance_method
+from geopolars.geo._distance_method import (
+    _measure_on_kwarg,
+    _resolve_distance_method,
+)
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
@@ -66,9 +69,7 @@ def _length(
         args=[column],
         function_name="length",
         kwargs={
-            "distance_method": measure_on,
-            "region": region,
-            "distortion": distortion,
+            "measure_on": _measure_on_kwarg(measure_on, region, distortion),
             "ignore_nan": ignore_nan,
             "on_row_error": on_row_error,
         },

@@ -162,14 +162,13 @@ fn resolve_distance_method(
             )))
         }
     };
-    let (on, region) =
-        expr::distance::resolve_distance_method(method, distortion, &metadata, measuring)
-            .map_err(|e| polars_exception(py, e))?;
-    let on = match on {
-        MeasureOn::Planar => "planar",
-        MeasureOn::Geodesic => "geodesic",
-    };
-    Ok((on, region))
+    let on = expr::distance::resolve_distance_method(method, distortion, &metadata, measuring)
+        .map_err(|e| polars_exception(py, e))?;
+    Ok(match on {
+        MeasureOn::Planar => ("planar", None),
+        MeasureOn::Geodesic => ("geodesic", None),
+        MeasureOn::Checked { region, .. } => ("planar", Some(region)),
+    })
 }
 
 /// `err` as the matching exception of the host `polars` package,

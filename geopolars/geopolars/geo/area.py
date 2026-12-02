@@ -23,7 +23,10 @@ from geopolars._typing import (
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import MultiPolygonType, PolygonType
 from geopolars.geo._dispatch import on_geometry
-from geopolars.geo._distance_method import _resolve_distance_method
+from geopolars.geo._distance_method import (
+    _measure_on_kwarg,
+    _resolve_distance_method,
+)
 from geopolars.geo.fix_out_of_bounds import CrsBounds, _bounds
 
 if TYPE_CHECKING:
@@ -80,9 +83,7 @@ def _area(
         args=[column],
         function_name="area",
         kwargs={
-            "distance_method": measure_on,
-            "region": region,
-            "distortion": distortion,
+            "measure_on": _measure_on_kwarg(measure_on, region, distortion),
             "on_row_error": on_row_error,
             "early_coord_check": early_coord_check,
             "bounds": bounds,
