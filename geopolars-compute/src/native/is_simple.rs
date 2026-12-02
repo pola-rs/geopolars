@@ -18,14 +18,6 @@ fn has_coinciding_points(points: Range<usize>, coincide: impl Fn(usize, usize) -
         .any(|i| (i + 1..points.end).any(|j| coincide(i, j)))
 }
 
-/// Whether points `i` and `j` lie at the same place in x and y.
-/// Unlike [same_place](geopolars_views::same_place), a NaN lies nowhere,
-/// so empty points never coincide.
-#[inline(always)]
-fn at_the_same_location(coords: &ValidCoords, i: usize, j: usize) -> bool {
-    coords.x()[i] == coords.x()[j] && coords.y()[i] == coords.y()[j]
-}
-
 pub fn points_are_simple(array: &PointArray) -> BooleanArray {
     let coords = &array.coords;
     let values = Bitmap::new_with_value(true, coords.ignoring_validity().len());
@@ -35,7 +27,15 @@ pub fn points_are_simple(array: &PointArray) -> BooleanArray {
 pub fn multi_points_are_simple(array: &MultiPointArray) -> BooleanArray {
     per_row_bool(&array.rows, |i| {
         !has_coinciding_points(array.row_vertices(i), |i, j| {
-            at_the_same_location(&array.coords, i, j)
+            multi_points_are_simple_points_coincide(&array.coords, i, j)
         })
     })
+}
+
+/// Whether points `i` and `j` lie at the same place in x and y.
+/// Unlike [same_place](geopolars_views::same_place), a NaN lies nowhere,
+/// so empty points never coincide.
+#[inline(always)]
+fn multi_points_are_simple_points_coincide(coords: &ValidCoords, i: usize, j: usize) -> bool {
+    coords.x()[i] == coords.x()[j] && coords.y()[i] == coords.y()[j]
 }

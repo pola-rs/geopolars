@@ -66,7 +66,7 @@ pub(crate) fn line_shapes_are_valid(lines: &ValidList, coords: &ValidCoords) -> 
 // TODO: Not yet converted to bitmask pass, but is a good candidate for it.
 // Mark the rings that are empty or have at least 4 distinct vertices in a mask,
 // and fold it with `rows_passing`.
-// The polygons then only need the offsets too: an empty exterior needs every hole to be empty.
+// The polygons then only need the offsets too, as an empty exterior needs every hole to be empty.
 #[cfg(feature = "geos")]
 #[inline(always)]
 fn polygon_shape_is_valid(polygon: &ScalarPolygon) -> bool {

@@ -159,8 +159,8 @@ def test_a_multilinestring_with_one_invalid_line_is_invalid() -> None:
     ]
 
 
-# Polygons: all rings empty,
-# or the exterior and each non-empty hole with at least 4 distinct vertices.
+# A polygon only has a valid shape if all its rings are empty,
+# or if its exterior and each of its non-empty holes have at least 4 distinct vertices.
 
 
 def test_a_polygon_with_a_hole_is_valid() -> None:
@@ -191,7 +191,7 @@ def test_an_empty_exterior_around_a_hole_is_invalid() -> None:
     assert _is_valid_ogc(PolygonXY(), [[], _HOLE]) == [False]
 
 
-def _only(check: str) -> dict[str, bool]:
+def _only_topology_check(check: str) -> dict[str, bool]:
     return {**_NO_TOPOLOGY_CHECKS, check: True}
 
 
@@ -199,9 +199,9 @@ _EACH_TOPOLOGY_PATH = pytest.mark.parametrize(
     "checks",
     [
         {},
-        _only("check_ring_self_intersect"),
-        _only("check_polygon_self_overlap"),
-        _only("check_multi_polygon_self_overlap"),
+        _only_topology_check("check_ring_self_intersect"),
+        _only_topology_check("check_polygon_self_overlap"),
+        _only_topology_check("check_multi_polygon_self_overlap"),
         _NO_TOPOLOGY_CHECKS,
     ],
     ids=["all", "ring", "polygon", "multi-polygon", "none"],

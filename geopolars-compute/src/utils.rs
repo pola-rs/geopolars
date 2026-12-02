@@ -193,57 +193,6 @@ pub(crate) struct Built<const N: usize> {
     pub(crate) coords: ValidCoords,
 }
 
-/// Copies the offsets of `items`, and of every level below them, onto `offsets`.
-/// Returns the range of their vertices.
-#[inline(always)]
-fn copied_offsets<const N: usize>(
-    levels: &[&ValidList; N],
-    mut items: Range<usize>,
-    offsets: &mut [Offsets<i64>; N],
-) -> Range<usize> {
-    for (level, offsets) in levels.iter().zip(offsets) {
-        // PERF: `try_extend_from_slice` is not inlined.
-        // With only a few items per call, the call overhead is a large part of its cost.
-        // It took ~5.5 ns/row of ~52 in a release profile of `add_holes`
-        // (1M polygons with 1 exterior + 2-3 holes of 5 vertices).
-        // An inlined loop of our own could win most of that back,
-        // or we can contribute upstream?
-        offsets
-            .try_extend_from_slice(level.offsets(), items.start, items.len())
-            .expect(NO_OVERFLOW);
-        items = level.span(items);
-    }
-    items
-}
-
-fn offsets_with_capacity<const N: usize>(capacity: impl Fn(usize) -> usize) -> [Offsets<i64>; N] {
-    array::from_fn(|level| Offsets::with_capacity(capacity(level)))
-}
-
-#[derive(Default)]
-struct CopiedVertices {
-    /// In the coordinates of the base.
-    base: Range<usize>,
-    /// In the coordinates of the added parts.
-    added: Range<usize>,
-}
-
-/// Assembles one axis from the vertex ranges in `copies`.
-/// Each copy takes its range of `base`, then its range of `added`.
-fn assembled_axis(
-    base: &[f64],
-    added: &[f64],
-    copies: &[CopiedVertices],
-    assembled_len: usize,
-) -> Vec<f64> {
-    let mut assembled = Vec::with_capacity(assembled_len);
-    for copy in copies {
-        assembled.extend_from_slice(&base[copy.base.clone()]);
-        assembled.extend_from_slice(&added[copy.added.clone()]);
-    }
-    assembled
-}
-
 /// Performs a per-row concatenation of parts
 /// (the rings of a polygon, or the linestrings of a multilinestring)
 /// onto a base geometry.
@@ -272,7 +221,7 @@ pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
     }
     with_const_flags!(
         FILTER_BASE = base_keep.is_some(), FILTER_PARTS = parts_keep.is_some();
-        parts_concatenated_onto_geometry::<N, FILTER_BASE, FILTER_PARTS>(
+        concatenate_parts_onto_geometry_internal::<N, FILTER_BASE, FILTER_PARTS>(
             base_geometry,
             base_keep,
             parts_added,
@@ -282,20 +231,8 @@ pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
     )
 }
 
-/// The loop of [concatenate_parts_onto_geometry].
-///
-/// # Const generic flags
-///
-/// ## `FILTER_BASE`
-///
-/// If `FILTER_BASE=true`, only the items of `base_geometry` set in `base_keep` are kept.
-/// If `FILTER_BASE=false`, `base_keep` is not read.
-///
-/// ## `FILTER_PARTS`
-///
-/// If `FILTER_PARTS=true`, only the parts set in `parts_keep` are added.
-/// If `FILTER_PARTS=false`, `parts_keep` is not read.
-fn parts_concatenated_onto_geometry<
+/// Only filters by `base_keep` if `FILTER_BASE=true`, and by `parts_keep` if `FILTER_PARTS=true`.
+fn concatenate_parts_onto_geometry_internal<
     const N: usize,
     const FILTER_BASE: bool,
     const FILTER_PARTS: bool,
@@ -324,8 +261,9 @@ fn parts_concatenated_onto_geometry<
             .map_or(0, |added| added.levels[level].len())
     };
     let mut row_offsets = Offsets::<i64>::with_capacity(len);
-    let mut offsets =
-        offsets_with_capacity(|level| base_geometry.levels[level].len() + added_items(level));
+    let mut offsets = concatenate_parts_onto_geometry_offsets_with_capacity(|level| {
+        base_geometry.levels[level].len() + added_items(level)
+    });
     let mut copies = Vec::with_capacity(len);
     let mut coords_len = 0;
     for i in 0..len {
@@ -339,13 +277,21 @@ fn parts_concatenated_onto_geometry<
         let mut copy = CopiedVertices::default();
         if !FILTER_BASE {
             item_count = items.len();
-            copy.base = copied_offsets(&base_geometry.levels, items, &mut offsets);
+            copy.base = concatenate_parts_onto_geometry_copied_offsets(
+                &base_geometry.levels,
+                items,
+                &mut offsets,
+            );
         }
         // A single item, as every row of a single geometry has, needs no search for runs.
         else if items.len() == 1 {
             if base_keep.get_bit(items.start) {
                 item_count = 1;
-                copy.base = copied_offsets(&base_geometry.levels, items, &mut offsets);
+                copy.base = concatenate_parts_onto_geometry_copied_offsets(
+                    &base_geometry.levels,
+                    items,
+                    &mut offsets,
+                );
             }
         }
         // As for the added items below, every run is a slice of its own.
@@ -353,13 +299,17 @@ fn parts_concatenated_onto_geometry<
         // Untested, as nothing masks a base of more than one item per row yet.
         // It is there for dropping parts of a multi base, such as its empty ones.
         else {
-            for run in kept_runs(base_keep, items) {
+            for run in concatenate_parts_onto_geometry_kept_runs(base_keep, items) {
                 if item_count > 0 {
                     coords_len += copy.base.len();
                     copies.push(mem::take(&mut copy));
                 }
                 item_count += run.len();
-                copy.base = copied_offsets(&base_geometry.levels, run, &mut offsets);
+                copy.base = concatenate_parts_onto_geometry_copied_offsets(
+                    &base_geometry.levels,
+                    run,
+                    &mut offsets,
+                );
             }
         }
         let added = parts_added.as_ref().filter(|added| added.rows.is_valid(i));
@@ -372,7 +322,8 @@ fn parts_concatenated_onto_geometry<
         if !FILTER_PARTS {
             let items = added.rows.range(i);
             item_count += items.len();
-            copy.added = copied_offsets(&added.levels, items, &mut offsets);
+            copy.added =
+                concatenate_parts_onto_geometry_copied_offsets(&added.levels, items, &mut offsets);
             row_offsets.try_push(item_count).expect(NO_OVERFLOW);
             coords_len += copy.base.len() + copy.added.len();
             copies.push(copy);
@@ -380,18 +331,21 @@ fn parts_concatenated_onto_geometry<
         }
         // The vertices of the items unset in `parts_keep` lie between the runs,
         // and must not be copied.
-        // So every run is a slice of its own.
-        // The first run shares the base's `CopiedVertices`, every later run gets one of its own.
-        let mut runs = kept_runs(parts_keep, added.rows.range(i));
+        // Every run is therefore a slice of its own.
+        // The first run shares the base's `CopiedVertices`.
+        // Every later run gets one of its own.
+        let mut runs = concatenate_parts_onto_geometry_kept_runs(parts_keep, added.rows.range(i));
         if let Some(run) = runs.next() {
             item_count += run.len();
-            copy.added = copied_offsets(&added.levels, run, &mut offsets);
+            copy.added =
+                concatenate_parts_onto_geometry_copied_offsets(&added.levels, run, &mut offsets);
         }
         coords_len += copy.base.len() + copy.added.len();
         copies.push(copy);
         for run in runs {
             item_count += run.len();
-            let added_vertices = copied_offsets(&added.levels, run, &mut offsets);
+            let added_vertices =
+                concatenate_parts_onto_geometry_copied_offsets(&added.levels, run, &mut offsets);
             coords_len += added_vertices.len();
             copies.push(CopiedVertices {
                 base: 0..0,
@@ -404,7 +358,12 @@ fn parts_concatenated_onto_geometry<
     let base_coords = base_geometry.coords;
     let added_coords = parts_added.as_ref().map(|added| added.coords);
     let axis = |base: &[f64], added: Option<&[f64]>| {
-        assembled_axis(base, added.unwrap_or_default(), &copies, coords_len)
+        concatenate_parts_onto_geometry_assembled_axis(
+            base,
+            added.unwrap_or_default(),
+            &copies,
+            coords_len,
+        )
     };
     Built {
         rows: List::from_offsets(row_offsets.into(), output_validity),
@@ -418,7 +377,61 @@ fn parts_concatenated_onto_geometry<
     }
 }
 
-fn kept_runs(keep: &Bitmap, items: Range<usize>) -> impl Iterator<Item = Range<usize>> + '_ {
+/// Copies the offsets of `items`, and of every level below them, onto `offsets`.
+/// Returns the range of their vertices.
+#[inline(always)]
+fn concatenate_parts_onto_geometry_copied_offsets<const N: usize>(
+    levels: &[&ValidList; N],
+    mut items: Range<usize>,
+    offsets: &mut [Offsets<i64>; N],
+) -> Range<usize> {
+    for (level, offsets) in levels.iter().zip(offsets) {
+        // PERF: `try_extend_from_slice` is not inlined.
+        // With only a few items per call, the call overhead is a large part of its cost.
+        // It took ~5.5 ns/row of ~52 in a release profile of `add_holes`
+        // (1M polygons with 1 exterior + 2-3 holes of 5 vertices).
+        // An inlined loop of our own could win most of that back,
+        // or we can contribute upstream?
+        offsets
+            .try_extend_from_slice(level.offsets(), items.start, items.len())
+            .expect(NO_OVERFLOW);
+        items = level.span(items);
+    }
+    items
+}
+
+fn concatenate_parts_onto_geometry_offsets_with_capacity<const N: usize>(
+    capacity: impl Fn(usize) -> usize,
+) -> [Offsets<i64>; N] {
+    array::from_fn(|level| Offsets::with_capacity(capacity(level)))
+}
+
+#[derive(Default)]
+struct CopiedVertices {
+    /// In the coordinates of the base.
+    base: Range<usize>,
+    /// In the coordinates of the added parts.
+    added: Range<usize>,
+}
+
+fn concatenate_parts_onto_geometry_assembled_axis(
+    base: &[f64],
+    added: &[f64],
+    copies: &[CopiedVertices],
+    assembled_len: usize,
+) -> Vec<f64> {
+    let mut assembled = Vec::with_capacity(assembled_len);
+    for copy in copies {
+        assembled.extend_from_slice(&base[copy.base.clone()]);
+        assembled.extend_from_slice(&added[copy.added.clone()]);
+    }
+    assembled
+}
+
+fn concatenate_parts_onto_geometry_kept_runs(
+    keep: &Bitmap,
+    items: Range<usize>,
+) -> impl Iterator<Item = Range<usize>> + '_ {
     let end = items.end;
     let mut next = items.start;
     std::iter::from_fn(move || {

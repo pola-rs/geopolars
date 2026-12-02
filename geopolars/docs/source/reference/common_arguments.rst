@@ -235,11 +235,9 @@ Building and repairing geometries
 `close: CloseRings | None = None`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Closes open rings before they are checked, as `close_rings` does.
-`CloseRings(snap_z=False, snap_m=False)` carries the flags of `close_rings`.
-With `close=None`, an open ring is not a ring, so its polygon is null.
-`add_holes` only checks and closes the holes it adds.
-It leaves the rings a polygon already has as they are.
+By default (`close=None`), an open ring is not a ring, so its polygon is null.
+`CloseRings(snap_z=False, snap_m=False)` instead closes open rings before they are checked,
+as `close_rings` does with the same flags.
 
 .. _arg-null_parts:
 
@@ -326,10 +324,9 @@ What counts as a new ring:
 
 This complements the `new_ring_orientation` argument,
 so it only affects newly transformed/built/converted rings.
-If `new_holes="opposite"`, then holes are made to go against the direction `new_ring_orientation` asks for,
-and with `new_holes="same"` along it.
-I.e. if `new_ring_orientation="ccw"`, then the holes are made to go clockwise.
-`add_holes` does not take it, as the only new rings it makes are holes.
+`new_holes="opposite"` makes the holes go against the direction `new_ring_orientation` asks for.
+`new_holes="same"` makes them go along it.
+By default, the holes therefore go clockwise with `new_ring_orientation="ccw"`.
 
 This option does nothing if `new_ring_orientation="keep"`
 

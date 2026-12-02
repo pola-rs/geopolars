@@ -29,10 +29,9 @@ pub fn meet_only_at_points_and_no_overlap(polygons: &[Geometry]) -> GeoComputeRe
     Ok(true)
 }
 
-/// Whether every hole of `polygon` lies inside the exterior,
+/// Whether every non-empty hole of `polygon` lies inside the exterior,
 /// and no two rings overlap or touch along a line.
-/// Each ring is related as the polygon it encloses.
-/// An empty hole fits anywhere.
+///
 /// `polygon` must not have an empty exterior.
 pub fn polygon_rings_fit(polygon: &ScalarPolygon) -> GeoComputeResult<bool> {
     let axes = axes(polygon.coords);

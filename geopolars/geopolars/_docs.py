@@ -42,6 +42,10 @@ _VALIDITY_TABLE_BORDER = (
     f"{'=' * _REQUIREMENT_WIDTH}  {'=' * max(map(len, _OUTCOMES.values()))}"
 )
 
+_RING_ENDS_NAN = (
+    "The ends of a ring are compared as in Polars, so a NaN is the same as a NaN."
+)
+
 _shared_docs = {
     "no_validity_required": _badge("success", "no validity required"),
     "validity_table_start": f"""\
@@ -74,20 +78,20 @@ With a tolerance it does too, as with `pl.Expr.is_close(..., nans_equal=True)`."
     "tolerance_range": """\
 A tolerance cannot be negative or NaN.
 An infinite one makes any two finite values close, but an infinity only close to itself.""",
-    "closing_rings": """\
+    "ring_ends_nan": _RING_ENDS_NAN,
+    "closing_rings": f"""\
+{_RING_ENDS_NAN}
 For a ring with the first vertex as F and the last as L:
 
-==============================  ======
-ends                            result
-==============================  ======
-x or y differ                   F is appended
-x and y the same, z differs     F is appended, or with `snap_z=True`, L gets the z of F
-x, y and z the same, m differs  left as it is, or with `snap_m=True`, L gets the m of F
-==============================  ======
+===============================  =============  ==================================================================
+ends                             result         with snapping
+===============================  =============  ==================================================================
+x or y differ                    F is appended  F is appended
+x and y the same, z differs      F is appended  `snap_z=True`: L gets the z of F (and its m too if `snap_m=True`)
+x, y, and z the same, m differs  left as it is  `snap_m=True`: L gets the m of F
+===============================  =============  ==================================================================
 
-If `snap_z=True` and `snap_m=True`, a snapped L gets both the z and the m of F.
-An appended F brings its own z and m, so the ring is closed in every axis.
-The ends are compared as in Polars, so a NaN is the same as a NaN.""",
+An appended F brings its own z and m, so the ring is closed in every axis.""",
     "flag_for_absent_axis": """\
 A flag for an axis requires only does something if the geometry has that axis.
 If the geometry does not have the specific axis, the flag is ignored. """,
@@ -105,12 +109,12 @@ as described under "Empty geometries" in `docs/source/geo/concepts/nulls-nan-and
 `"set_null"`   makes its row null
 =============  =======================
 
-A point cannot lose its coordinate, so with `"drop"` it becomes the empty point,
-just as a linestring or ring that loses every vertex becomes empty.
-With `"drop"`, a ring that is not closed (see `is_valid_geoarrow`) is too short as well (see below),
-also when it was unclosed in the input and lost no vertex.
-With `"set_empty"` and `"set_null"`, every offset is kept, and `short_lines` is ignored.
-A ring with only one of its ends emptied is no longer closed.""",
+`"drop"` turns a point into the empty point, as a point cannot lose its coordinate.
+A linestring or ring that loses every vertex becomes empty in the same way.
+`"drop"` also counts a ring that is not closed (see `is_valid_geoarrow`) as too short (see below).
+This holds even for a ring that was already open in the input and lost no vertex.
+`"set_empty"` and `"set_null"` keep every vertex, so they ignore `short_lines`.
+As the emptied vertices stay, a ring with only one of its ends emptied is no longer closed.""",
     "short_lines": """\
 This operation removes coordinates, which can leave a linestring or ring too short.
 A linestring is too short with a single vertex, and a ring with fewer than 4.

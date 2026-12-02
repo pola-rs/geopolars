@@ -7,10 +7,8 @@ use polars_core::prelude::PolarsResult;
 use crate::parts::{lines_per_row, rows_validity, CloseRings};
 use crate::IntoPolarsResult;
 
-/// Adds `holes` to `polygons`, one chunk of each.
-/// Implements the Python `add_holes`.
+/// Adds `holes` to `polygons`, one chunk of each, for the Python `add_holes`.
 /// `holes` only holds a single ring per row if `listed=false`.
-/// Only the added holes are closed, checked and oriented; the polygons' own rings are kept as they are.
 #[allow(clippy::too_many_arguments)]
 pub fn add_holes(
     polygons: &dyn Array,

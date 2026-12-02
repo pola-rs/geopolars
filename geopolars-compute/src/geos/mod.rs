@@ -459,8 +459,7 @@ pub struct GeosGeometries {
     /// Sized for the deepest kind, a multipolygon:
     /// rings (or lines), then polygons.
     pub size_hint: SizeHint<2>,
-    /// Holds for every row, except one with `maybe_wrong_orientation=true`.
-    /// `None` if it is unknown.
+    /// Every row runs this way, except one with `maybe_wrong_orientation=true`.
     pub orientation: Option<GeometryOrientation>,
 }
 

@@ -47,8 +47,8 @@ pub fn same_value(a: f64, b: f64) -> bool {
     (a == b) | (a.is_nan() & b.is_nan())
 }
 
-/// Whether coordinates `i` and `j` of `coords` lie at exactly the same place:
-/// [equal](same_value) in x and y, and in z if `Z=true`.
+/// Whether coordinates `i` and `j` of `coords` lie at exactly the same place.
+/// They have to be [equal](same_value) in x and y, and in z if `Z=true`.
 /// m is a measure rather than a position, so it is not compared.
 #[inline(always)]
 pub fn same_place<const Z: bool>(coords: &ValidCoords, i: usize, j: usize) -> bool {

@@ -122,7 +122,6 @@ fn simplify_via_geos(
     Ok(geometries)
 }
 
-/// See [`simplify_via_geos`].
 fn simplify_via_geos_with<const PRESERVE_TOPOLOGY: bool>(
     geometries: &mut GeosGeometries,
     tolerance: f64,

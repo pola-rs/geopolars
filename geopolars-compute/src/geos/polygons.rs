@@ -140,15 +140,13 @@ pub(super) fn polygon_enclosed_by_ring_to_geos(
 fn linear_ring_to_geos(axes: &Axes, vertices: Range<usize>) -> GeoComputeResult<Geometry> {
     let ring = Geometry::create_linear_ring(coord_seq(axes, vertices.clone())?);
     // The ends are only looked at once GEOS refuses the ring, keeping the check off every other ring.
-    ring.map_err(|error| match ends_closed_by_nan(axes, vertices) {
+    ring.map_err(|error| match linear_ring_to_geos_nan_ends(axes, vertices) {
         Some(position) => GeoComputeError::GeosNanRingEnds { position },
         None => error.into(),
     })
 }
 
-/// The first vertex of a ring that is closed only because a NaN counts as equal to a NaN.
-/// GEOS compares the ends in x and y with `==`, so it does not take such a ring as closed.
-fn ends_closed_by_nan(axes: &Axes, vertices: Range<usize>) -> Option<(f64, f64)> {
+fn linear_ring_to_geos_nan_ends(axes: &Axes, vertices: Range<usize>) -> Option<(f64, f64)> {
     if vertices.is_empty() {
         return None;
     }
@@ -214,8 +212,8 @@ impl GeosGeometries {
     }
 
     /// See [`GeosGeometries::into_polygon_array`].
-    /// GEOS gives a multipolygon of one part as a plain polygon.
-    /// So a polygon is read as a single part, or as none if it is empty.
+    /// As GEOS gives a multipolygon of one part as a plain polygon,
+    /// a polygon is read as a single part (or as none if it is empty).
     /// A geometry that is not a polygon or multipolygon fails the same way.
     pub fn into_multi_polygon_array(
         mut self,
@@ -447,10 +445,9 @@ fn push_polygon<
     }
 }
 
-/// Appends the rings of `polygon`, each ended in `rings`.
-/// The exterior comes first, then the interiors.
-/// An empty polygon has no rings.
-/// With `CHECK_ORIENTATION=true`, each ring is copied to run as `target`, rather than reversed by `REVERSED_*`.
+/// Appends the rings of `polygon`, and none for an empty polygon.
+/// `REVERSED_EXTERIOR=true` and `REVERSED_HOLES=true` reverse the exterior and the holes.
+/// `CHECK_ORIENTATION=true` instead copies each ring to run as `target`.
 #[inline(always)]
 fn push_rings<
     const Z: bool,
@@ -459,7 +456,7 @@ fn push_rings<
     const CHECK_ORIENTATION: bool,
 >(
     coords: &mut CoordsBuilder,
-    rings: &mut OffsetsBuilder,
+    ring_offsets: &mut OffsetsBuilder,
     polygon: &impl Geom,
     target: Option<GeometryOrientation>,
 ) -> GeoComputeResult<()> {
@@ -474,11 +471,11 @@ fn push_rings<
         &exterior,
         target.map(|t| t.outer),
     )?;
-    rings.push(coords.len());
+    ring_offsets.push(coords.len());
     for n in 0..polygon.get_num_interior_rings()? {
         let hole = polygon.get_interior_ring_n(n)?;
         push_ring::<Z, REVERSED_HOLES, CHECK_ORIENTATION>(coords, &hole, target.map(|t| t.holes))?;
-        rings.push(coords.len());
+        ring_offsets.push(coords.len());
     }
     Ok(())
 }

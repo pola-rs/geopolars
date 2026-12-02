@@ -113,9 +113,9 @@ The GeoArrow spec states the following:
 > "The first coordinate and the last coordinate of a ring
 > must be identical (i.e., rings must be closed)".
 
-When GeoPolars compares coordinates, it follows `==` in Polars, where a NaN is equal to a NaN.
+GeoPolars compares coordinates as `==` in Polars does, so a NaN is equal to a NaN.
 This holds when it checks that a ring is closed, finds repeated points, or joins linestrings.
-A ring whose first and last vertex are equal in x, y and z, NaNs included, is therefore closed.
+A ring whose first and last vertex are equal in x, y, and z, NaNs included, is therefore closed.
 It is still not valid by OGC (see below).
 
 Two expressions deviate from this.

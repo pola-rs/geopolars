@@ -24,9 +24,8 @@ use polars_arrow::datatypes::ArrowDataType;
 
 use crate::passing::valid_rows_passing;
 
-/// Each variant relies on the tolerance range in its doc.
-/// The `coincide_*` functions here count a NaN as coinciding with a NaN.
-/// `is_equal` only does with `nans_equal=true`.
+/// How close two coordinates have to be to coincide.
+/// Each variant's tolerance lies in the range its doc gives, as [Coincidence::new] ensures.
 #[derive(Debug, Clone, Copy)]
 pub enum Coincidence {
     /// At exactly the same place.
