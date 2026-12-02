@@ -6,7 +6,6 @@ use std::fmt::Display;
 use std::rc::Rc;
 
 use geopolars_compute::native::{Bounds, DistanceMetric, Outside};
-use geopolars_compute::proj::Transformation;
 use geopolars_compute::{GeodesicMetric, OnRowError, Planar};
 use geopolars_core::{
     checked_distances_to_one, checked_pairwise_distances, distances_to_one, pairwise_distances,
@@ -17,18 +16,19 @@ use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use crate::cache::{SharedCache, ThreadCache};
+use crate::cache::ThreadCache;
 use crate::common_arguments::OnRowErrorDef;
 use crate::geoarrow::crs::ExtensionMetadata;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
 use crate::proj::{
-    is_projected, low_distortion_region, GeodeticCrs, Measuring, Region, DISTORTION_TOLERANCE,
+    build_geodesic_metric, is_projected, low_distortion_region, max_planar_separation, Measuring,
+    Region, DISTORTION_TOLERANCE,
 };
 
 thread_local! {
-    /// Per thread, because a [`Transformation`] can't be shared between threads.
+    /// Per thread, because a [`Transformation`](geopolars_compute::proj::Transformation) can't be shared between threads.
     static METRICS: ThreadCache<String, GeodesicMetric> = ThreadCache::default();
 }
 
@@ -36,7 +36,7 @@ thread_local! {
 ///
 /// `crs` is anything PROJ accepts, as [`ExtensionMetadata::crs`](crate::geoarrow::crs::ExtensionMetadata::crs) gives it.
 pub fn geodesic_metric(crs: &str) -> PolarsResult<Rc<GeodesicMetric>> {
-    METRICS.with(|metrics| metrics.get_or_build(crs, || build(crs)))
+    METRICS.with(|metrics| metrics.get_or_build(crs, || build_geodesic_metric(crs)))
 }
 
 /// The [`geodesic_metric`] for the CRS a geometry `field` declares.
@@ -48,18 +48,6 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
         SchemaMismatch: "the geometry declares no CRS, so there is no ellipsoid to measure on"
     );
     geodesic_metric(geo.metadata.crs()?)
-}
-
-fn build(crs: &str) -> PolarsResult<GeodesicMetric> {
-    let geodetic = GeodeticCrs::of(crs)?;
-    let to_lonlat = Transformation::new(crs, &geodetic.definition).map_err(
-        |e| polars_err!(ComputeError: "cannot measure along the ellipsoid in {crs}: {e}"),
-    )?;
-    Ok(GeodesicMetric::new(
-        to_lonlat,
-        geodetic.semi_major,
-        geodetic.flattening,
-    ))
 }
 
 /// The `distance_method` of the Python `distance`, `length`, `area` and `centroid`,
@@ -232,7 +220,7 @@ impl CheckedMethod {
     /// on the plane, it is measured along the straight edges it is drawn with,
     /// and those stay within the region.
     pub(crate) fn checking_pairs(self) -> PolarsResult<Self> {
-        let max_separation = max_planar_separation(&self.crs, self.region)?;
+        let max_separation = max_planar_separation(&self.crs)?;
         Ok(Self {
             max_separation,
             ..self
@@ -281,107 +269,6 @@ impl CheckedMethod {
             Pass `distortion=\"null\"` to make such a row null instead"
         )
     }
-}
-
-static MAX_SEPARATIONS: SharedCache<String, f64> = SharedCache::new();
-
-/// The points per axis of the region from which [max_planar_separation] tries pairs.
-const SEPARATION_STARTS_PER_AXIS: usize = 9;
-
-/// The directions, over half a turn, in which [max_planar_separation] tries pairs.
-const SEPARATION_DIRECTIONS: usize = 8;
-
-/// How often [max_planar_separation] halves the separation down from the diagonal of the region.
-const SEPARATION_HALVINGS: usize = 12;
-
-/// How often [max_planar_separation] bisects between the last separation that holds and the first that does not.
-const SEPARATION_REFINE_STEPS: usize = 16;
-
-/// How far apart two points within `region` of `crs` may lie
-/// for their distance on its plane to stay within [DISTORTION_TOLERANCE] of the geodesic between them,
-/// found by trying pairs from points across `region` in several directions.
-/// Further apart, the geodesic can stray from the straight line between them on the plane,
-/// or even run the other way round the world, across the antimeridian.
-/// Infinite if every pair tried holds.
-///
-/// `region` must be the one for [Measuring::Distances].
-/// The scale there is off by at most [Measuring::tolerance], which leaves every pair the rest of [DISTORTION_TOLERANCE] to stray,
-/// so that the separation follows from how the geodesic strays, and not from how close the scale already is to the tolerance.
-fn max_planar_separation(crs: &str, region: Bounds) -> PolarsResult<f64> {
-    MAX_SEPARATIONS.with_or_build(
-        crs,
-        || max_planar_separation_uncached(crs, region),
-        |&max_separation| Ok(max_separation),
-    )
-}
-
-fn max_planar_separation_uncached(crs: &str, region: Bounds) -> PolarsResult<f64> {
-    let metric = geodesic_metric(crs)?;
-    let [xmin, ymin, xmax, ymax] = region;
-    let steps = (SEPARATION_STARTS_PER_AXIS - 1) as f64;
-    let starts: Vec<[f64; 2]> = (0..SEPARATION_STARTS_PER_AXIS)
-        .flat_map(|i| {
-            (0..SEPARATION_STARTS_PER_AXIS).map(move |j| {
-                [
-                    xmin + (xmax - xmin) * i as f64 / steps,
-                    ymin + (ymax - ymin) * j as f64 / steps,
-                ]
-            })
-        })
-        .collect();
-    let directions: Vec<[f64; 2]> = (0..SEPARATION_DIRECTIONS)
-        .map(|k| {
-            let angle = std::f64::consts::PI * k as f64 / SEPARATION_DIRECTIONS as f64;
-            [angle.cos(), angle.sin()]
-        })
-        .collect();
-    let is_within = |x: f64, y: f64| (xmin..=xmax).contains(&x) && (ymin..=ymax).contains(&y);
-    // A pair that does not fit in the region is skipped, as its far point fails the region check anyway.
-    // A pair PROJ cannot reproject fails.
-    let holds_at = |separation: f64| {
-        starts.iter().all(|&[x, y]| {
-            directions.iter().all(|&[dx, dy]| {
-                let [far_x, far_y] = [x + dx * separation, y + dy * separation];
-                if !is_within(far_x, far_y) {
-                    return true;
-                }
-                let (Ok(start), Ok(far)) = (
-                    metric.vertex([x, y, 0.0]),
-                    metric.vertex([far_x, far_y, 0.0]),
-                ) else {
-                    return false;
-                };
-                let geodesic = metric.segment::<false>(start, far);
-                (separation / geodesic - 1.0).abs() <= DISTORTION_TOLERANCE
-            })
-        })
-    };
-    // Up from a short separation, assuming that a separation that holds also holds for every shorter one.
-    // That need not be exact, as a pair whose far point leaves the region is skipped,
-    // so the longest separations are tried with the fewest pairs.
-    let diagonal = (xmax - xmin).hypot(ymax - ymin);
-    let mut holds = 0.0;
-    let mut fails = None;
-    for halvings in (0..=SEPARATION_HALVINGS).rev() {
-        let separation = diagonal / 2f64.powi(halvings as i32);
-        if !holds_at(separation) {
-            fails = Some(separation);
-            break;
-        }
-        holds = separation;
-    }
-    let Some(mut fails) = fails else {
-        return Ok(f64::INFINITY);
-    };
-    for _ in 0..SEPARATION_REFINE_STEPS {
-        let middle = (holds + fails) / 2.0;
-        if holds_at(middle) {
-            holds = middle;
-        } else {
-            fails = middle;
-        }
-    }
-    Ok(holds)
 }
 
 /// The keyword arguments of the Python `distance`.

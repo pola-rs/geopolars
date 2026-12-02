@@ -14,7 +14,11 @@ use std::marker::PhantomData;
 use std::os::raw::c_int;
 use std::ptr;
 
-pub use low_distortion::{low_distortion_region, Measuring, Region, DISTORTION_TOLERANCE};
+use geopolars_compute::proj::Transformation;
+use geopolars_compute::GeodesicMetric;
+pub use low_distortion::{
+    low_distortion_region, max_planar_separation, Measuring, Region, DISTORTION_TOLERANCE,
+};
 use polars::prelude::*;
 use proj_sys::{
     proj_as_projjson, proj_context_create, proj_context_destroy, proj_context_errno,
@@ -99,6 +103,21 @@ impl GeodeticCrs {
             })
         }
     }
+}
+
+/// The metric that measures along the ellipsoid of `crs`, see [GeodeticCrs].
+///
+/// `crs` is anything PROJ accepts.
+pub fn build_geodesic_metric(crs: &str) -> PolarsResult<GeodesicMetric> {
+    let geodetic = GeodeticCrs::of(crs)?;
+    let to_lonlat = Transformation::new(crs, &geodetic.definition).map_err(
+        |e| polars_err!(ComputeError: "cannot measure along the ellipsoid in {crs}: {e}"),
+    )?;
+    Ok(GeodesicMetric::new(
+        to_lonlat,
+        geodetic.semi_major,
+        geodetic.flattening,
+    ))
 }
 
 /// How far `x` goes in one full turn around the globe, in the CRS's own unit:

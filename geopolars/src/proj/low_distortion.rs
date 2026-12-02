@@ -1,10 +1,12 @@
 //! Where a projected CRS measures closely enough on its plane,
-//! which decides where `distortion="error"` and `"null"` let a measurement on the plane through.
+//! which decides where `distortion="error"` and `"null"` let a measurement on the plane through,
+//! and how far apart two points there may lie ([max_planar_separation]).
 
 use std::ffi::CString;
 use std::fmt;
 use std::ptr;
 
+use geopolars_compute::native::DistanceMetric;
 use polars::prelude::*;
 use proj_sys::{
     proj_create, proj_factors, proj_get_prime_meridian, proj_log_level,
@@ -12,7 +14,7 @@ use proj_sys::{
     PJ_LOG_LEVEL_PJ_LOG_NONE, PJ_LP,
 };
 
-use super::{is_equal_area, Context, Object};
+use super::{build_geodesic_metric, is_equal_area, Context, Object};
 use crate::cache::SharedCache;
 
 /// The largest relative error the plane may make in a short length, or in a small area.
@@ -271,6 +273,114 @@ fn largest_close_region_in_samples(close: &[Vec<bool>]) -> Option<[usize; 4]> {
         }
     }
     best
+}
+
+static MAX_SEPARATIONS: SharedCache<String, f64> = SharedCache::new();
+
+/// The points per axis of the region from which [max_planar_separation] tries pairs.
+const SEPARATION_STARTS_PER_AXIS: usize = 9;
+
+/// The directions, over half a turn, in which [max_planar_separation] tries pairs.
+const SEPARATION_DIRECTIONS: usize = 8;
+
+/// How often [max_planar_separation] halves the separation down from the diagonal of the region.
+const SEPARATION_HALVINGS: usize = 12;
+
+/// How often [max_planar_separation] bisects between the last separation that holds and the first that does not.
+const SEPARATION_REFINE_STEPS: usize = 16;
+
+/// How far apart two points within the [Measuring::Distances] region of `crs` may lie
+/// for their distance on its plane to stay within [DISTORTION_TOLERANCE] of the geodesic between them,
+/// found by trying pairs from points across that region in several directions.
+/// Further apart, the geodesic can stray from the straight line between them on the plane,
+/// or even run the other way round the world, across the antimeridian.
+/// Infinite if every pair tried holds.
+///
+/// The scale in that region is off by at most [Measuring::tolerance], which leaves every pair the rest of [DISTORTION_TOLERANCE] to stray,
+/// so that the separation follows from how the geodesic strays, and not from how close the scale already is to the tolerance.
+///
+/// `crs` is anything PROJ accepts.
+pub fn max_planar_separation(crs: &str) -> PolarsResult<f64> {
+    MAX_SEPARATIONS.with_or_build(
+        crs,
+        || match low_distortion_region(crs, Measuring::Distances)? {
+            Region::Within(region) => max_planar_separation_uncached(crs, region),
+            // `distance` only checks pairs with a region, which `low_distortion_region` gave it.
+            other => polars_bail!(
+                ComputeError: "cannot check distances on the plane of {crs}, which has no region for them: {other:?}"
+            ),
+        },
+        |&max_separation| Ok(max_separation),
+    )
+}
+
+fn max_planar_separation_uncached(crs: &str, region: [f64; 4]) -> PolarsResult<f64> {
+    let metric = build_geodesic_metric(crs)?;
+    let [xmin, ymin, xmax, ymax] = region;
+    let steps = (SEPARATION_STARTS_PER_AXIS - 1) as f64;
+    let starts: Vec<[f64; 2]> = (0..SEPARATION_STARTS_PER_AXIS)
+        .flat_map(|i| {
+            (0..SEPARATION_STARTS_PER_AXIS).map(move |j| {
+                [
+                    xmin + (xmax - xmin) * i as f64 / steps,
+                    ymin + (ymax - ymin) * j as f64 / steps,
+                ]
+            })
+        })
+        .collect();
+    let directions: Vec<[f64; 2]> = (0..SEPARATION_DIRECTIONS)
+        .map(|k| {
+            let angle = std::f64::consts::PI * k as f64 / SEPARATION_DIRECTIONS as f64;
+            [angle.cos(), angle.sin()]
+        })
+        .collect();
+    let is_within = |x: f64, y: f64| (xmin..=xmax).contains(&x) && (ymin..=ymax).contains(&y);
+    // A pair that does not fit in the region is skipped, as its far point fails the region check anyway.
+    // A pair PROJ cannot reproject fails.
+    let holds_at = |separation: f64| {
+        starts.iter().all(|&[x, y]| {
+            directions.iter().all(|&[dx, dy]| {
+                let [far_x, far_y] = [x + dx * separation, y + dy * separation];
+                if !is_within(far_x, far_y) {
+                    return true;
+                }
+                let (Ok(start), Ok(far)) = (
+                    metric.vertex([x, y, 0.0]),
+                    metric.vertex([far_x, far_y, 0.0]),
+                ) else {
+                    return false;
+                };
+                let geodesic = metric.segment::<false>(start, far);
+                (separation / geodesic - 1.0).abs() <= DISTORTION_TOLERANCE
+            })
+        })
+    };
+    // Up from a short separation, assuming that a separation that holds also holds for every shorter one.
+    // That need not be exact, as a pair whose far point leaves the region is skipped,
+    // so the longest separations are tried with the fewest pairs.
+    let diagonal = (xmax - xmin).hypot(ymax - ymin);
+    let mut holds = 0.0;
+    let mut fails = None;
+    for halvings in (0..=SEPARATION_HALVINGS).rev() {
+        let separation = diagonal / 2f64.powi(halvings as i32);
+        if !holds_at(separation) {
+            fails = Some(separation);
+            break;
+        }
+        holds = separation;
+    }
+    let Some(mut fails) = fails else {
+        return Ok(f64::INFINITY);
+    };
+    for _ in 0..SEPARATION_REFINE_STEPS {
+        let middle = (holds + fails) / 2.0;
+        if holds_at(middle) {
+            holds = middle;
+        } else {
+            fails = middle;
+        }
+    }
+    Ok(holds)
 }
 
 #[cfg(test)]
