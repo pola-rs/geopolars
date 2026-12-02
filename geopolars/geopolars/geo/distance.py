@@ -97,9 +97,11 @@ def distance(
     It holds the points to 0.4% rather than 0.5%,
     so that the geodesic has 0.1% left to stray from the straight line.
     {crs_without_ellipsoid}
-    **Planar** ignores the CRS.
+    **Planar** measures straight from the coordinates.
     For longitude/latitude, it therefore comes out in degrees,
     which are not the same length east-west as north-south.
+    The default `distortion="check"` refuses such a CRS while the plan is built,
+    so pass `distortion="ignore"` to get degrees anyway.
     **Geodesic** takes the points to the longitude/latitude the CRS is defined on
     (for a projected CRS, the one it projects from, without shifting the datum),
     and measures along the geodesic between them on that CRS's own ellipsoid.

@@ -128,6 +128,8 @@ def area(
     In a geographic CRS, the coordinates are longitude/latitude,
     which means that the planar area gives a value in square degrees.
     For most use cases, this is probably not what you want.
+    The default `distortion="check"` therefore refuses such a CRS while the plan is built.
+    Pass `distortion="ignore"` to get square degrees anyway.
 
     **Geodesic** takes the CRS into consideration.
     It measures every ring as the region its geodesic edges enclose on the CRS's own ellipsoid.
