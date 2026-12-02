@@ -56,7 +56,9 @@ pub use construct::{assembled_multi_polygons, assembled_polygons, validated_stor
 pub use convex_hull::convex_hulls;
 pub use count_coordinates::coordinate_counts;
 pub use crs::reproject;
-pub use distance::{distances_to_one, pairwise_distances};
+pub use distance::{
+    checked_distances_to_one, checked_pairwise_distances, distances_to_one, pairwise_distances,
+};
 pub use filter_coordinates::with_selected_coords;
 pub use fix_out_of_bounds::with_clamped_coords;
 pub use has_repeats_in_succession::have_repeats_in_succession;

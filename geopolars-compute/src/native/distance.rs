@@ -50,16 +50,9 @@ pub trait DistanceMetric: BaseMetric {
     fn vertex(&self, position: [f64; 3]) -> Result<Self::Vertex, Self::Error>;
     /// How long the segment `ab` is.
     fn segment<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64;
-    /// How far apart the points `a` and `b` are, which [pairwise] and [against_one] measure with.
-    /// Unlike a [segment](Self::segment) of a line, this is the shortest distance between them.
-    /// An error fails the row.
-    #[inline(always)]
-    fn pair<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> Result<f64, Self::Error> {
-        Ok(self.segment::<Z>(a, b))
-    }
     /// The distance between the points on every row of `a` and `b` at once,
     /// straight from their coordinates, so that it vectorises.
-    /// It cannot fail a row, so a metric whose [vertex](Self::vertex) or [pair](Self::pair) can fail
+    /// It cannot fail a row, so a metric whose [vertex](Self::vertex) can fail
     /// returns `None`, which makes [pairwise] go row by row instead.
     ///
     /// Only called where no point has to be skipped,
@@ -122,63 +115,69 @@ impl DistanceMetric for Planar {
     }
 }
 
-/// [Planar] distances between the points on the same row of `a` and `b`, straight from their coordinates,
-/// and whether a point of either lies outside `region`, or a pair more than `max_separation` apart.
-/// The check is skipped, and always `false`, if `CHECK=false`.
+/// [Planar] distances between the points on the same row of `a` and `b`, straight from their coordinates.
+/// They come with a mask of the rows that have a point outside `region`, or points more than `max_separation` apart.
+/// The mask is `None` if `CHECK=false`, or if it would mark no row.
 #[inline(always)]
 pub(super) fn planar_pairwise_values<const Z: bool, const CHECK: bool>(
     a: &ValidCoords,
     b: &ValidCoords,
     region: &Bounds,
     max_separation: f64,
-) -> (Vec<f64>, bool) {
+) -> (Vec<f64>, Option<Vec<bool>>) {
     let n = a.len();
     let [az, bz] = [a.z(), b.z()].map(|axis| z_up_to::<Z>(axis, n));
     let mut values = vec![0.0; n];
+    let mut outside = vec![false; if CHECK { n } else { 0 }];
     // Zipped rather than indexed, so that the loop has no bounds checks to stop it from vectorising.
-    // Only z, if `Z=true`, is indexed.
+    // Only z, if `Z=true`, and `outside`, if `CHECK=true`, are indexed, and they are as long as `values`.
     let rows = values
         .iter_mut()
         .zip(a.x())
         .zip(a.y())
         .zip(b.x().iter().zip(b.y()));
-    // Not stopping at the first point outside, for the same reason.
-    let mut outside = false;
+    // Noted for every row rather than stopping at the first one outside, for the same reason.
+    let mut any_outside = false;
     for (i, (((value, &ax), &ay), (&bx, &by))) in rows.enumerate() {
         if CHECK {
-            outside |= is_outside(region, ax, ay)
+            let row_outside = is_outside(region, ax, ay)
                 | is_outside(region, bx, by)
                 | is_too_far_apart([ax, ay, 0.0], [bx, by, 0.0], max_separation);
+            outside[i] = row_outside;
+            any_outside |= row_outside;
         }
         let here = [ax, ay, if Z { az[i] } else { 0.0 }];
         let there = [bx, by, if Z { bz[i] } else { 0.0 }];
         *value = Planar.segment::<Z>(here, there);
     }
-    (values, outside)
+    (values, any_outside.then_some(outside))
 }
 
-/// [planar_pairwise_values], against the single point `one`, which [against_one] has already checked against `region`.
+/// [planar_pairwise_values], against the single point `one`, which is not checked against `region`.
 #[inline(always)]
 pub(super) fn planar_against_one_values<const Z: bool, const CHECK: bool>(
     one: [f64; 3],
     many: &ValidCoords,
     region: &Bounds,
     max_separation: f64,
-) -> (Vec<f64>, bool) {
+) -> (Vec<f64>, Option<Vec<bool>>) {
     let n = many.len();
     let z = z_up_to::<Z>(many.z(), n);
     let mut values = vec![0.0; n];
-    // Zipped and not stopping early, as in `planar_pairwise_values`.
+    let mut outside = vec![false; if CHECK { n } else { 0 }];
+    // Zipped and noted for every row, as in `planar_pairwise_values`.
     let rows = values.iter_mut().zip(many.x()).zip(many.y());
-    let mut outside = false;
+    let mut any_outside = false;
     for (i, ((value, &x), &y)) in rows.enumerate() {
         if CHECK {
-            outside |=
+            let row_outside =
                 is_outside(region, x, y) | is_too_far_apart(one, [x, y, 0.0], max_separation);
+            outside[i] = row_outside;
+            any_outside |= row_outside;
         }
         *value = Planar.segment::<Z>(one, [x, y, if Z { z[i] } else { 0.0 }]);
     }
-    (values, outside)
+    (values, any_outside.then_some(outside))
 }
 
 /// Whether `a` and `b` lie more than `max_separation` apart in `x` and `y`. A NaN never does.
@@ -291,7 +290,7 @@ where
         ) {
             let distance = metric
                 .vertex(here)
-                .and_then(|here| metric.pair::<Z>(here, metric.vertex(there)?));
+                .and_then(|here| Ok(metric.segment::<Z>(here, metric.vertex(there)?)));
             match row_or_null(distance.map(Some), on_row_error)? {
                 Some(distance) => *value = distance,
                 None => failed.push(i),
@@ -311,17 +310,8 @@ pub fn against_one<const Z: bool, M: DistanceMetric>(
     many: &PointArray,
     on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
-    // If any of the 'one' is NaN, then everything will become NaN anyway,
-    // so we might as well exit early.
-    // Null points stay null.
-    if one[..if Z { 3 } else { 2 }]
-        .iter()
-        .any(|axis| axis.is_nan())
-    {
-        return Ok(f64_array(
-            vec![f64::NAN; many.coords.len()],
-            many.coords.validity(),
-        ));
+    if let Some(every_row_nan) = distances_from_nan::<Z>(one, many) {
+        return Ok(every_row_nan);
     }
     let one = match row_or_null(metric.vertex(one).map(Some), on_row_error)? {
         Some(one) => one,
@@ -354,6 +344,19 @@ pub fn against_one<const Z: bool, M: DistanceMetric>(
     ))
 }
 
+/// A NaN distance to every point of `many`, if `one` has a NaN coordinate.
+#[inline(always)]
+pub(super) fn distances_from_nan<const Z: bool>(
+    one: [f64; 3],
+    many: &PointArray,
+) -> Option<PrimitiveArray<f64>> {
+    // Exits early, as the NaN would make every distance NaN anyway.
+    let has_nan = one[..if Z { 3 } else { 2 }]
+        .iter()
+        .any(|axis| axis.is_nan());
+    has_nan.then(|| f64_array(vec![f64::NAN; many.coords.len()], many.coords.validity()))
+}
+
 /// [against_one]'s distances, and the rows that failed.
 /// A null point's distance is masked by the validity afterwards.
 #[inline(always)]
@@ -373,11 +376,8 @@ where
         // An empty point (NaN coordinates) does go through, and comes out as a NaN distance:
         // empty points are assumed rare enough not to warrant an extra check on every valid point.
         if let Some(there) = many.get(i).position::<NULLS, Z>() {
-            let distance = metric
-                .vertex(there)
-                .and_then(|there| metric.pair::<Z>(one, there));
-            match row_or_null(distance.map(Some), on_row_error)? {
-                Some(distance) => *value = distance,
+            match row_or_null(metric.vertex(there).map(Some), on_row_error)? {
+                Some(there) => *value = metric.segment::<Z>(one, there),
                 None => failed.push(i),
             }
         }

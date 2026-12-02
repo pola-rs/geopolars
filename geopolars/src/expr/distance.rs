@@ -8,7 +8,9 @@ use std::rc::Rc;
 use geopolars_compute::native::{Bounds, CheckedPlanar, DistanceMetric, Outside, RowCheckedPlanar};
 use geopolars_compute::proj::Transformation;
 use geopolars_compute::{GeodesicMetric, OnRowError, Planar};
-use geopolars_core::{distances_to_one, pairwise_distances};
+use geopolars_core::{
+    checked_distances_to_one, checked_pairwise_distances, distances_to_one, pairwise_distances,
+};
 use geopolars_views::Kind;
 use polars::prelude::*;
 use polars_arrow::array::{Array, PrimitiveArray};
@@ -206,7 +208,7 @@ impl CheckedMethod {
         })
     }
 
-    /// Measures one chunk with `planar`.
+    /// Measures one chunk of lengths or areas with `planar`.
     /// Only a chunk where something fails the check of [CheckedMethod] is measured again, with `row_checked`,
     /// which sends each row that fails to `on_row_error`.
     ///
@@ -216,22 +218,41 @@ impl CheckedMethod {
         planar: impl FnOnce(&CheckedPlanar) -> PolarsResult<A>,
         row_checked: impl FnOnce(&RowCheckedPlanar) -> PolarsResult<A>,
     ) -> PolarsResult<A> {
-        let (measured, any_outside) =
-            CheckedPlanar::measure(self.region, self.max_separation, planar);
+        let (measured, any_outside) = CheckedPlanar::measure(self.region, planar);
         let measured = measured?;
         if !any_outside {
             return Ok(measured);
         }
-        let (measured, first_outside) =
-            RowCheckedPlanar::measure(self.region, self.max_separation, row_checked);
+        let (measured, first_outside) = RowCheckedPlanar::measure(self.region, row_checked);
         let error = match measured {
             Ok(measured) => return Ok(measured),
             Err(error) => error,
         };
         // `planar` measured the same rows without failing, so this error comes from the check.
-        let Some(outside) = first_outside else {
-            return Err(error);
+        match first_outside {
+            Some(outside) => Err(self.outside_error(outside)),
+            None => Err(error),
+        }
+    }
+
+    fn distances(
+        &self,
+        pair: ChunkPair<'_>,
+        on_row_error: OnRowError,
+    ) -> PolarsResult<PrimitiveArray<f64>> {
+        let (region, max_separation) = (self.region, self.max_separation);
+        let distances = match pair {
+            ChunkPair::Pairwise(a, b) => {
+                checked_pairwise_distances(a, b, region, max_separation, on_row_error)
+            }
+            ChunkPair::ToOne { one, many } => {
+                checked_distances_to_one(one, many, region, max_separation, on_row_error)
+            }
         };
+        distances?.map_err(|outside| self.outside_error(outside))
+    }
+
+    fn outside_error(&self, outside: Outside) -> PolarsError {
         let crs = &self.crs_label;
         let measuring = self.measuring;
         let problem = match outside {
@@ -246,7 +267,7 @@ impl CheckedMethod {
                 measuring.tolerance() * 100.0
             ),
         };
-        polars_bail!(
+        polars_err!(
             ComputeError: "{problem}; {INSTEAD_OF_CHECKING}. \
             Pass `on_row_error=\"null\"` to make such a row null instead"
         )
@@ -483,12 +504,7 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
             geodesic_crs(&fields)?;
             let checked =
                 CheckedMethod::new(region, Measuring::Distances, &fields[0])?.checking_pairs()?;
-            measure(inputs, |pair| {
-                checked.measure_chunk(
-                    |planar| pair.distances(planar, on_row_error),
-                    |row_checked| pair.distances(row_checked, on_row_error),
-                )
-            })
+            measure(inputs, |pair| checked.distances(pair, on_row_error))
         }
     }
 }

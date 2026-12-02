@@ -309,7 +309,8 @@ def test_checked_checks_the_single_point_too() -> None:
         df.select(geo.distance("a", far))
 
 
-def test_checked_does_not_check_a_null_point() -> None:
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+def test_checked_does_not_check_a_null_point(against_one: bool) -> None:
     """The null point keeps an x of 0 underneath, which lies far west of UTM zone 31N."""
     x = pa.array([0.0, 500_000.0])
     y = pa.array([5_000_000.0, 5_000_000.0])
@@ -317,8 +318,39 @@ def test_checked_does_not_check_a_null_point() -> None:
     storage = pa.StructArray.from_arrays([x, y], names=["x", "y"], mask=null_first)
     df = _pairs([None] * 2, [(500_000.0, 5_100_000.0)] * 2, crs="EPSG:32631")
     df = df.with_columns(pl.Series("a", storage).ext.to(PointXY(crs="EPSG:32631")))
+    other = df["b"].head(1) if against_one else "b"
 
-    assert _distances(df) == [None, 100_000.0]
+    # The check is done on the null slot too, so it must really hold the 0.
+    x_field = df["a"].ext.storage().to_arrow().field("x")
+    x_slots = pa.Array.from_buffers(
+        pa.float64(), len(x_field), [None, x_field.buffers()[1]], offset=x_field.offset
+    )
+    assert x_slots.to_pylist() == [0.0, 500_000.0]
+    assert df.select(geo.distance("a", other)).to_series().to_list() == [
+        None,
+        100_000.0,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "named"),
+    [
+        (
+            [(500_000.0, 5_000_000.0), (500_000.0, 5_000_000.0), (2_600_000.0, 5e6)],
+            [(500_000.0, 5_100_000.0), (2_500_000.0, 5e6), (500_000.0, 5_000_000.0)],
+            r"\(2500000, 5000000\)",
+        ),
+        ([(2_600_000.0, 5e6)], [(2_500_000.0, 5e6)], r"\(2600000, 5000000\)"),
+    ],
+    ids=["first-row", "first-point"],
+)
+def test_checked_names_the_first_point_outside_the_region(
+    a: list[tuple[float, float]], b: list[tuple[float, float]], named: str
+) -> None:
+    df = _pairs(a, b, crs="EPSG:32631")
+
+    with pytest.raises(ComputeError, match=f"{named} lies outside the region"):
+        _distances(df)
 
 
 _WORLD_MERCATOR = "EPSG:3395"
