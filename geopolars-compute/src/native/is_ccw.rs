@@ -6,10 +6,6 @@
 //! ## `HOLES_CW`
 //!
 //! The polygon and multipolygon kernels are generic over `HOLES_CW`, the Python `holes_cw`.
-//!
-//! ## `CW`
-//!
-//! [orient_lines] makes the lines run clockwise if `CW=true`, and counter-clockwise otherwise.
 
 use std::ops::Range;
 
@@ -23,6 +19,7 @@ use super::area::twice_signed_area;
 use crate::inner_nulls::MaskedParts;
 use crate::per_row::per_row_bool;
 use crate::utils::with_ranges_reversed;
+use crate::Orientation;
 
 /// Whether `ring` runs counter-clockwise, or clockwise if `CW=true`,
 /// by the rules of the Python `is_ccw`.
@@ -172,12 +169,15 @@ pub fn multi_polygons_to_ccw<const HOLES_CW: bool>(array: &MultiPolygonArray) ->
     )
 }
 
-/// Makes every linestring of `lines` run counter-clockwise, or clockwise if `CW=true`, keeping their mask.
-pub fn orient_lines<const CW: bool>(
+/// Makes every linestring of `lines` run as `orientation`, keeping their mask.
+pub fn orient_lines(
     lines: MaskedParts<MultiLineStringArray>,
+    orientation: Orientation,
 ) -> MaskedParts<MultiLineStringArray> {
     let MaskedParts { view, keep } = lines;
-    let flipped = lines_to_flip::<CW>(view.lines.ranges(), &view.coords);
+    let cw = orientation == Orientation::Cw;
+    let flipped =
+        with_const_flags!(CW = cw; lines_to_flip::<CW>(view.lines.ranges(), &view.coords));
     if flipped.is_empty() {
         return MaskedParts { view, keep };
     }

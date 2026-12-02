@@ -1,7 +1,6 @@
 use geopolars_compute::native::{close_open_lines, holes_added_to_polygons, orient_lines};
 use geopolars_compute::{
-    with_const_flags, EmptyPolygonExterior, NewHoles, NewRingOrientation, NullParts, OnRowError,
-    Orientation,
+    EmptyPolygonExterior, NewHoles, NewRingOrientation, NullParts, OnRowError,
 };
 use geopolars_views::{downcast, GeometryArray, PolygonArray};
 use polars_arrow::array::Array;
@@ -27,16 +26,13 @@ pub fn add_holes(
     new_holes: NewHoles,
 ) -> PolarsResult<GeometryArray> {
     let polygons = PolygonArray::new(downcast(polygons, "a list of rings")?)?;
-    // The holes have the dimension of the polygons, as the plugin checks.
-    let z = polygons.coords.dim().has_z();
     let mut holes = lines_per_row(holes, listed, null_parts)?;
     if let Some(CloseRings { snap_z, snap_m }) = close {
-        holes = with_const_flags!(Z = z; close_open_lines::<Z>(holes, snap_z, snap_m));
+        holes = close_open_lines(holes, snap_z, snap_m);
     }
     // After closing, as the direction of a ring is only known once it is closed.
     if let Some(target) = new_ring_orientation.target(new_holes) {
-        let cw = target.holes == Orientation::Cw;
-        holes = with_const_flags!(CW = cw; orient_lines::<CW>(holes));
+        holes = orient_lines(holes, target.holes);
     }
     let validity = rows_validity(&polygons.rows, holes.rows(), null_parts);
     let added = holes_added_to_polygons(
