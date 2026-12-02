@@ -342,6 +342,20 @@ def test_finite_leaves_an_empty_point_inside_a_geometry_to_geos() -> None:
     )
 
 
+@pytest.mark.parametrize("early_coord_check", ["finite", "off"])
+def test_a_ring_closed_by_nan_ends_is_refused_by_geos(early_coord_check: str) -> None:
+    """GeoPolars counts a NaN as equal to a NaN, so the ring is closed, but GEOS does not."""
+    df = _column(PolygonXY, [_ring((math.nan, math.nan), (0, 0), (4, 0), (4, 4))])
+
+    with pytest.raises(
+        ComputeError, match=r"GEOS cannot close a ring whose ends are \(NaN, NaN\)"
+    ):
+        _buffered(df, 1.0, early_coord_check=early_coord_check)
+    assert _buffered(
+        df, 1.0, early_coord_check=early_coord_check, on_row_error="null"
+    ) == [None]
+
+
 @pytest.mark.parametrize(
     "kwargs",
     [

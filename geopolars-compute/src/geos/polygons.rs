@@ -13,7 +13,7 @@ use std::ops::Range;
 
 use geopolars_views::output::SizeHint;
 use geopolars_views::{
-    List, MultiPolygonArray, PolygonArray, ScalarMultiPolygon, ScalarPolygon, ValidList,
+    same_value, List, MultiPolygonArray, PolygonArray, ScalarMultiPolygon, ScalarPolygon, ValidList,
 };
 use geos::{Geom, Geometry, GeometryTypes};
 use polars_arrow::bitmap::Bitmap;
@@ -23,8 +23,8 @@ use super::{
     GeosRow, OffsetsBuilder, ToGeos, ToGeosRows, ValidityBuilder,
 };
 use crate::{
-    EarlyCoordCheck, GeoComputeResult, GeometryOrientation, NewHoles, NewRingOrientation,
-    OnRowError, Orientation,
+    EarlyCoordCheck, GeoComputeError, GeoComputeResult, GeometryOrientation, NewHoles,
+    NewRingOrientation, OnRowError, Orientation,
 };
 
 impl ToGeos for ScalarPolygon<'_> {
@@ -138,7 +138,25 @@ pub(super) fn polygon_enclosed_by_ring_to_geos(
 
 #[inline(always)]
 fn linear_ring_to_geos(axes: &Axes, vertices: Range<usize>) -> GeoComputeResult<Geometry> {
-    Ok(Geometry::create_linear_ring(coord_seq(axes, vertices)?)?)
+    let ring = Geometry::create_linear_ring(coord_seq(axes, vertices.clone())?);
+    // The ends are only looked at once GEOS refuses the ring, keeping the check off every other ring.
+    ring.map_err(|error| match ends_closed_by_nan(axes, vertices) {
+        Some(position) => GeoComputeError::GeosNanRingEnds { position },
+        None => error.into(),
+    })
+}
+
+/// The first vertex of a ring that is closed only because a NaN counts as equal to a NaN.
+/// GEOS compares the ends in x and y with `==`, so it does not take such a ring as closed.
+fn ends_closed_by_nan(axes: &Axes, vertices: Range<usize>) -> Option<(f64, f64)> {
+    if vertices.is_empty() {
+        return None;
+    }
+    let (x, y, ..) = axes;
+    let (first, last) = (vertices.start, vertices.end - 1);
+    let closed = same_value(x[first], x[last]) && same_value(y[first], y[last]);
+    let closed_for_geos = x[first] == x[last] && y[first] == y[last];
+    (closed && !closed_for_geos).then_some((x[first], y[first]))
 }
 
 /// The multipolygon of `polygons` `parts`.
