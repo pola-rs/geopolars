@@ -107,7 +107,16 @@ pub(crate) fn resolve_distance_method(
         }
         (DistanceMethod::Auto, Distortion::Ignore) => (MeasureOn::Geodesic, None),
         (DistanceMethod::Auto, Distortion::Error | Distortion::Null) => {
-            match low_distortion_region(crs, measuring)? {
+            // PROJ cannot take longitude/latitude into some CRSes, such as EPSG:3145,
+            // which only the plane can measure then.
+            let region = low_distortion_region(crs, measuring).map_err(|e| {
+                polars_err!(
+                    ComputeError: "{e}, so `distortion` cannot find where {crs} measures {measuring} \
+                    on its plane to check against; pass `distortion=\"ignore\"` or \
+                    `distance_method=\"planar\"` to measure on the plane unchecked"
+                )
+            })?;
+            match region {
                 Region::Unbounded => (MeasureOn::Planar, None),
                 Region::Within {
                     region,
