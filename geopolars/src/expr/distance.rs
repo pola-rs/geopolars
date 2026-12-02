@@ -137,7 +137,7 @@ const INSTEAD_OF_CHECKING: &str =
 
 /// `distortion="error"` or `"null"` on the plane of a projected CRS.
 /// Each chunk is measured on the plane, and then checked.
-/// A row fails if a coordinate lies outside the region where the plane measures within [DISTORTION_TOLERANCE].
+/// A row fails if a coordinate lies outside the region [low_distortion_region] finds within the area of use of the CRS.
 pub(crate) struct CheckedMethod {
     region: Bounds,
     /// What becomes of a row that fails the check.
@@ -198,7 +198,8 @@ impl CheckedMethod {
         let measuring = self.measuring;
         let tolerance = DISTORTION_TOLERANCE * 100.0;
         polars_err!(
-            ComputeError: "the coordinate ({x}, {y}) lies outside the region where {crs} measures {measuring} \
+            ComputeError: "the coordinate ({x}, {y}) lies outside the region {crs} is checked against, \
+            the largest rectangle within its area of use where it measures {measuring} \
             on its plane to within {tolerance}%; {INSTEAD_OF_CHECKING}. \
             Pass `distortion=\"null\"` to make such a row null instead"
         )

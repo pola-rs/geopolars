@@ -663,7 +663,7 @@ def test_checked_names_the_crs_by_its_label() -> None:
     )
     df = utm.select(geo.crs_to_projjson("line"))
 
-    with pytest.raises(ComputeError, match="region where EPSG:32631 measures lengths"):
+    with pytest.raises(ComputeError, match="region EPSG:32631 is checked against"):
         _lengths(df)
 
 
