@@ -38,10 +38,11 @@ def _is_ring(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
 @doc()
 def is_ring(geometry: IntoExprColumn) -> pl.Expr:
     """Whether a linestring is a ring.
-    A ring has at least 4 vertices.
-    Its last vertex lies at exactly the same place as its first, in x, y, and z.
+    A (valid) ring needs at least 4 vertices to enclose an area.
+    Its last vertex must lie exactly the same place as its first, in x, y, and z.
     {ring_ends_nan}
-    A multilinestring is a ring when its parts chain into one ring, in their order.
+
+    A multilinestring is a ring when its consecutive parts chain into one ring.
     Each part then ends where the next starts, and the last ends where the first starts.
     As each joint counts once, the joined line needs at least 4 vertices.
     An empty part breaks the chain.

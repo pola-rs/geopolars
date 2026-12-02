@@ -101,6 +101,8 @@ def convex_hull(
 
         df.select(geo.convex_hull("parcel"))
     """
+
+    # TODO: I believe GEOS takes empty points at starts of rings for this one. investigate.
     validate_one_of("on_row_error", on_row_error, OnRowError)
     validate_one_of("early_coord_check", early_coord_check, EarlyCoordCheck)
     validate_one_of("new_ring_orientation", new_ring_orientation, NewRingOrientation)

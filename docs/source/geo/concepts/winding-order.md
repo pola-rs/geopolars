@@ -70,9 +70,6 @@ This costs very little:
 GeoPolars knows which way GEOS gives most rings, so it can reverse them without checking.
 The holes then run the other way, unless you pass `new_holes="same"`.
 
-`add_holes` only makes holes, so its `new_ring_orientation` sets the order of the added holes themselves.
-It leaves the exterior as it is.
-
 {{code_block('geo/concepts/winding-order','new_rings',['geo.buffer','geo.is_ccw'])}}
 
 ```python exec="on" result="text" session="geo/concepts/winding-order"

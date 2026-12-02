@@ -75,6 +75,8 @@ def close_rings(
     A ring of fewer than 3 vertices stays too short for `is_valid_geoarrow`, even when closed.
 
     {closing_rings}
+    Note that this expression takes the values directly as flags,
+    rather than as a `CloseRings` object, because 'None' is meaningless for this operation.
 
     {flag_for_absent_axis}
 

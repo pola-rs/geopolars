@@ -80,6 +80,7 @@ A tolerance cannot be negative or NaN.
 An infinite one makes any two finite values close, but an infinity only close to itself.""",
     "ring_ends_nan": _RING_ENDS_NAN,
     "closing_rings": f"""\
+See the common arguments page for CloseRings.
 {_RING_ENDS_NAN}
 For a ring with the first vertex as F and the last as L:
 
@@ -220,8 +221,8 @@ Ask for `"planar"` to measure it on its `x` and `y` anyway.""",
 This expression can check for NaNs and nested empty points early.
 See :ref:`early_coord_check <arg-early_coord_check>` on the Common arguments page.""",
     "empty_polygon_exterior": """\
-A polygon with an empty exterior and a hole with vertices is not valid OGC.
-What this expression does when it would make one is set by `empty_polygon_exterior`.
+A polygon with an empty exterior cannot have non-empty holes according to OGC.
+What this expression does when it would result in one is set by `empty_polygon_exterior`.
 See :ref:`empty_polygon_exterior <arg-empty_polygon_exterior>` on the Common arguments page.""",
     "new_ring_orientation": """\
 By default (`new_ring_orientation="keep"`), the rings run as GEOS gives them.

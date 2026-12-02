@@ -28,6 +28,7 @@ def is_equal(
     *,
     abs_tol: float | None = None,
     rel_tol: float | None = None,
+    # TODO: make default true
     nans_equal: bool = False,
     include_z: bool = True,
     include_m: bool = True,
@@ -44,10 +45,10 @@ def is_equal(
     {coincidence_tolerance}
     {tolerance_range}
 
-    A NaN is equal to nothing, as in `pl.Expr.is_close`.
-    So the empty point (NaN in x and y) is not even equal to itself,
-    while two empty geometries of any other kind are equal.
-    `nans_equal=True` makes a NaN equal to a NaN, as in `==` in Polars.
+    Following Polars, NaN == NaN by default.
+    As it follows, one empty point is therefore also equal to another equal point.
+    TODO: ^ make the code follow this
+    `nans_equal=False` makes a NaN not equal to another NaN.
 
     `a` and `b` have to be the same kind and dimension, or an error is raised at plan time.
     {same_crs_pair}

@@ -109,23 +109,31 @@ You will always be able to find the invalid data, and it is never fixed silently
     With `early_coord_check="off"`, a GEOS-backed operation cannot guarantee that the result stays non-finite,
     as GEOS sometimes handles these internally inconsistently.
 
-The GeoArrow spec states the following:
-> "The first coordinate and the last coordinate of a ring
-> must be identical (i.e., rings must be closed)".
-
-GeoPolars compares coordinates as `==` in Polars does, so a NaN is equal to a NaN.
-This holds when it checks that a ring is closed, finds repeated points, or joins linestrings.
-A ring whose first and last vertex are equal in x, y, and z, NaNs included, is therefore closed.
-It is still not valid by OGC (see below).
-
-Two expressions deviate from this.
-`is_equal` follows `pl.Expr.is_close`, where a NaN is only equal to a NaN with `nans_equal=True`.
-In a multipoint, `is_simple` never lets a NaN lie at the same place as anything.
-
 Non-finite numbers can also have implications on the validity of a geometry.
 It also becomes impossible to tell whether two shapes cross.
 Such a geometry is therefore not valid by OGC.
 `is_valid_geoarrow(..., check_finite_coordinates=True)` finds them in a single, cheap pass.
+
+### Nan == NaN
+
+GeoPolars compares coordinates as `==` in Polars does, so a NaN is equal to a NaN.
+This deviates from the float standard IEEE 754.
+
+## Non-finite or empty coordinates and closing rings
+
+The GeoArrow spec states the following:
+> "The first coordinate and the last coordinate of a ring
+> must be identical (i.e., rings must be closed)".
+
+As a result of Nan == NaN, starting and closing a ring on vertices containing NaN is technically valid
+(even if I wonder why you would want to).
+`is_equal` allows you to opt out explicitly with `nans_equal=False`.
+In a multipoint, `is_simple` never lets a NaN lie at the same place as anything.
+
+### Non-finite or empty coordinates and closing rings in GEOS
+
+GEOS does not allow empty or NaN-containing coordinates as the first and last coordinates of a ring for *most* operations.
+If such a shape is converted to its GEOS representation, it will raise an error.
 
 ## Non-finite and inner empties in GEOS-backed kernels
 

@@ -99,11 +99,6 @@ What GEOS does with it depends on the operation, and often on where the point is
    * - `is_topologically_equal`
      - gives a wrong answer
 
-An empty point at both ends of a polygon's ring fails the row
-in every operation above that takes polygons, apart from `convex_hull`.
-GEOS compares the ends of a ring with `==`, so it does not take such a ring as closed.
-
-
 If this is a function that also takes `include_m`/`include_z`,
 the check only includes the coordinates that these flags specify.
 
@@ -235,17 +230,21 @@ Building and repairing geometries
 `close: CloseRings | None = None`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-By default (`close=None`), an open ring is not a ring, so its polygon is null.
-`CloseRings(snap_z=False, snap_m=False)` instead closes open rings before they are checked,
-as `close_rings` does with the same flags.
+This argument determines how rings are checked to be closed,
+and therefore what is done if they are not,
+as being closed is required to be valid GeoArrow.
+The default (`close=None`) acknowledges that open rings are invalid, and marks polygons null.
+`CloseRings(snap_z=False, snap_m=False)` instead closes open rings before they are checked.
 
 .. _arg-null_parts:
 
 `null_parts: Literal["drop", "null"] = "null"`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-This argument is used in constructors and functions that add to a geometry like `add_parts`.
-It determines what happens to a null part.
+This argument says what happens to (new) null parts in constructors
+and functions that add to a geometry like `add_parts`.
+
+TODO: this should only look at *new* parts, not at existing parts.
 A part with a null anywhere inside it, such as a null coordinate, counts as a null part too.
 
 - `null_parts="drop"` leaves out the null parts. The other parts of the row are still added.
@@ -325,8 +324,7 @@ What counts as a new ring:
 This complements the `new_ring_orientation` argument,
 so it only affects newly transformed/built/converted rings.
 `new_holes="opposite"` makes the holes go against the direction `new_ring_orientation` asks for.
-`new_holes="same"` makes them go along it.
-By default, the holes therefore go clockwise with `new_ring_orientation="ccw"`.
+`new_holes="same"` makes them follow the same direction. 
 
 This option does nothing if `new_ring_orientation="keep"`
 
@@ -388,8 +386,8 @@ Some arguments make another one necessary.
 - An expression that takes polygons (or multipolygons) and `short_lines`
   takes `empty_polygon_exterior` too,
   as removing points from a ring can otherwise invalidate a polygon.
-- An expression that takes `new_ring_orientation` and can give polygons takes `new_holes` too,
-  unless it only adds holes, like `add_holes`.
+- An expression that takes `new_ring_orientation` and can give polygons takes `new_holes` too 
+  ( unless it only adds holes, like `add_holes`).
 - An expression that takes `promote_to_multi` takes `on_row_error` too,
   as `promote_to_multi="never"` makes a result in several parts an error.
 - An expression that takes `early_coord_check` takes `on_row_error` too,

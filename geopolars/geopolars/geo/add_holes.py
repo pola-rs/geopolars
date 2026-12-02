@@ -104,24 +104,33 @@ def add_holes(
 
     {null_parts}
 
+    This operation only works on the new holes,
+    and leaves the rest of the polygon untouched.
+    New holes are in the requested orientation,
+    but existing holes are not re-oriented.
+
+    The exterior is always left untouched,
+    unless you try to add a hole to an empty polygon.
+    In such a case, it will raise an error.
+
+
     {empty_polygon_exterior}
-    This only applies to a polygon that gets a hole with vertices.
-    One with an empty exterior that only gets empty holes takes them, and stays an empty polygon.
+    An empty polygon that only adds empty holes does not trigger this.
     `"empty"` adds none of the holes of such a polygon's row, so it stays as it is.
     `"keep"` first gives a polygon stored without rings an empty exterior,
     so that its new rings stay holes.
 
-    A polygon is null if any of the holes it gets is neither empty
-    nor a ring (see :func:`~geopolars.geo.is_ring`).
-    See :ref:`close <arg-close>` on the Common arguments page for closing open holes first.
-    The polygon's own rings are kept as they are, without being checked or closed.
-
+    The linestrings taken as an input by this kernel are expected to be valid rings or empty.
+    (see :func:`~geopolars.geo.is_ring`).
+    If they are not closed, holes are handled through CloseRings (see :ref:`close <arg-close>`).
     {closing_rings}
 
     By default (`new_ring_orientation="keep"`), the added holes run as they are given.
-    With `"ccw"` or `"cw"`, every added hole runs that way.
-    The polygon's own rings keep their direction,
-    so the added holes do not necessarily run against the exterior.
+    With `"ccw"` or `"cw"`,
+    the added rings are re-oriented to match the desired orientation.
+    This does not affect the rings that were already on the polygon.
+    These keep their current direction.
+    This includes the exterior, so holes might mismatch the exterior if it was already in the wrong direction.
     See :ref:`new_ring_orientation <arg-new_ring_orientation>` on the Common arguments page.
 
     {on_row_error}

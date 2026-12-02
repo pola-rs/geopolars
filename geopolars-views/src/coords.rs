@@ -26,6 +26,7 @@ pub struct Tolerance {
 /// Infinities are only close to themselves, and NaN is close to nothing.
 #[inline(always)]
 pub fn is_close(a: f64, b: f64, tolerance: Tolerance) -> bool {
+    // TODO: count NaN as close to NaN, as `same_value` does.
     if a.is_infinite() || b.is_infinite() {
         return a == b;
     }

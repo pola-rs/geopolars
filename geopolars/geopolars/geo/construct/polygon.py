@@ -39,9 +39,9 @@ def polygons_from_rings_in_single_column(
 
     {null_inside_row}
 
-    A polygon is null unless every linestring in it is a ring (see :func:`~geopolars.geo.is_ring`).
-    Only a hole next to an exterior that is a ring may be empty instead.
-    A polygon whose rings are all empty is the empty polygon.
+    A polygon is null unless every linestring in it is a ring (see :func:`~geopolars.geo.is_ring`),
+    or it is the empty polygon (empty exterior, `n>=0` empty holes, see the guide).
+
     See :ref:`close <arg-close>` on the Common arguments page for closing open rings first.
     A ring that is still too short after closing still makes its polygon null.
 

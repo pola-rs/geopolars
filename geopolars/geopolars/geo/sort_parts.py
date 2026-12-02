@@ -96,7 +96,7 @@ def sort_parts(
     Rotating needs every rotated ring to be closed (see `close_rings`) or empty.
     This includes the linestrings that the table says are rotated as rings.
     An open one is not skipped, but counts as an error.
-    Unlike for `is_ring`, a ring of fewer than four vertices is fine.
+    An (invalid) ring of fewer than four vertices is passed through.
     {ring_ends_nan}
     {on_row_error}
 

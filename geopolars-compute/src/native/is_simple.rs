@@ -37,5 +37,6 @@ pub fn multi_points_are_simple(array: &MultiPointArray) -> BooleanArray {
 /// so empty points never coincide.
 #[inline(always)]
 fn multi_points_are_simple_points_coincide(coords: &ValidCoords, i: usize, j: usize) -> bool {
+    // TODO: fixme: NaNs can be set to coincide
     coords.x()[i] == coords.x()[j] && coords.y()[i] == coords.y()[j]
 }
