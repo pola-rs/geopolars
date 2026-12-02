@@ -17,7 +17,7 @@ use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::datatypes::ArrowDataType;
 
 use super::coordinate_selection::{first_outside, is_outside};
-use super::distance::{distances_from_nan, planar_against_one_values, planar_pairwise_values};
+use super::distance::{planar_against_one_values, planar_pairwise_values};
 use super::{AreaMetric, Bounds, DistanceMetric, LengthMetric};
 use crate::{BaseMetric, OnRowError, Planar};
 
@@ -61,9 +61,9 @@ pub fn checked_against_one<const Z: bool>(
     region: Bounds,
     on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, OutsideRegion> {
-    if let Some(every_row_nan) = distances_from_nan::<Z>(one, many) {
-        return Ok(every_row_nan);
-    }
+    // Unlike `against_one`, this has no early exit for a NaN in `one`:
+    // the other value of `one`, and every point of `many`, still has to be checked.
+    // The NaN makes every distance NaN all the same.
     if is_outside(&region, one[0], one[1]) {
         return match on_row_error {
             OnRowError::Raise => Err(OutsideRegion {

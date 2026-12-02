@@ -299,8 +299,17 @@ pub fn against_one<const Z: bool, M: DistanceMetric>(
     many: &PointArray,
     on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
-    if let Some(every_row_nan) = distances_from_nan::<Z>(one, many) {
-        return Ok(every_row_nan);
+    // If any of the 'one' is NaN, then everything will become NaN anyway,
+    // so we might as well exit early.
+    // Null points stay null.
+    if one[..if Z { 3 } else { 2 }]
+        .iter()
+        .any(|axis| axis.is_nan())
+    {
+        return Ok(f64_array(
+            vec![f64::NAN; many.coords.len()],
+            many.coords.validity(),
+        ));
     }
     let one = match row_or_null(metric.vertex(one).map(Some), on_row_error)? {
         Some(one) => one,
@@ -331,19 +340,6 @@ pub fn against_one<const Z: bool, M: DistanceMetric>(
         None,
         &failed,
     ))
-}
-
-/// A NaN distance to every point of `many`, if `one` has a NaN coordinate.
-#[inline(always)]
-pub(super) fn distances_from_nan<const Z: bool>(
-    one: [f64; 3],
-    many: &PointArray,
-) -> Option<PrimitiveArray<f64>> {
-    // Exits early, as the NaN would make every distance NaN anyway.
-    let has_nan = one[..if Z { 3 } else { 2 }]
-        .iter()
-        .any(|axis| axis.is_nan());
-    has_nan.then(|| f64_array(vec![f64::NAN; many.coords.len()], many.coords.validity()))
 }
 
 /// [against_one]'s distances, and the rows that failed.
