@@ -22,7 +22,7 @@ use polars_core::prelude::{polars_err, PolarsResult};
 pub use boxes::BoxArray;
 pub use coords::{
     is_close, is_close_abs, is_ring, same_place, same_place_within, same_place_within_abs,
-    same_position, same_value, AxisArrays, Coords, Tolerance, ValidCoords, MIN_RING_VERTICES,
+    same_value, AxisArrays, Coords, Tolerance, ValidCoords, MIN_RING_VERTICES,
 };
 pub use decode::GeometryBuilder;
 pub use dimension::GeoDimension;

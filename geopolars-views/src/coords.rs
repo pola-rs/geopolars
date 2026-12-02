@@ -40,12 +40,6 @@ pub fn is_close_abs(a: f64, b: f64, abs_tol: f64) -> bool {
     a == b || (a - b).abs() <= abs_tol
 }
 
-/// Whether two [positions](ValidCoords::position) are equal on every axis.
-#[inline(always)]
-pub fn same_position(a: [f64; 3], b: [f64; 3]) -> bool {
-    a == b
-}
-
 /// Whether two coordinate values are equal, counting NaN as equal to NaN, as Polars does.
 #[inline(always)]
 pub fn same_value(a: f64, b: f64) -> bool {
