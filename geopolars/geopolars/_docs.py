@@ -215,15 +215,18 @@ so you might not get the same results.""",
     "crs_without_ellipsoid": """\
 A CRS that is not defined on longitude/latitude,
 such as a geocentric one or a local engineering grid, has no ellipsoid to measure along,
-so every method but `"planar"` refuses it while the plan is built.
-Ask for `"planar"` to measure it on its `x` and `y` anyway.""",
+so it is refused while the plan is built.
+Pass `distance_method="planar", distortion="ignore"` to measure it on its `x` and `y` anyway.""",
     "distance_method_default": """\
-The default, `distance_method="strict"`, measures `"planar"` without a CRS,
-and `"geodesic"` in a geographic CRS.
-In a projected CRS, it measures `"planar"` where the CRS keeps {measured} within {tolerance},
-and fails a row with a coordinate anywhere else (see `on_row_error`).
-Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead.
-See :ref:`distance_method <arg-distance_method>` on the Common arguments page for where that is.""",
+The default, `distance_method="auto"`, measures `"planar"` without a CRS or in a projected CRS,
+and `"geodesic"` in any other.
+On the plane of a CRS, the default `distortion="check"` fails a row with a coordinate
+where the CRS does not keep {measured} within {tolerance} (see `on_row_error`),
+and refuses a CRS that keeps them nowhere while the plan is built.
+Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead,
+or `distortion="ignore"` to measure it on the plane anyway.
+See :ref:`distance_method <arg-distance_method>` and :ref:`distortion <arg-distortion>`
+on the Common arguments page for where the plane is accurate enough.""",
     "early_coord_check": """\
 This expression can check for NaNs and nested empty points early.
 See :ref:`early_coord_check <arg-early_coord_check>` on the Common arguments page.""",

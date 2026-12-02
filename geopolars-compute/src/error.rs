@@ -190,6 +190,8 @@ impl fmt::Display for GeoComputeError {
                 "a centroid needs a geometry with area, got one whose holes take out more area \
                 than its exterior holds, which is not valid OGC"
             ),
+            // `distortion="check"` replaces these two messages with ones that name the CRS
+            // and its tolerance, so the user never sees them.
             Self::OutsidePlanarRegion { position: (x, y) } => write!(
                 f,
                 "({x}, {y}) lies outside the region where the CRS measures on its plane closely enough"

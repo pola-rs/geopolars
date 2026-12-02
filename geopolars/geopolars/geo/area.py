@@ -15,6 +15,7 @@ from polars.plugins import register_plugin_function
 from geopolars._docs import doc
 from geopolars._typing import (
     DistanceMethod,
+    Distortion,
     EarlyCoordCheck,
     OnOutOfBounds,
     OnRowError,
@@ -51,6 +52,7 @@ def _area(
     geometry: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    distortion: Distortion,
     allow_non_polygons: bool,
     on_row_error: OnRowError,
     early_coord_check: EarlyCoordCheck,
@@ -65,12 +67,11 @@ def _area(
     zero = _encloses_nothing(column, geometry, allow_non_polygons=allow_non_polygons)
     if zero is not None:
         return zero
-    distance_method, region = _resolve_distance_method(
-        geometry, distance_method, "areas"
+    measure_on, region = _resolve_distance_method(
+        geometry, distance_method, distortion, "areas"
     )
     if on_out_of_bounds == "auto":
-        measures_on_plane = distance_method in ("planar", "strict")
-        on_out_of_bounds = "ignore" if measures_on_plane else "error"
+        on_out_of_bounds = "ignore" if measure_on == "planar" else "error"
     # PROJ is only asked for the bounds when they are checked.
     bounds = None if on_out_of_bounds == "ignore" else _bounds(geometry, crs_bounds)
     # Whether PROJ can measure in the CRS is for the kernel to check, while the plan is built.
@@ -79,7 +80,7 @@ def _area(
         args=[column],
         function_name="area",
         kwargs={
-            "distance_method": distance_method,
+            "distance_method": measure_on,
             "region": region,
             "on_row_error": on_row_error,
             "early_coord_check": early_coord_check,
@@ -94,7 +95,8 @@ def _area(
 def area(
     geometry: IntoExprColumn,
     *,
-    distance_method: DistanceMethod = "strict",
+    distance_method: DistanceMethod = "auto",
+    distortion: Distortion = "check",
     allow_non_polygons: bool = False,
     on_row_error: OnRowError = "raise",
     early_coord_check: EarlyCoordCheck = "finite",
@@ -113,13 +115,13 @@ def area(
     ===================  ========================================  ==========================
     `"planar"`           shoelace formula                          coordinate units²
     `"geodesic"`         along the CRS's ellipsoid                 CRS units², m² for degrees
-    `"strict"`           planar where accurate, else a row error   CRS units², m² for degrees
+    `"auto"`             planar if projected, else geodesic        CRS units², m² for degrees
     ===================  ========================================  ==========================
 
 
     **Planar** measures the area straight from the coordinates.
     Does not need to do any projection, which makes it very fast.
-    It does not need to check the CRS at all, unless `on_out_of_bounds` asks for bounds checking.
+    It does not need to check the CRS at all, unless `distortion` or `on_out_of_bounds` asks for a check.
     This does mean its area is only right in an equal-area CRS.
     In any other projected CRS (a UTM zone included),
     the error depends on the projection area distortion.
@@ -138,7 +140,7 @@ def area(
     {crs_without_ellipsoid}
 
     {distance_method_default}
-    An equal-area CRS keeps areas everywhere, so its geometries are always measured `"planar"`.
+    An equal-area CRS keeps areas everywhere, so `distortion="check"` has nothing to check in it.
 
     A hole is always subtracted from the exterior, whichever way their rings wind.
     A multipolygon gets the sum of the areas of its polygons.
@@ -196,7 +198,7 @@ def area(
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
-    A `"strict"` row fails when one of its vertices lies where the plane is not accurate enough.
+    With `distortion="check"`, a planar row fails when one of its vertices lies where the plane is not accurate enough.
     By default, it also fails when it holds a coordinate outside the bounds of its CRS (see below).
 
     {early_coord_check}
@@ -213,6 +215,7 @@ def area(
         df.select(geo.area("parcel", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
+    validate_one_of("distortion", distortion, Distortion)
     validate_one_of("on_row_error", on_row_error, OnRowError)
     validate_one_of("early_coord_check", early_coord_check, EarlyCoordCheck)
     validate_one_of("on_out_of_bounds", on_out_of_bounds, OnOutOfBounds)
@@ -222,6 +225,7 @@ def area(
         partial(
             _area,
             distance_method=distance_method,
+            distortion=distortion,
             allow_non_polygons=allow_non_polygons,
             on_row_error=on_row_error,
             early_coord_check=early_coord_check,

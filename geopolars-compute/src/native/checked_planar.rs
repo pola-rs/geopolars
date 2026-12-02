@@ -1,5 +1,5 @@
 //! Measuring on the plane while checking that the coordinates lie where the plane is close enough,
-//! for `distance_method="strict"`.
+//! for `distortion="check"`.
 //!
 //! A chunk is first measured with [CheckedPlanar], which only notes whether anything failed the check,
 //! so that measuring stays as fast as [Planar].

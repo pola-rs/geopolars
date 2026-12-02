@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 from polars.plugins import register_plugin_function
 
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod, OnRowError
+from geopolars._typing import DistanceMethod, Distortion, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import (
     MultiPointType,
@@ -34,10 +34,11 @@ def _centroid(
     weighing_method: CentroidWeighing,
     anchor: CentroidAnchor,
     distance_method: DistanceMethod,
+    distortion: Distortion,
     on_row_error: OnRowError,
 ) -> pl.Expr:
     """The centroid of one geometry type, per row."""
-    _centroid_refuse_geodesic(geometry, distance_method)
+    _centroid_refuse_unsupported_measuring(geometry, distance_method, distortion)
     if weighing_method == "auto":
         weighing_method = _centroid_auto_weighing_method(geometry)
     # Every point weighs the same, so the centroid is the mean of the points.
@@ -62,11 +63,13 @@ def _centroid_auto_weighing_method(geometry: GeoArrowType) -> CentroidWeighing:
     return "3d"
 
 
-def _centroid_refuse_geodesic(
-    geometry: GeoArrowType, distance_method: DistanceMethod
+def _centroid_refuse_unsupported_measuring(
+    geometry: GeoArrowType, distance_method: DistanceMethod, distortion: Distortion
 ) -> None:
     # A point is its own centroid, however it is measured.
-    if distance_method == "planar" or isinstance(geometry, PointType):
+    if isinstance(geometry, PointType):
+        return
+    if distance_method == "planar" and distortion == "ignore":
         return
     cannot = "measure geodesically"
     if distance_method == "geodesic":
@@ -75,13 +78,13 @@ def _centroid_refuse_geodesic(
         polygonal = isinstance(geometry, PolygonType | MultiPolygonType)
         measuring = "areas" if polygonal else "lengths"
         # Not through `_resolve_distance_method`, which raises its own error
-        # for a CRS `"strict"` cannot measure in, suggesting `"geodesic"`, which centroid refuses too.
-        resolved, _, refused = geometry._resolve_distance_method(
-            distance_method, measuring
+        # for a CRS `distortion="check"` refuses, suggesting `"geodesic"`, which centroid refuses too.
+        measure_on, region, refused = geometry._resolve_distance_method(
+            distance_method, distortion, measuring
         )
-        if resolved == "planar":
+        if measure_on == "planar" and region is None and refused is None:
             return
-        if resolved == "geodesic":
+        if measure_on == "geodesic":
             like = "area" if polygonal else "length"
             reason = (
                 f'`distance_method="{distance_method}"` measures {geometry!r} geodesically,'
@@ -89,19 +92,19 @@ def _centroid_refuse_geodesic(
             )
         elif refused is not None:
             reason = (
-                f'`distance_method="{distance_method}"` cannot measure on the plane'
+                f'`distortion="check"` refuses to measure on the plane'
                 f" of the CRS of {geometry!r}"
             )
         else:
             reason = (
-                f'`distance_method="{distance_method}"` checks where the CRS of {geometry!r}'
+                f'`distortion="check"` checks where the CRS of {geometry!r}'
                 f" distorts {measuring}"
             )
             cannot = "check that"
     msg = (
         f"{reason}, but centroid cannot {cannot} yet;"
-        ' pass `distance_method="planar"` to measure the coordinates as they are,'
-        " or reproject the geometry first"
+        ' pass `distance_method="planar"` and `distortion="ignore"`'
+        " to measure the coordinates as they are, or reproject the geometry first"
     )
     raise NotImplementedError(msg)
 
@@ -113,6 +116,7 @@ def centroid(
     weighing_method: CentroidWeighing = "auto",
     anchor: CentroidAnchor = "length_weighted_mean",
     distance_method: DistanceMethod = "planar",
+    distortion: Distortion = "ignore",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """The centroid is the 'middle' of a geometry, represented as a weighted average of every axis.
@@ -129,12 +133,14 @@ def centroid(
     For a polygon, this gives the centre of area, weighted evenly over its area without its holes.
     For a linestring, it gives the centre of length, where every segment weighs as much as it is long.
 
-    `distance_method` says how lengths and areas are measured, as this can affect the weighing
-    (see :ref:`distance_method <arg-distance_method>` on the Common arguments page).
-    Only planar measurement is supported for now, which is why `"planar"` is the default.
+    `distance_method` and `distortion` say how lengths and areas are measured, as this can affect the weighing
+    (see :ref:`distance_method <arg-distance_method>` and :ref:`distortion <arg-distortion>`
+    on the Common arguments page).
+    Only unchecked planar measurement is supported for now,
+    which is why `"planar"` and `"ignore"` are the defaults.
     A `distance_method` that would measure geodesically raises a `NotImplementedError`.
-    `"strict"` raises one too, unless the geometry is a point, has no CRS, or is a polygon in an equal-area CRS.
-    Anywhere else, it would measure geodesically, check the coordinates, or refuse the CRS.
+    So does `distortion="check"`, unless the geometry is a point, has no CRS, or is a polygon in an equal-area CRS,
+    as anywhere else it would check the coordinates or refuse the CRS.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.
@@ -209,7 +215,7 @@ def centroid(
     A point is its own centroid, whatever the `distance_method`.
     A multipoint gets the mean of its points as its centroid (see `mean_coordinate`),
     whatever the `weighing_method` and `anchor`.
-    `"strict"` treats it as `length` would treat a linestring.
+    `distortion="check"` treats it as `length` would treat a linestring.
 
     .. code-block:: python
 
@@ -219,10 +225,17 @@ def centroid(
     validate_one_of("weighing_method", weighing_method, CentroidWeighing)
     validate_one_of("anchor", anchor, CentroidAnchor)
     validate_one_of("distance_method", distance_method, DistanceMethod)
+    validate_one_of("distortion", distortion, Distortion)
     validate_one_of("on_row_error", on_row_error, OnRowError)
     return on_geometry(
         geometry,
         lambda column, dtype: _centroid(
-            column, dtype, weighing_method, anchor, distance_method, on_row_error
+            column,
+            dtype,
+            weighing_method,
+            anchor,
+            distance_method,
+            distortion,
+            on_row_error,
         ),
     )

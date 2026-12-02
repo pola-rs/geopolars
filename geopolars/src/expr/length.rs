@@ -9,7 +9,7 @@ use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::distance::{geodesic_metric_of, strict_region, CheckedMethod, DistanceMethod};
+use super::distance::{geodesic_metric_of, CheckedMethod, MeasureOn};
 use crate::common_arguments::OnRowErrorDef;
 use crate::geoarrow::{describe, per_chunk};
 use crate::proj::Measuring;
@@ -18,8 +18,8 @@ use crate::proj::Measuring;
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct LengthKwargs {
-    distance_method: DistanceMethod,
-    /// Only for `"strict"`, see [CheckedMethod::new].
+    distance_method: MeasureOn,
+    /// To check against, see [CheckedMethod::new].
     region: Option<Bounds>,
     ignore_nan: bool,
     #[serde(with = "OnRowErrorDef")]
@@ -35,14 +35,11 @@ fn length_dtype(field: &Field) -> PolarsResult<Field> {
 
 fn kernel_output_type_length(input_fields: &[Field], kwargs: LengthKwargs) -> PolarsResult<Field> {
     match kwargs.distance_method {
-        DistanceMethod::Geodesic => {
+        MeasureOn::Geodesic => {
             // So a CRS PROJ cannot measure in fails while the plan is built.
             geodesic_metric_of(&input_fields[0])?;
         }
-        DistanceMethod::Strict => {
-            strict_region(kwargs.region)?;
-        }
-        DistanceMethod::Planar => {}
+        MeasureOn::Planar => {}
     }
     length_dtype(&input_fields[0])
 }
@@ -61,19 +58,18 @@ fn measure(
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_length)]
 fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
     let (ignore_nan, on_row_error) = (kwargs.ignore_nan, kwargs.on_row_error);
-    match kwargs.distance_method {
-        DistanceMethod::Planar => measure(&inputs[0], |chunk, kind| {
+    match (kwargs.distance_method, kwargs.region) {
+        (MeasureOn::Planar, None) => measure(&inputs[0], |chunk, kind| {
             lengths(chunk, kind, &Planar, ignore_nan, on_row_error)
         }),
-        DistanceMethod::Geodesic => {
+        (MeasureOn::Geodesic, _) => {
             let metric = geodesic_metric_of(&inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
                 lengths(chunk, kind, &*metric, ignore_nan, on_row_error)
             })
         }
-        DistanceMethod::Strict => {
-            let checked =
-                CheckedMethod::new(kwargs.region, Measuring::Lengths, &inputs[0].field())?;
+        (MeasureOn::Planar, Some(region)) => {
+            let checked = CheckedMethod::new(region, Measuring::Lengths, &inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
                 checked.measure_chunk(
                     |planar| lengths(chunk, kind, planar, ignore_nan, on_row_error),

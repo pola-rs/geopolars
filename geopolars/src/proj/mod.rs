@@ -225,6 +225,23 @@ pub fn specifies_z(crs: &str) -> PolarsResult<bool> {
     }
 }
 
+/// Whether `crs` is projected, so that its `x` and `y` lie on a plane.
+/// `false` for one in longitude/latitude, or one that is not on longitude/latitude at all, such as a geocentric one.
+///
+/// `crs` is anything PROJ accepts.
+pub fn is_projected(crs: &str) -> PolarsResult<bool> {
+    let ctx = Context::new()?;
+    let c_crs = CString::new(crs)
+        .map_err(|_| polars_err!(ComputeError: "a CRS cannot contain a NUL byte: {crs:?}"))?;
+
+    // SAFETY: as in `GeodeticCrs::of`.
+    unsafe {
+        let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
+        let horizontal = ctx.horizontal(&parsed, crs)?;
+        Ok(horizontal.is_projected())
+    }
+}
+
 /// Equal-area projection methods whose name does not say "Equal Area".
 const EQUAL_AREA_METHODS: &[&str] = &[
     "Equal Earth",
@@ -251,7 +268,7 @@ pub fn is_equal_area(crs: &str) -> PolarsResult<bool> {
     unsafe {
         let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
         let horizontal = ctx.horizontal(&parsed, crs)?;
-        if proj_get_type(horizontal.crs().0) != PJ_TYPE_PJ_TYPE_PROJECTED_CRS {
+        if !horizontal.is_projected() {
             return Ok(false);
         }
         let conversion = ctx.object(proj_crs_get_coordoperation(ctx.0, horizontal.crs().0), crs)?;
@@ -442,6 +459,12 @@ impl Horizontal<'_> {
             Horizontal::Whole(crs) => crs,
             Horizontal::Part(crs) => crs,
         }
+    }
+
+    /// # Safety
+    /// The CRS must still be alive in its context.
+    unsafe fn is_projected(&self) -> bool {
+        proj_get_type(self.crs().0) == PJ_TYPE_PJ_TYPE_PROJECTED_CRS
     }
 }
 

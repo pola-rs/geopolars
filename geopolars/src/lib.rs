@@ -116,29 +116,39 @@ fn crs_bounds(
 }
 
 /// What [resolve_distance_method] gives Python:
-/// the method by its name, the region `"strict"` checks against, and why `"strict"` is refused.
+/// where to measure by its name, the region to check against, and why the check refuses the CRS.
 type ResolvedForPython = (&'static str, Option<[f64; 4]>, Option<String>);
 
 /// See `GeoArrowType._resolve_distance_method`.
 #[pyfunction]
-#[pyo3(signature = (metadata, distance_method, *, measuring))]
+#[pyo3(signature = (metadata, distance_method, distortion, *, measuring))]
 fn resolve_distance_method(
     py: Python<'_>,
     metadata: Option<&str>,
     distance_method: &str,
+    distortion: &str,
     measuring: &str,
 ) -> PyResult<ResolvedForPython> {
-    use expr::distance::{DistanceMethod, Resolved};
+    use expr::distance::{DistanceMethod, Distortion, MeasureOn, Resolved};
 
     let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
     let method = match distance_method {
-        "strict" => DistanceMethod::Strict,
+        "auto" => DistanceMethod::Auto,
         "planar" => DistanceMethod::Planar,
         "geodesic" => DistanceMethod::Geodesic,
         _ => {
             return Err(PyValueError::new_err(format!(
-                "`distance_method` must be \"strict\", \"planar\" or \"geodesic\", got {distance_method:?}"
+                "`distance_method` must be \"auto\", \"planar\" or \"geodesic\", got {distance_method:?}"
+            )))
+        }
+    };
+    let distortion = match distortion {
+        "check" => Distortion::Check,
+        "ignore" => Distortion::Ignore,
+        _ => {
+            return Err(PyValueError::new_err(format!(
+                "`distortion` must be \"check\" or \"ignore\", got {distortion:?}"
             )))
         }
     };
@@ -152,13 +162,14 @@ fn resolve_distance_method(
             )))
         }
     };
-    let resolved = expr::distance::resolve_distance_method(method, &metadata, measuring)
-        .map_err(|e| polars_exception(py, e))?;
+    let resolved =
+        expr::distance::resolve_distance_method(method, distortion, &metadata, measuring)
+            .map_err(|e| polars_exception(py, e))?;
     Ok(match resolved {
-        Resolved::Method(DistanceMethod::Strict, region) => ("strict", region, None),
-        Resolved::Method(DistanceMethod::Planar, _) => ("planar", None, None),
-        Resolved::Method(DistanceMethod::Geodesic, _) => ("geodesic", None, None),
-        Resolved::Refused(why) => ("strict", None, Some(why)),
+        Resolved::Method(MeasureOn::Planar, region) => ("planar", region, None),
+        Resolved::Method(MeasureOn::Geodesic, _) => ("geodesic", None, None),
+        // Only measuring on the plane is ever refused.
+        Resolved::Refused(why) => ("planar", None, Some(why)),
     })
 }
 

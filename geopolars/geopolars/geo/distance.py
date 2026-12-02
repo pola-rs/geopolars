@@ -13,7 +13,7 @@ import polars as pl
 from polars.plugins import register_plugin_function
 
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod, OnRowError
+from geopolars._typing import DistanceMethod, Distortion, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import PointType
 from geopolars.geo._dispatch import ensure_same_crs, on_geometry_pair
@@ -35,6 +35,7 @@ def _distance(
     b_dtype: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    distortion: Distortion,
     on_row_error: OnRowError,
 ) -> pl.Expr:
     # TODO: for other shapes, calculate centroid, and take distance on that.
@@ -50,8 +51,8 @@ def _distance(
     if distance_method == "geodesic" and not a_dtype._declares_crs():
         msg = "a geodesic distance needs a CRS to measure on, but neither point declares one"
         raise TypeError(msg)
-    distance_method, region = _resolve_distance_method(
-        a_dtype, distance_method, "distances"
+    measure_on, region = _resolve_distance_method(
+        a_dtype, distance_method, distortion, "distances"
     )
 
     # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
@@ -61,7 +62,7 @@ def _distance(
         args=[a, b],
         function_name="distance",
         kwargs={
-            "distance_method": distance_method,
+            "distance_method": measure_on,
             "region": region,
             "on_row_error": on_row_error,
         },
@@ -74,7 +75,8 @@ def distance(
     a: IntoExprColumn,
     b: IntoExprColumn,
     *,
-    distance_method: DistanceMethod = "strict",
+    distance_method: DistanceMethod = "auto",
+    distortion: Distortion = "check",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
@@ -84,11 +86,11 @@ def distance(
     =================  ========================================  ========================
     `"planar"`         Pythagorean                               coordinate units
     `"geodesic"`       along the CRS's ellipsoid                 CRS units, m for degrees
-    `"strict"`         planar where accurate, else a row error   CRS units, m for degrees
+    `"auto"`           planar if projected, else geodesic        CRS units, m for degrees
     =================  ========================================  ========================
 
     {distance_method_default}
-    `"strict"` also checks that the two points lie close enough together
+    `distortion="check"` also checks that the two points lie close enough together
     for the straight line between them on the plane to be within 0.5% of the geodesic.
     It holds the points to 0.4% rather than 0.5%,
     so that the geodesic has 0.1% left to stray from the straight line.
@@ -118,7 +120,7 @@ def distance(
     Either side may be a single point, in which case its distance to all the other points is measured.
 
     {on_row_error}
-    A row fails when `"strict"` finds one of its points where the plane is not accurate enough,
+    A row fails when `distortion="check"` finds one of its points where the plane is not accurate enough,
     or the two points too far apart,
     and when `"geodesic"` cannot take one of its points to longitude/latitude.
     When the single point fails, every row does.
@@ -129,9 +131,15 @@ def distance(
         df.select(geo.distance("home", "work", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
+    validate_one_of("distortion", distortion, Distortion)
     validate_one_of("on_row_error", on_row_error, OnRowError)
     return on_geometry_pair(
         a,
         b,
-        partial(_distance, distance_method=distance_method, on_row_error=on_row_error),
+        partial(
+            _distance,
+            distance_method=distance_method,
+            distortion=distortion,
+            on_row_error=on_row_error,
+        ),
     )

@@ -13,7 +13,7 @@ from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
 
 from geopolars import geo
-from geopolars._typing import DistanceMethod
+from geopolars._typing import DistanceMethod, Distortion
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,
@@ -64,26 +64,26 @@ def _relabelled(
 Area = Callable[..., pl.Expr]
 
 
-def _area_by(distance_method: DistanceMethod) -> Area:
-    return partial(geo.area, distance_method=distance_method)
+def _area_by(distance_method: DistanceMethod, distortion: Distortion = "check") -> Area:
+    return partial(geo.area, distance_method=distance_method, distortion=distortion)
 
 
-@pytest.fixture(params=["strict", "planar"])
+@pytest.fixture(params=["auto", "planar"])
 def planar_area(request: pytest.FixtureRequest) -> Area:
-    """`"strict"` on a geometry without a CRS is `"planar"`."""
+    """`"auto"` on a geometry without a CRS is `"planar"`."""
     return _area_by(request.param)
 
 
-@pytest.fixture(params=["strict", "geodesic"])
+@pytest.fixture(params=["auto", "geodesic"])
 def geodesic_area(request: pytest.FixtureRequest) -> Area:
-    """`"strict"` on a geometry in a geographic CRS is `"geodesic"`."""
+    """`"auto"` on a geometry in a geographic CRS is `"geodesic"`."""
     return _area_by(request.param)
 
 
-@pytest.fixture(params=["strict", "explicit"])
+@pytest.fixture(params=["auto", "explicit"])
 def area(request: pytest.FixtureRequest) -> Area:
-    """`"strict"`, or the method it picks for the test's `crs`."""
-    if request.param == "strict":
+    """`"auto"`, or the method it picks for the test's `crs`."""
+    if request.param == "auto":
         return geo.area
     return _area_by("geodesic" if request.node.callspec.params["crs"] else "planar")
 
@@ -206,7 +206,7 @@ def test_the_area_survives_coordinates_far_from_the_origin(planar_area: Area) ->
     assert got == pytest.approx(1.0, abs=1e-9)
 
 
-@pytest.mark.parametrize("distance_method", ["strict", "planar"])
+@pytest.mark.parametrize("distance_method", ["auto", "planar"])
 def test_the_namespace_matches_the_function(
     distance_method: DistanceMethod, ring_coords: pl.DataFrame
 ) -> None:
@@ -410,7 +410,9 @@ _PAST_A_FULL_TURN = _shifted(_DEGREE_SQUARE, 400.0)
 def test_a_row_outside_the_bounds_of_its_crs_goes_to_on_row_error(
     distance_method: DistanceMethod,
 ) -> None:
-    area = partial(_area_by(distance_method), on_out_of_bounds="error")
+    area = partial(
+        _area_by(distance_method, distortion="ignore"), on_out_of_bounds="error"
+    )
     df = _polygons([[_DEGREE_SQUARE], [_PAST_A_FULL_TURN]], crs=WGS84)
     (inside,) = _areas(area, _rings([_DEGREE_SQUARE], crs=WGS84))
 
@@ -424,7 +426,7 @@ def test_a_row_outside_the_bounds_of_its_crs_goes_to_on_row_error(
 def test_on_out_of_bounds_null_nulls_the_row_whatever_on_row_error_says(
     distance_method: DistanceMethod,
 ) -> None:
-    area = _area_by(distance_method)
+    area = _area_by(distance_method, distortion="ignore")
     df = _polygons([[_DEGREE_SQUARE], [_PAST_A_FULL_TURN]], crs=WGS84)
     (inside,) = _areas(area, _rings([_DEGREE_SQUARE], crs=WGS84))
 
@@ -435,12 +437,14 @@ def test_on_out_of_bounds_null_nulls_the_row_whatever_on_row_error_says(
 def test_on_out_of_bounds_ignore_measures_the_row() -> None:
     df = _rings([_PAST_A_FULL_TURN], crs=WGS84)
 
-    assert _areas(partial(_area_by("planar"), on_out_of_bounds="ignore"), df) == [1.0]
+    assert _areas(
+        partial(_area_by("planar", distortion="ignore"), on_out_of_bounds="ignore"), df
+    ) == [1.0]
 
 
 def test_by_default_longitudes_up_to_a_full_turn_are_within_the_bounds() -> None:
     df = _rings([_EAST_OF_THE_ANTIMERIDIAN], crs=WGS84)
-    area = partial(_area_by("planar"), on_out_of_bounds="error")
+    area = partial(_area_by("planar", distortion="ignore"), on_out_of_bounds="error")
 
     assert _areas(area, df) == [1.0]
     assert _areas(partial(area, crs_bounds="crs", on_out_of_bounds="null"), df) == [
@@ -452,7 +456,7 @@ def test_planar_checks_no_bounds_unless_asked() -> None:
     """Without the bounds check, it does not ask PROJ about the CRS either."""
     unknown = _relabelled([_SQUARE], crs="EPSG:999999")
     past = _rings([_PAST_A_FULL_TURN], crs=WGS84)
-    area = _area_by("planar")
+    area = _area_by("planar", distortion="ignore")
 
     assert _areas(area, unknown) == [16.0]
     assert _areas(area, past) == [1.0]
@@ -465,7 +469,7 @@ def test_a_projected_crs_only_has_bounds_from_its_area_of_use() -> None:
     near = _shifted(_SQUARE, 500_000.0, 1_000_000.0)
     far = _shifted(_SQUARE, 1e8, 1_000_000.0)
     df = _polygons([[near], [far]], crs="EPSG:32631")
-    area = _area_by("planar")
+    area = _area_by("planar", distortion="ignore")
 
     assert _areas(area, df) == [16.0, 16.0]
     got = _areas(partial(area, crs_bounds="area_of_use", on_out_of_bounds="null"), df)
@@ -475,7 +479,9 @@ def test_a_projected_crs_only_has_bounds_from_its_area_of_use() -> None:
 @pytest.mark.parametrize("distance_method", ["planar", "geodesic"])
 def test_a_nan_is_not_outside_the_bounds(distance_method: DistanceMethod) -> None:
     """NaN passes the bounds, and the measurement gives NaN by itself."""
-    area = partial(_area_by(distance_method), early_coord_check="off")
+    area = partial(
+        _area_by(distance_method, distortion="ignore"), early_coord_check="off"
+    )
     for vertex in ({"x": math.nan, "y": math.nan}, {"x": math.nan, "y": 0.5}):
         broken = [_DEGREE_SQUARE[0], vertex, *_DEGREE_SQUARE[1:]]
         (got,) = _areas(area, _relabelled([broken], crs=WGS84))
@@ -527,7 +533,9 @@ def test_a_multipolygon_with_a_polygon_outside_the_bounds_is_out_of_bounds(
     df = _multipolygons(
         [[[_DEGREE_SQUARE]], [[_DEGREE_SQUARE], [_PAST_A_FULL_TURN]]], crs=WGS84
     )
-    area = partial(_area_by(distance_method), on_out_of_bounds="error")
+    area = partial(
+        _area_by(distance_method, distortion="ignore"), on_out_of_bounds="error"
+    )
     (inside,) = _areas(area, _rings([_DEGREE_SQUARE], crs=WGS84))
 
     with pytest.raises(ComputeError, match="lies outside the bounds"):
@@ -740,11 +748,11 @@ def test_a_multipolygon_gives_an_f64_named_after_the_geometry(
     )
 
 
-def test_planar_ignores_the_crs() -> None:
+def test_unchecked_planar_ignores_the_crs() -> None:
     """Square degrees: the plane the coordinates lie in, not the ellipsoid."""
     df = _rings([_DEGREE_SQUARE], crs=WGS84)
 
-    assert _areas(_area_by("planar"), df) == [1.0]
+    assert _areas(_area_by("planar", distortion="ignore"), df) == [1.0]
 
 
 def test_geodesic_refuses_a_geometry_without_a_crs_at_plan_time() -> None:
@@ -776,7 +784,7 @@ def _utm_square(x: float = 500_000.0, y: float = 5_000_000.0) -> list[dict[str, 
     return [{"x": p["x"] + x, "y": p["y"] + y} for p in _SQUARE]
 
 
-def test_strict_measures_a_crs_that_keeps_areas_where_the_polygon_is_on_its_plane() -> (
+def test_checked_measures_a_crs_that_keeps_areas_where_the_polygon_is_on_its_plane() -> (
     None
 ):
     """UTM zone 31N is not equal-area, but keeps areas to within 0.5% in its area of use."""
@@ -785,7 +793,7 @@ def test_strict_measures_a_crs_that_keeps_areas_where_the_polygon_is_on_its_plan
     assert _areas(geo.area, df) == _areas(_area_by("planar"), df) == [16.0]
 
 
-def test_strict_refuses_a_polygon_outside_the_region() -> None:
+def test_checked_refuses_a_polygon_outside_the_region() -> None:
     """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
 
@@ -795,14 +803,23 @@ def test_strict_refuses_a_polygon_outside_the_region() -> None:
         _areas(geo.area, df)
 
 
-def test_strict_nulls_only_the_polygon_outside_the_region() -> None:
+def test_planar_checks_the_region_by_default() -> None:
+    df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
+
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _areas(_area_by("planar"), df)
+
+    assert _areas(_area_by("planar", distortion="ignore"), df) == [16.0]
+
+
+def test_checked_nulls_only_the_polygon_outside_the_region() -> None:
     df = _polygons([[_utm_square(x=2_500_000.0)], None, [_utm_square()]], crs=_UTM_31N)
     area = partial(geo.area, on_row_error="null")
 
     assert _areas(area, df) == [None, None, 16.0]
 
 
-def test_strict_nulls_a_multipolygon_with_one_polygon_outside_the_region() -> None:
+def test_checked_nulls_a_multipolygon_with_one_polygon_outside_the_region() -> None:
     df = _multipolygons(
         [
             [[_utm_square()], [_utm_square(x=2_500_000.0)]],
@@ -815,8 +832,8 @@ def test_strict_nulls_a_multipolygon_with_one_polygon_outside_the_region() -> No
     assert _areas(area, df, "multipolygon") == [None, 32.0]
 
 
-def test_strict_ignores_the_bounds_by_default() -> None:
-    """`on_out_of_bounds="auto"` ignores the bounds when measuring on the plane, as `"strict"` does,
+def test_checked_ignores_the_bounds_by_default() -> None:
+    """`on_out_of_bounds="auto"` ignores the bounds when measuring on the plane, as `"auto"` does,
     so the region check catches the square, not the area of use."""
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
     area = partial(geo.area, crs_bounds="area_of_use")
@@ -825,7 +842,7 @@ def test_strict_ignores_the_bounds_by_default() -> None:
         _areas(area, df)
 
 
-def test_strict_refuses_web_mercator() -> None:
+def test_checked_refuses_web_mercator() -> None:
     df = _rings([_utm_square()], crs="EPSG:3857")
 
     with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
@@ -834,7 +851,7 @@ def test_strict_refuses_web_mercator() -> None:
 
 @pytest.mark.parametrize("axis", ["x", "y"])
 @pytest.mark.parametrize("vertex", range(13))
-def test_strict_checks_every_vertex_of_a_ring(axis: str, vertex: int) -> None:
+def test_checked_checks_every_vertex_of_a_ring(axis: str, vertex: int) -> None:
     """A ring long enough to fill the partial sums, with one vertex outside the region,
     so that every vertex is checked wherever it falls among them."""
     circle = [
@@ -855,7 +872,7 @@ def test_strict_checks_every_vertex_of_a_ring(axis: str, vertex: int) -> None:
 
 @pytest.mark.parametrize("axis", ["x", "y"])
 @pytest.mark.parametrize("vertex", [0, 11])
-def test_strict_checks_both_ends_of_an_unclosed_ring(axis: str, vertex: int) -> None:
+def test_checked_checks_both_ends_of_an_unclosed_ring(axis: str, vertex: int) -> None:
     """In a closed ring, the last vertex repeats the first, so only an unclosed one shows
     that the vertices at both ends are checked."""
     ring = [
@@ -897,7 +914,7 @@ def test_planar_lines_up_across_chunks_and_slices() -> None:
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
-@pytest.mark.parametrize("distance_method", ["strict", "planar", "geodesic"])
+@pytest.mark.parametrize("distance_method", ["auto", "planar", "geodesic"])
 def test_only_polygons_are_accepted_while_resolving_the_schema(
     distance_method: DistanceMethod,
     crs: str | None,
@@ -947,7 +964,7 @@ def _non_polygons(
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
-@pytest.mark.parametrize("distance_method", ["strict", "planar", "geodesic"])
+@pytest.mark.parametrize("distance_method", ["auto", "planar", "geodesic"])
 def test_with_allow_non_polygons_they_enclose_nothing(
     distance_method: DistanceMethod,
     crs: str | None,
@@ -986,7 +1003,7 @@ def test_allow_non_polygons_leaves_polygons_alone(planar_area: Area) -> None:
     )
 
 
-@pytest.mark.parametrize("distance_method", ["strict", "planar"])
+@pytest.mark.parametrize("distance_method", ["auto", "planar"])
 def test_the_namespace_passes_allow_non_polygons_on(
     distance_method: DistanceMethod, line_coords: pl.DataFrame
 ) -> None:
@@ -1001,6 +1018,19 @@ def test_the_namespace_passes_allow_non_polygons_on(
 def test_an_unknown_distance_method_is_refused() -> None:
     with pytest.raises(ValueError, match="`distance_method` must be one of"):
         geo.area("polygon", distance_method="Geodesic")  # type: ignore[arg-type]
+
+
+def test_an_unknown_distortion_is_refused() -> None:
+    with pytest.raises(ValueError, match="`distortion` must be one of"):
+        geo.area("polygon", distortion="warn")  # type: ignore[arg-type]
+
+
+def test_the_namespace_passes_distortion_on() -> None:
+    df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
+
+    out = df.select(pl.col("polygon").geo.area(distortion="ignore"))
+
+    assert out.to_series().to_list() == [16.0]
 
 
 def test_the_namespace_passes_on_out_of_bounds_and_crs_bounds_on() -> None:

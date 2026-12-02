@@ -1,5 +1,5 @@
 //! Where a projected CRS measures closely enough on its plane,
-//! which decides where `distance_method="strict"` measures on the plane.
+//! which decides where `distortion="check"` lets a measurement on the plane through.
 
 use std::ffi::CString;
 use std::fmt;
@@ -7,9 +7,9 @@ use std::ptr;
 
 use polars::prelude::*;
 use proj_sys::{
-    proj_create, proj_factors, proj_get_prime_meridian, proj_get_type, proj_log_level,
+    proj_create, proj_factors, proj_get_prime_meridian, proj_log_level,
     proj_prime_meridian_get_parameters, proj_trans, PJ_COORD, PJ_DIRECTION_PJ_INV,
-    PJ_LOG_LEVEL_PJ_LOG_NONE, PJ_LP, PJ_TYPE_PJ_TYPE_PROJECTED_CRS,
+    PJ_LOG_LEVEL_PJ_LOG_NONE, PJ_LP,
 };
 
 use super::{is_equal_area, Context, Object};
@@ -103,7 +103,7 @@ fn low_distortion_region_uncached(crs: &str, measuring: Measuring) -> PolarsResu
     unsafe {
         let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
         let horizontal = ctx.horizontal(&parsed, crs)?;
-        if proj_get_type(horizontal.crs().0) != PJ_TYPE_PJ_TYPE_PROJECTED_CRS {
+        if !horizontal.is_projected() {
             return Ok(Region::NotProjected);
         }
         if measuring == Measuring::Areas && is_equal_area(crs)? {

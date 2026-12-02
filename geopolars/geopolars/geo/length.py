@@ -13,7 +13,7 @@ import polars as pl
 from polars.plugins import register_plugin_function
 
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod, OnRowError
+from geopolars._typing import DistanceMethod, Distortion, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.geo._dispatch import on_geometry
@@ -46,6 +46,7 @@ def _length(
     geometry: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    distortion: Distortion,
     allow_non_lines: bool,
     ignore_nan: bool,
     on_row_error: OnRowError,
@@ -56,8 +57,8 @@ def _length(
     zero = _has_no_length(column, geometry, allow_non_lines=allow_non_lines)
     if zero is not None:
         return zero
-    distance_method, region = _resolve_distance_method(
-        geometry, distance_method, "lengths"
+    measure_on, region = _resolve_distance_method(
+        geometry, distance_method, distortion, "lengths"
     )
     # Whether PROJ can use the CRS is for the kernel to check.
     return register_plugin_function(
@@ -65,7 +66,7 @@ def _length(
         args=[column],
         function_name="length",
         kwargs={
-            "distance_method": distance_method,
+            "distance_method": measure_on,
             "region": region,
             "ignore_nan": ignore_nan,
             "on_row_error": on_row_error,
@@ -78,13 +79,14 @@ def _length(
 def length(
     geometry: IntoExprColumn,
     *,
-    distance_method: DistanceMethod = "strict",
+    distance_method: DistanceMethod = "auto",
+    distortion: Distortion = "check",
     allow_non_lines: bool = False,
     ignore_nan: bool = False,
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
-    For details on `distance_method`, see the description in `distance`.
+    For details on `distance_method` and `distortion`, see the description in `distance`.
 
     A multilinestring gets the sum of the lengths of its parts.
     For a line with a `z`, every segment counts its difference in height too
@@ -113,7 +115,7 @@ def length(
     =======================  ============
 
     {on_row_error}
-    A row fails when `"strict"` finds one of its vertices where the plane is not accurate enough,
+    A row fails when `distortion="check"` finds one of its vertices where the plane is not accurate enough,
     or when `"geodesic"` cannot take one of them to longitude/latitude.
 
     .. code-block:: python
@@ -122,12 +124,14 @@ def length(
         df.select(geo.length("route", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
+    validate_one_of("distortion", distortion, Distortion)
     validate_one_of("on_row_error", on_row_error, OnRowError)
     return on_geometry(
         geometry,
         partial(
             _length,
             distance_method=distance_method,
+            distortion=distortion,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
             on_row_error=on_row_error,

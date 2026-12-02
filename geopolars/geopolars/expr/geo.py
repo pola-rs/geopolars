@@ -21,6 +21,7 @@ if TYPE_CHECKING:
     from geopolars._typing import (
         AngleUnit,
         DistanceMethod,
+        Distortion,
         EarlyCoordCheck,
         EmptyPolygonExterior,
         IntoExprColumn,
@@ -297,6 +298,7 @@ class ExprGeoNameSpace:
         weighing_method: CentroidWeighing = "auto",
         anchor: CentroidAnchor = "length_weighted_mean",
         distance_method: DistanceMethod = "planar",
+        distortion: Distortion = "ignore",
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.geo.centroid import centroid
@@ -306,6 +308,7 @@ class ExprGeoNameSpace:
             weighing_method=weighing_method,
             anchor=anchor,
             distance_method=distance_method,
+            distortion=distortion,
             on_row_error=on_row_error,
         )
 
@@ -857,7 +860,8 @@ class ExprGeoNameSpace:
         self,
         other: IntoExprColumn,
         *,
-        distance_method: DistanceMethod = "strict",
+        distance_method: DistanceMethod = "auto",
+        distortion: Distortion = "check",
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.geo.distance import distance
@@ -866,13 +870,15 @@ class ExprGeoNameSpace:
             self._expr,
             other,
             distance_method=distance_method,
+            distortion=distortion,
             on_row_error=on_row_error,
         )
 
     def length(
         self,
         *,
-        distance_method: DistanceMethod = "strict",
+        distance_method: DistanceMethod = "auto",
+        distortion: Distortion = "check",
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
         on_row_error: OnRowError = "raise",
@@ -882,6 +888,7 @@ class ExprGeoNameSpace:
         return length(
             self._expr,
             distance_method=distance_method,
+            distortion=distortion,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
             on_row_error=on_row_error,
@@ -890,7 +897,8 @@ class ExprGeoNameSpace:
     def area(
         self,
         *,
-        distance_method: DistanceMethod = "strict",
+        distance_method: DistanceMethod = "auto",
+        distortion: Distortion = "check",
         allow_non_polygons: bool = False,
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite",
@@ -902,6 +910,7 @@ class ExprGeoNameSpace:
         return area(
             self._expr,
             distance_method=distance_method,
+            distortion=distortion,
             allow_non_polygons=allow_non_polygons,
             on_row_error=on_row_error,
             early_coord_check=early_coord_check,

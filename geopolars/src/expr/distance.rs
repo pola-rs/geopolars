@@ -21,7 +21,9 @@ use crate::geoarrow::crs::ExtensionMetadata;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
-use crate::proj::{low_distortion_region, GeodeticCrs, Measuring, Region, DISTORTION_TOLERANCE};
+use crate::proj::{
+    is_projected, low_distortion_region, GeodeticCrs, Measuring, Region, DISTORTION_TOLERANCE,
+};
 
 thread_local! {
     /// Per thread, because a [`Transformation`] can't be shared between threads.
@@ -58,52 +60,93 @@ fn build(crs: &str) -> PolarsResult<GeodesicMetric> {
     ))
 }
 
-/// The `distance_method` of the Python `distance`, `length`, and `area`.
-/// The Python side resolves it with [resolve_distance_method] while building the plan,
-/// so `"strict"` only gets here for a projected CRS, with its region.
-#[derive(Debug, Clone, Copy, Deserialize)]
-#[serde(rename_all = "lowercase")]
+/// The `distance_method` of the Python `distance`, `length`, `area` and `centroid`,
+/// which [resolve_distance_method] turns into a [MeasureOn] while the plan is built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DistanceMethod {
-    /// See [`Planar`].
+    /// On the plane in a projected CRS, and along the ellipsoid in any other.
+    Auto,
+    Planar,
+    Geodesic,
+}
+
+impl DistanceMethod {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Planar => "planar",
+            Self::Geodesic => "geodesic",
+        }
+    }
+}
+
+/// The `distortion` of the Python `distance`, `length`, `area` and `centroid`:
+/// whether a measurement on the plane is checked against the region [low_distortion_region] finds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Distortion {
+    Check,
+    Ignore,
+}
+
+/// Where a kernel measures, as [resolve_distance_method] resolved `distance_method` for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum MeasureOn {
+    /// See [`Planar`], or [CheckedMethod] with a region to check against.
     Planar,
     /// See [`GeodesicMetric`].
     Geodesic,
-    /// See [CheckedMethod].
-    Strict,
 }
 
 /// What `distance_method` measures a geometry with, see [resolve_distance_method].
 pub(crate) enum Resolved {
-    /// `Strict` only with the region to check against.
-    Method(DistanceMethod, Option<Bounds>),
-    /// `"strict"` cannot measure in this CRS: why, as the message of the error to raise.
+    /// The region to check against, only ever with [MeasureOn::Planar].
+    Method(MeasureOn, Option<Bounds>),
+    /// `distortion="check"` refuses to measure on the plane of this CRS: why, as the message of the error to raise.
     Refused(String),
 }
 
 /// What `method` measures a geometry with `metadata` with,
-/// as described under `distance_method` on the Common arguments page.
-/// `"strict"` measures without a CRS, and in a CRS that keeps what is `measuring` everywhere, `"planar"`,
-/// in a CRS that is not projected `"geodesic"`,
-/// and in any other CRS on the plane, checked against the region [low_distortion_region] finds,
-/// unless there is none.
+/// as described under `distance_method` and `distortion` on the Common arguments page.
+/// `"auto"` measures on the plane of a projected CRS, and along the ellipsoid of any other.
+/// Without a CRS, everything but `"geodesic"` measures on the plane, and there is nothing to check.
+/// On the plane of a CRS, `distortion="check"` checks against the region [low_distortion_region] finds,
+/// unless what is `measuring` is kept everywhere, and refuses a CRS without such a region.
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
+    distortion: Distortion,
     metadata: &ExtensionMetadata,
     measuring: Measuring,
 ) -> PolarsResult<Resolved> {
-    let DistanceMethod::Strict = method else {
-        return Ok(Resolved::Method(method, None));
-    };
     if !metadata.declares_crs() {
-        return Ok(Resolved::Method(DistanceMethod::Planar, None));
+        let on = match method {
+            DistanceMethod::Geodesic => MeasureOn::Geodesic,
+            DistanceMethod::Auto | DistanceMethod::Planar => MeasureOn::Planar,
+        };
+        return Ok(Resolved::Method(on, None));
     }
     let crs = metadata.crs()?;
+    if method == DistanceMethod::Geodesic {
+        return Ok(Resolved::Method(MeasureOn::Geodesic, None));
+    }
+    if distortion == Distortion::Ignore {
+        let on = if method == DistanceMethod::Auto && !is_projected(crs)? {
+            MeasureOn::Geodesic
+        } else {
+            MeasureOn::Planar
+        };
+        return Ok(Resolved::Method(on, None));
+    }
     let crs_label = metadata.crs_label().unwrap_or(crs);
+    // The region also tells whether the CRS is projected, and is cached, unlike [is_projected].
     let reason = match low_distortion_region(crs, measuring)? {
-        Region::Unbounded => return Ok(Resolved::Method(DistanceMethod::Planar, None)),
-        Region::NotProjected => return Ok(Resolved::Method(DistanceMethod::Geodesic, None)),
-        Region::Within(region) => {
-            return Ok(Resolved::Method(DistanceMethod::Strict, Some(region)))
+        Region::Unbounded => return Ok(Resolved::Method(MeasureOn::Planar, None)),
+        Region::Within(region) => return Ok(Resolved::Method(MeasureOn::Planar, Some(region))),
+        Region::NotProjected if method == DistanceMethod::Auto => {
+            return Ok(Resolved::Method(MeasureOn::Geodesic, None))
+        }
+        Region::NotProjected => {
+            "it is not projected, so its coordinates are not lengths on a plane".to_owned()
         }
         Region::NoAreaOfUse => {
             "PROJ knows no area of use for it to check the coordinates against".to_owned()
@@ -114,20 +157,17 @@ pub(crate) fn resolve_distance_method(
         ),
     };
     Ok(Resolved::Refused(format!(
-        "`distance_method=\"strict\"` cannot measure on the plane of {crs_label}, as {reason}; \
-        pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
-        or `\"planar\"` to measure on the plane anyway"
+        "`distance_method=\"{}\"` measures on the plane of {crs_label}, \
+        which `distortion=\"check\"` refuses, as {reason}; {INSTEAD_OF_CHECKING}",
+        method.name()
     )))
 }
 
-/// The region `distance_method="strict"` checks against, which [resolve_distance_method] gave the Python side.
-pub(crate) fn strict_region(region: Option<Bounds>) -> PolarsResult<Bounds> {
-    region.ok_or_else(|| {
-        polars_err!(ComputeError: "`distance_method=\"strict\"` needs the region to check against")
-    })
-}
+const INSTEAD_OF_CHECKING: &str =
+    "pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
+    or `distortion=\"ignore\"` to measure on the plane anyway";
 
-/// `distance_method="strict"` for a column in a projected CRS.
+/// `distortion="check"` on the plane of a projected CRS.
 /// Each chunk is measured on the plane.
 /// A row fails if a coordinate lies outside the region where the plane measures within [Measuring::tolerance],
 /// or, for [checking_pairs](Self::checking_pairs), if two points lie further apart than [max_planar_separation].
@@ -140,14 +180,9 @@ pub(crate) struct CheckedMethod {
 }
 
 impl CheckedMethod {
-    /// Prepares `"strict"` for a geometry column `field` with a CRS.
-    /// `region` is the one the Python side looked up for that CRS while building the plan.
-    pub(crate) fn new(
-        region: Option<Bounds>,
-        measuring: Measuring,
-        field: &Field,
-    ) -> PolarsResult<Self> {
-        let region = strict_region(region)?;
+    /// Prepares the check for a geometry column `field` with a CRS.
+    /// `region` is the one [resolve_distance_method] gave the Python side for that CRS while building the plan.
+    pub(crate) fn new(region: Bounds, measuring: Measuring, field: &Field) -> PolarsResult<Self> {
         let metadata = describe(field.dtype())?.metadata;
         let crs = metadata.crs()?;
         Ok(Self {
@@ -212,10 +247,8 @@ impl CheckedMethod {
             ),
         };
         polars_bail!(
-            ComputeError: "{problem}; \
-            pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
-            `\"planar\"` to measure on the plane anyway, \
-            or `on_row_error=\"null\"` to make such a row null"
+            ComputeError: "{problem}; {INSTEAD_OF_CHECKING}. \
+            Pass `on_row_error=\"null\"` to make such a row null instead"
         )
     }
 }
@@ -325,8 +358,8 @@ fn max_planar_separation_uncached(crs: &str, region: Bounds) -> PolarsResult<f64
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DistanceKwargs {
-    pub(crate) distance_method: DistanceMethod,
-    /// Only for `"strict"`, see [CheckedMethod::new].
+    pub(crate) distance_method: MeasureOn,
+    /// To check against, see [CheckedMethod::new].
     pub(crate) region: Option<Bounds>,
     #[serde(with = "OnRowErrorDef")]
     pub(crate) on_row_error: OnRowError,
@@ -375,14 +408,10 @@ fn kernel_output_type_distance(
     kwargs: DistanceKwargs,
 ) -> PolarsResult<Field> {
     match kwargs.distance_method {
-        DistanceMethod::Planar => {
+        MeasureOn::Planar => {
             shared_crs(input_fields)?;
         }
-        DistanceMethod::Strict => {
-            shared_crs(input_fields)?;
-            strict_region(kwargs.region)?;
-        }
-        DistanceMethod::Geodesic => {
+        MeasureOn::Geodesic => {
             // So a CRS PROJ cannot measure in fails while the plan is built.
             geodesic_metric(&geodesic_crs(input_fields)?)?;
         }
@@ -441,19 +470,19 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
         inputs[1].field().into_owned(),
     ];
     let on_row_error = kwargs.on_row_error;
-    match kwargs.distance_method {
-        DistanceMethod::Planar => {
+    match (kwargs.distance_method, kwargs.region) {
+        (MeasureOn::Planar, None) => {
             shared_crs(&fields)?;
             measure(inputs, |pair| pair.distances(&Planar, on_row_error))
         }
-        DistanceMethod::Geodesic => {
+        (MeasureOn::Geodesic, _) => {
             let metric = geodesic_metric(&geodesic_crs(&fields)?)?;
             measure(inputs, |pair| pair.distances(&*metric, on_row_error))
         }
-        DistanceMethod::Strict => {
+        (MeasureOn::Planar, Some(region)) => {
             geodesic_crs(&fields)?;
-            let checked = CheckedMethod::new(kwargs.region, Measuring::Distances, &fields[0])?
-                .checking_pairs()?;
+            let checked =
+                CheckedMethod::new(region, Measuring::Distances, &fields[0])?.checking_pairs()?;
             measure(inputs, |pair| {
                 checked.measure_chunk(
                     |planar| pair.distances(planar, on_row_error),
