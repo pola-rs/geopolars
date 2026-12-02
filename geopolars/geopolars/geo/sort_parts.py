@@ -99,8 +99,7 @@ def sort_parts(
     They are not checked for being a ring first,
     so an open one is not left as it is, but treated the same way.
     A ring of fewer than four vertices is fine, unlike for `is_ring`.
-    A ring whose first vertex has NaN in x, y, or z never counts as closed,
-    as NaN does not equal itself.
+    The ends of a ring are compared as in Polars, so a NaN is the same as a NaN.
     {on_row_error}
 
     {empty_and_null}

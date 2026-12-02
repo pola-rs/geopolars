@@ -25,13 +25,15 @@ use polars_arrow::datatypes::ArrowDataType;
 use crate::passing::valid_rows_passing;
 
 /// Each variant relies on the tolerance range in its doc.
+/// The `coincide_*` functions here count a NaN as coinciding with a NaN.
+/// `is_equal` only does with `nans_equal=true`.
 #[derive(Debug, Clone, Copy)]
 pub enum Coincidence {
     /// At exactly the same place.
     Exact,
-    /// [is_close_abs] on every axis, or NaN in both, with a finite, positive `abs_tol`.
+    /// [is_close_abs] on every axis, with a finite, positive `abs_tol`.
     WithinAbs(f64),
-    /// [is_close] on every axis, or NaN in both, with a positive `rel_tol` or an infinite `abs_tol`.
+    /// [is_close] on every axis, with a positive `rel_tol` or an infinite `abs_tol`.
     /// An infinite `abs_tol` is not [Coincidence::WithinAbs], see [is_close_abs].
     WithinRel(Tolerance),
 }

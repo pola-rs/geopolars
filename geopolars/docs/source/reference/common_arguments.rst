@@ -99,6 +99,10 @@ What GEOS does with it depends on the operation, and often on where the point is
    * - `is_topologically_equal`
      - gives a wrong answer
 
+An empty point at both ends of a polygon's ring fails the row
+in every operation above that takes polygons, apart from `convex_hull`.
+GEOS compares the ends of a ring with `==`, so it does not take such a ring as closed.
+
 
 If this is a function that also takes `include_m`/`include_z`,
 the check only includes the coordinates that these flags specify.
