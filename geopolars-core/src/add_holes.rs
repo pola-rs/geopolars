@@ -1,12 +1,9 @@
-use geopolars_compute::native::{
-    close_open_lines, holes_added_to_polygons, kept_lines_are_rings_or_empty, orient_lines,
-};
+use geopolars_compute::native::{close_open_lines, holes_added_to_polygons, orient_lines};
 use geopolars_compute::{
     with_const_flags, EmptyPolygonExterior, NewHoles, NewRingOrientation, NullParts, OnRowError,
 };
 use geopolars_views::{downcast, GeometryArray, PolygonArray};
 use polars_arrow::array::Array;
-use polars_arrow::compute::utils::combine_validities_and;
 use polars_core::prelude::PolarsResult;
 
 use crate::parts::{lines_per_row, rows_validity, CloseRings};
@@ -45,11 +42,7 @@ pub fn add_holes(
     if let Some(cw) = holes_cw {
         holes = with_const_flags!(CW = cw; orient_lines::<CW>(holes));
     }
-    let are_rings = with_const_flags!(Z = z; kept_lines_are_rings_or_empty::<Z>(&holes));
-    let validity = combine_validities_and(
-        rows_validity(&polygons.rows, holes.rows(), null_parts).as_ref(),
-        Some(&are_rings),
-    );
+    let validity = rows_validity(&polygons.rows, holes.rows(), null_parts);
     let added = holes_added_to_polygons(
         &polygons,
         holes,

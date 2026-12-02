@@ -251,6 +251,17 @@ def test_an_empty_polygon_ignores_the_holes_that_are_dropped() -> None:
     assert out.ext.storage().to_list() == [[[], []], [[]]]
 
 
+@pytest.mark.parametrize(
+    "holes", [_lines(_OPEN), _listed_lines([[], _OPEN])], ids=["single", "listed"]
+)
+def test_an_empty_polygon_does_not_check_the_holes_it_does_not_take(
+    holes: pl.Series,
+) -> None:
+    out = _added(_polygons([[]]), holes, empty_polygon_exterior="empty")
+
+    assert out.ext.storage().to_list() == [[[]]]
+
+
 def test_a_null_hole_still_nulls_an_empty_polygon() -> None:
     out = _added(_polygons([]), _lines(None), empty_polygon_exterior="empty")
 
@@ -269,8 +280,9 @@ def test_a_polygon_without_rings_keeps_its_holes_behind_an_empty_exterior() -> N
     assert out.ext.storage().to_list() == [[[], _HOLE]]
 
 
-def test_an_empty_exterior_with_a_hole_can_raise() -> None:
-    polygons, holes = _polygons([[]]), _lines(_HOLE)
+@pytest.mark.parametrize("hole", [_HOLE, _OPEN], ids=["ring", "open"])
+def test_an_empty_exterior_with_a_hole_can_raise(hole: Ring) -> None:
+    polygons, holes = _polygons([[]]), _lines(hole)
     with pytest.raises(ComputeError, match="empty exterior got a hole with vertices"):
         _added(polygons, holes, empty_polygon_exterior="error")
 

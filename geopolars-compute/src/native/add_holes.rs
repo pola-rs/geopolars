@@ -1,6 +1,6 @@
 //! Adding holes to polygons from another column.
 
-use geopolars_views::{List, MultiLineStringArray, PolygonArray, ValidList};
+use geopolars_views::{is_ring, List, MultiLineStringArray, PolygonArray, ValidList};
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::offset::Offsets;
@@ -25,7 +25,8 @@ fn holes_only_on_rows(
 
 /// Adds `holes` to `polygons` as [polygons_with_added_holes] does,
 /// treating a polygon with an empty exterior as `empty_polygon_exterior` asks.
-/// Implements the Python `add_holes`, once its holes are closed and checked.
+/// A polygon is null if a hole it gets is neither empty nor a ring.
+/// Implements the Python `add_holes`, once its holes are closed and oriented.
 ///
 /// The arguments must uphold the preconditions of [polygons_with_added_holes].
 pub fn holes_added_to_polygons(
@@ -36,16 +37,13 @@ pub fn holes_added_to_polygons(
     on_row_error: OnRowError,
 ) -> GeoComputeResult<PolygonArray> {
     let room = holes_added_to_polygons_have_room(polygons, &holes);
+    let mut with_empty_exteriors = None;
     let (holes, output_validity) = match empty_polygon_exterior {
         EmptyPolygonExterior::Keep => {
             // A polygon without rings would take its first hole as its exterior.
             if room.unset_bits() > 0 {
-                let polygons = holes_added_to_polygons_with_empty_exteriors(polygons, &!&room);
-                return Ok(polygons_with_added_holes(
-                    &polygons,
-                    Some(&holes),
-                    output_validity,
-                ));
+                with_empty_exteriors =
+                    Some(holes_added_to_polygons_with_empty_exteriors(polygons, &!&room));
             }
             (holes, output_validity)
         }
@@ -62,11 +60,36 @@ pub fn holes_added_to_polygons(
             (holes, with_room)
         }
     };
+    // After the mode, so that only the holes a polygon gets are checked.
+    let z = holes.view.coords.dim().has_z();
+    let are_rings = with_const_flags!(Z = z; kept_lines_are_rings_or_empty::<Z>(&holes));
+    let output_validity = combine_validities_and(output_validity.as_ref(), Some(&are_rings));
     Ok(polygons_with_added_holes(
-        polygons,
+        with_empty_exteriors.as_ref().unwrap_or(polygons),
         Some(&holes),
         output_validity,
     ))
+}
+
+/// Marks the rows of `lines` whose linestrings set in the mask are all rings or empty.
+/// A null row is marked too, as it holds no linestrings.
+fn kept_lines_are_rings_or_empty<const Z: bool>(
+    lines: &MaskedParts<MultiLineStringArray>,
+) -> Bitmap {
+    let MaskedParts { view, keep } = lines;
+    let is_kept = |line: usize| keep.as_ref().is_none_or(|keep| keep.get_bit(line));
+    (0..view.rows.len())
+        .map(|i| {
+            !view.rows.is_valid(i)
+                || view.rows.range(i).all(|line| {
+                    if !is_kept(line) {
+                        return true;
+                    }
+                    let vertices = view.lines.range(line);
+                    vertices.is_empty() || is_ring::<Z>(&view.coords, vertices)
+                })
+        })
+        .collect()
 }
 
 /// Appends the linestrings of `holes` to the polygon on the same row of `polygons`, as holes.

@@ -11,9 +11,7 @@ use geopolars_views::{
     ScalarMultiLineString, ScalarPolygon, Untrimmed, MIN_RING_VERTICES,
 };
 use polars_arrow::array::BooleanArray;
-use polars_arrow::bitmap::Bitmap;
 
-use crate::inner_nulls::MaskedParts;
 use crate::per_row::per_row_bool;
 
 pub fn line_strings_are_rings<const Z: bool>(array: &Untrimmed<LineStringArray>) -> BooleanArray {
@@ -67,27 +65,6 @@ fn has_only_rings<const Z: bool>(polygon: &ScalarPolygon) -> bool {
 /// or every ring is empty (the empty polygon).
 pub fn polygons_have_only_rings<const Z: bool>(array: &PolygonArray) -> BooleanArray {
     per_row_bool(&array.rows, |i| has_only_rings::<Z>(&array.get(i)))
-}
-
-/// Marks the rows of `lines` whose linestrings set in the mask are all rings or empty.
-/// A null row is marked too, as it holds no linestrings.
-pub fn kept_lines_are_rings_or_empty<const Z: bool>(
-    lines: &MaskedParts<MultiLineStringArray>,
-) -> Bitmap {
-    let MaskedParts { view, keep } = lines;
-    let is_kept = |line: usize| keep.as_ref().is_none_or(|keep| keep.get_bit(line));
-    (0..view.rows.len())
-        .map(|i| {
-            !view.rows.is_valid(i)
-                || view.rows.range(i).all(|line| {
-                    if !is_kept(line) {
-                        return true;
-                    }
-                    let vertices = view.lines.range(line);
-                    vertices.is_empty() || is_ring::<Z>(&view.coords, vertices)
-                })
-        })
-        .collect()
 }
 
 /// Whether every polygon of each multipolygon has only rings, as [polygons_have_only_rings] asks.
