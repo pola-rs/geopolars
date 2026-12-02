@@ -147,20 +147,21 @@ unless asked for with `distance_method="planar", distortion="ignore"`.
 
 .. _arg-distortion:
 
-`distortion: Literal["check", "ignore"] = "check"`
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+`distortion: Literal["error", "null", "ignore"] = "error"`
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that *measure* a distance or an area, next to `distance_method`.
-This chooses whether a measurement on the plane is checked to be within 0.5% of the ellipsoid.
+This chooses whether a measurement on the plane is checked to be within 0.5% of the ellipsoid,
+and what happens to a row where it is not.
 It has no effect on a measurement along the ellipsoid,
 nor on a geometry without a CRS, which has nothing to check against.
 
-- `distortion="check"` (default) measures on the plane where that is accurate,
-  and fails a row where it is not.
-- `distortion="ignore"` measures on the plane wherever the data lies.
+- `distortion="error"` (default) fails a row where the plane is not accurate, and `on_row_error` handles it.
+- `distortion="null"` makes such a row null, whatever `on_row_error` says.
+- `distortion="ignore"` skips the check, and measures on the plane wherever the data lies.
 
 A projected CRS is only accurate on its plane in part of the world.
-While the plan is built, `"check"` looks up that part:
+While the plan is built, `"error"` and `"null"` look up that part:
 the largest rectangle within the bounds of the area of use of the CRS on its plane
 in which the scale PROJ gives for it stays within 0.5%.
 A length-like measurement looks at how the CRS scales lengths,
@@ -182,10 +183,9 @@ as they measure along the straight edges on the plane.
 `"geodesic"` takes edges to be geodesics instead,
 so for edges hundreds of kilometres long, the two can differ by more than 0.5%.
 When a coordinate lies outside the rectangle, or two points lie too far apart,
-`"check"` fails that row, which goes to `on_row_error`.
+`"error"` fails that row, which goes to `on_row_error`.
 By default, that raises an error that names them.
-With `on_row_error="null"`, only that row is null.
-A chunk with such a row is measured a second time, row by row, to find it.
+With `"null"`, only that row is null.
 
 CRSes made for measuring keep lengths within 0.5% across their whole area of use,
 such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
@@ -198,7 +198,7 @@ so an area-like measurement in one is never checked.
 A CRS written without an area of use, as in WKT1 or a PROJ string,
 takes one as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
 Some have none to take, such as `+proj=merc +lon_0=10` or a projection made for the data at hand.
-`"check"` refuses such a CRS at plan time,
+`"error"` and `"null"` refuse such a CRS at plan time,
 as it does a CRS that is not accurate anywhere in its area of use, such as Web Mercator,
 and a CRS that is not projected, such as longitude/latitude, whose plane is in degrees.
 Pass `distance_method="geodesic"` for such a CRS,

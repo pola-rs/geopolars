@@ -64,6 +64,7 @@ def _distance(
         kwargs={
             "distance_method": measure_on,
             "region": region,
+            "distortion": distortion,
             "on_row_error": on_row_error,
         },
         is_elementwise=True,
@@ -76,7 +77,7 @@ def distance(
     b: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
-    distortion: Distortion = "check",
+    distortion: Distortion = "error",
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
@@ -92,7 +93,7 @@ def distance(
     {distance_method_default}
 
     {distortion}
-    `distortion="check"` also checks that the two points lie close enough together
+    `distortion` also checks that the two points lie close enough together
     for the straight line between them on the plane to be within 0.5% of the geodesic.
     It holds the points to 0.4% rather than 0.5%,
     so that the geodesic has 0.1% left to stray from the straight line.
@@ -100,7 +101,7 @@ def distance(
     **Planar** measures straight from the coordinates.
     For longitude/latitude, it therefore comes out in degrees,
     which are not the same length east-west as north-south.
-    The default `distortion="check"` refuses such a CRS while the plan is built,
+    The default `distortion="error"` refuses such a CRS while the plan is built, as does `"null"`,
     so pass `distortion="ignore"` to get degrees anyway.
     **Geodesic** takes the points to the longitude/latitude the CRS is defined on
     (for a projected CRS, the one it projects from, without shifting the datum),
@@ -124,7 +125,7 @@ def distance(
     Either side may be a single point, in which case its distance to all the other points is measured.
 
     {on_row_error}
-    A row fails when `distortion="check"` finds one of its points where the plane is not accurate enough,
+    A row fails when `distortion="error"` finds one of its points where the plane is not accurate enough,
     or the two points too far apart,
     and when `"geodesic"` cannot take one of its points to longitude/latitude.
     When the single point fails, every row does.

@@ -64,7 +64,7 @@ def _relabelled(
 Area = Callable[..., pl.Expr]
 
 
-def _area_by(distance_method: DistanceMethod, distortion: Distortion = "check") -> Area:
+def _area_by(distance_method: DistanceMethod, distortion: Distortion = "error") -> Area:
     return partial(geo.area, distance_method=distance_method, distortion=distortion)
 
 
@@ -890,6 +890,43 @@ def test_checked_refuses_web_mercator() -> None:
     df = _rings([_utm_square()], crs="EPSG:3857")
 
     with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
+        _areas(geo.area, df)
+
+
+def test_distortion_null_nulls_only_the_polygon_outside_the_region() -> None:
+    df = _polygons([[_utm_square(x=2_500_000.0)], None, [_utm_square()]], crs=_UTM_31N)
+
+    assert _areas(partial(geo.area, distortion="null"), df) == [None, None, 16.0]
+
+
+def test_distortion_null_leaves_other_row_errors_to_on_row_error() -> None:
+    """The square lies outside the area of use as well as the region,
+    and the bounds check, which comes first, still raises."""
+    df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
+    area = partial(
+        geo.area,
+        distortion="null",
+        on_out_of_bounds="error",
+        crs_bounds="area_of_use",
+    )
+
+    with pytest.raises(ComputeError, match="lies outside the bounds"):
+        _areas(area, df)
+
+
+def test_distortion_null_still_refuses_web_mercator() -> None:
+    df = _rings([_utm_square()], crs="EPSG:3857")
+
+    with pytest.raises(ComputeError, match='`distortion="null"` refuses'):
+        _areas(partial(geo.area, distortion="null"), df)
+
+
+def test_checked_suggests_distortion_null() -> None:
+    df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
+
+    with pytest.raises(
+        ComputeError, match='Pass `distortion="null"` to make such a row null'
+    ):
         _areas(geo.area, df)
 
 

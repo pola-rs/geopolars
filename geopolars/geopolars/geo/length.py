@@ -68,6 +68,7 @@ def _length(
         kwargs={
             "distance_method": measure_on,
             "region": region,
+            "distortion": distortion,
             "ignore_nan": ignore_nan,
             "on_row_error": on_row_error,
         },
@@ -80,7 +81,7 @@ def length(
     geometry: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
-    distortion: Distortion = "check",
+    distortion: Distortion = "error",
     allow_non_lines: bool = False,
     ignore_nan: bool = False,
     on_row_error: OnRowError = "raise",
@@ -115,7 +116,7 @@ def length(
     =======================  ============
 
     {on_row_error}
-    A row fails when `distortion="check"` finds one of its vertices where the plane is not accurate enough,
+    A row fails when `distortion="error"` finds one of its vertices where the plane is not accurate enough,
     or when `"geodesic"` cannot take one of them to longitude/latitude.
 
     .. code-block:: python

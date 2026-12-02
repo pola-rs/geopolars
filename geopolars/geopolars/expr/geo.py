@@ -861,7 +861,7 @@ class ExprGeoNameSpace:
         other: IntoExprColumn,
         *,
         distance_method: DistanceMethod = "auto",
-        distortion: Distortion = "check",
+        distortion: Distortion = "error",
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.geo.distance import distance
@@ -878,7 +878,7 @@ class ExprGeoNameSpace:
         self,
         *,
         distance_method: DistanceMethod = "auto",
-        distortion: Distortion = "check",
+        distortion: Distortion = "error",
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
         on_row_error: OnRowError = "raise",
@@ -898,7 +898,7 @@ class ExprGeoNameSpace:
         self,
         *,
         distance_method: DistanceMethod = "auto",
-        distortion: Distortion = "check",
+        distortion: Distortion = "error",
         allow_non_polygons: bool = False,
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite",

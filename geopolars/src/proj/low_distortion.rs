@@ -1,5 +1,5 @@
 //! Where a projected CRS measures closely enough on its plane,
-//! which decides where `distortion="check"` lets a measurement on the plane through.
+//! which decides where `distortion="error"` and `"null"` let a measurement on the plane through.
 
 use std::ffi::CString;
 use std::fmt;

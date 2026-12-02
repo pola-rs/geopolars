@@ -24,7 +24,7 @@ def _resolve_distance_method(
     measuring: Measuring,
 ) -> tuple[MeasureOn, Bounds | None]:
     """Where the kernel measures `geometry`, and the region it checks against, if it checks.
-    Decided in Rust, which also words the error for a CRS `distortion="check"` refuses.
+    Decided in Rust, which also words the error for a CRS `distortion` refuses.
     """
     method, region, refused = geometry._resolve_distance_method(
         distance_method, distortion, measuring

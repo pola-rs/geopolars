@@ -44,7 +44,7 @@ def _pairs(
 def _distances(
     df: pl.DataFrame,
     distance_method: DistanceMethod = "auto",
-    distortion: Distortion = "check",
+    distortion: Distortion = "error",
 ) -> list[float | None]:
     return (
         df.select(
@@ -475,6 +475,46 @@ def test_checked_nulls_every_row_when_the_single_point_lies_outside_the_region()
     )
 
     assert _distances_or_null(df, df["b"].head(1)) == [None, None]
+
+
+def _distances_nulling_distortion(
+    df: pl.DataFrame, other: str | pl.Series = "b"
+) -> list[float | None]:
+    out = df.select(geo.distance("a", other, distortion="null"))
+    return out.to_series().to_list()
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+@pytest.mark.parametrize("with_null", [False, True], ids=["all-valid", "with-a-null"])
+def test_distortion_null_nulls_only_the_row_with_a_point_outside_the_region(
+    against_one: bool, with_null: bool
+) -> None:
+    near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+    a = [far, (500_000.0, 5_100_000.0), *([None] if with_null else [])]
+    df = _pairs(a, [near] * len(a), crs="EPSG:32631")
+    other = df["b"].head(1) if against_one else "b"
+
+    expected = [None, 100_000.0, *([None] if with_null else [])]
+    assert _distances_nulling_distortion(df, other) == expected
+
+
+def test_distortion_null_nulls_only_the_row_with_points_too_far_apart() -> None:
+    west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
+    df = _pairs([west, (0.0, 0.0)], [east, (1_000.0, 0.0)], crs=_WORLD_MERCATOR)
+
+    assert _distances_nulling_distortion(df) == [None, 1_000.0]
+
+
+def test_distortion_null_nulls_every_row_when_the_single_point_lies_outside_the_region() -> (
+    None
+):
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)] * 2,
+        [(2_500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        crs="EPSG:32631",
+    )
+
+    assert _distances_nulling_distortion(df, df["b"].head(1)) == [None, None]
 
 
 def test_checked_measures_a_chunk_without_a_point_outside_the_region_as_usual() -> None:

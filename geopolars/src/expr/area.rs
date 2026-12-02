@@ -9,7 +9,7 @@ use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::distance::{geodesic_metric_of, CheckedMethod, MeasureOn};
+use super::distance::{geodesic_metric_of, CheckedMethod, Distortion, MeasureOn};
 use crate::common_arguments::{EarlyCoordCheckDef, OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{describe, per_chunk};
 use crate::proj::Measuring;
@@ -20,6 +20,8 @@ struct AreaKwargs {
     distance_method: MeasureOn,
     /// To check against, see [CheckedMethod::new].
     region: Option<Bounds>,
+    /// Only read with a `region`.
+    distortion: Distortion,
     #[serde(with = "OnRowErrorDef")]
     on_row_error: OnRowError,
     #[serde(with = "EarlyCoordCheckDef")]
@@ -61,10 +63,16 @@ fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
             })
         }
         (MeasureOn::Planar, Some(region)) => {
-            let checked = CheckedMethod::new(region, Measuring::Areas, &inputs[0].field())?;
+            let checked = CheckedMethod::new(
+                region,
+                Measuring::Areas,
+                &inputs[0].field(),
+                kwargs.distortion,
+                kwargs.on_row_error,
+            )?;
             measure(&inputs[0], |chunk, kind| {
-                checked.check_chunk(|region| {
-                    CheckedPlanar::measure(region, kwargs.on_row_error, |planar| {
+                checked.check_chunk(|region, on_failed_check| {
+                    CheckedPlanar::measure(region, on_failed_check, |planar| {
                         areas_with(planar, chunk, kind, &kwargs)
                     })
                 })

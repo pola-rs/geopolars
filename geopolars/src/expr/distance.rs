@@ -83,11 +83,26 @@ impl DistanceMethod {
 }
 
 /// The `distortion` of the Python `distance`, `length`, `area` and `centroid`:
-/// whether a measurement on the plane is checked against the region [low_distortion_region] finds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// whether a measurement on the plane is checked against the region [low_distortion_region] finds,
+/// and what becomes of a row that fails the check.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum Distortion {
-    Check,
+    /// Fails the row, which goes to `on_row_error`.
+    Error,
+    /// Nulls the row, whatever `on_row_error` says.
+    Null,
     Ignore,
+}
+
+impl Distortion {
+    pub(crate) fn name(self) -> &'static str {
+        match self {
+            Self::Error => "error",
+            Self::Null => "null",
+            Self::Ignore => "ignore",
+        }
+    }
 }
 
 /// Where a kernel measures, as [resolve_distance_method] resolved `distance_method` for it.
@@ -104,7 +119,8 @@ pub(crate) enum MeasureOn {
 pub(crate) enum Resolved {
     /// The region to check against, only ever with [MeasureOn::Planar].
     Method(MeasureOn, Option<Bounds>),
-    /// `distortion="check"` refuses to measure on the plane of this CRS: why, as the message of the error to raise.
+    /// `distortion="error"` or `"null"` refuses to measure on the plane of this CRS:
+    /// why, as the message of the error to raise.
     Refused(String),
 }
 
@@ -112,7 +128,7 @@ pub(crate) enum Resolved {
 /// as described under `distance_method` and `distortion` on the Common arguments page.
 /// `"auto"` measures on the plane of a projected CRS, and along the ellipsoid of any other.
 /// Without a CRS, everything but `"geodesic"` measures on the plane, and there is nothing to check.
-/// On the plane of a CRS, `distortion="check"` checks against the region [low_distortion_region] finds,
+/// On the plane of a CRS, `distortion="error"` and `"null"` check against the region [low_distortion_region] finds,
 /// unless what is `measuring` is kept everywhere, and refuses a CRS without such a region.
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
@@ -160,8 +176,9 @@ pub(crate) fn resolve_distance_method(
     };
     Ok(Resolved::Refused(format!(
         "`distance_method=\"{}\"` measures on the plane of {crs_label}, \
-        which `distortion=\"check\"` refuses, as {reason}; {INSTEAD_OF_CHECKING}",
-        method.name()
+        which `distortion=\"{}\"` refuses, as {reason}; {INSTEAD_OF_CHECKING}",
+        method.name(),
+        distortion.name()
     )))
 }
 
@@ -169,13 +186,16 @@ const INSTEAD_OF_CHECKING: &str =
     "pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
     or `distortion=\"ignore\"` to measure on the plane anyway";
 
-/// `distortion="check"` on the plane of a projected CRS.
+/// `distortion="error"` or `"null"` on the plane of a projected CRS.
 /// Each chunk is measured on the plane, and then checked.
 /// A row fails if a coordinate lies outside the region where the plane measures within [Measuring::tolerance],
 /// or, for [checking_pairs](Self::checking_pairs), if two points lie further apart than [max_planar_separation].
 pub(crate) struct CheckedMethod {
     region: Bounds,
     max_separation: f64,
+    /// What becomes of a row that fails the check.
+    /// The rest of the measurement goes by the `on_row_error` the user passed.
+    on_failed_check: OnRowError,
     measuring: Measuring,
     crs: String,
     crs_label: String,
@@ -184,12 +204,23 @@ pub(crate) struct CheckedMethod {
 impl CheckedMethod {
     /// Prepares the check for a geometry column `field` with a CRS.
     /// `region` is the one [resolve_distance_method] gave the Python side for that CRS while building the plan.
-    pub(crate) fn new(region: Bounds, measuring: Measuring, field: &Field) -> PolarsResult<Self> {
+    pub(crate) fn new(
+        region: Bounds,
+        measuring: Measuring,
+        field: &Field,
+        distortion: Distortion,
+        on_row_error: OnRowError,
+    ) -> PolarsResult<Self> {
         let metadata = describe(field.dtype())?.metadata;
         let crs = metadata.crs()?;
+        let on_failed_check = match distortion {
+            Distortion::Null => OnRowError::Null,
+            Distortion::Error | Distortion::Ignore => on_row_error,
+        };
         Ok(Self {
             region,
             max_separation: f64::INFINITY,
+            on_failed_check,
             measuring,
             crs: crs.to_owned(),
             crs_label: metadata.crs_label().unwrap_or(crs).to_owned(),
@@ -209,21 +240,18 @@ impl CheckedMethod {
     }
 
     /// Fails the rows of one chunk that `check` finds outside the region,
-    /// with an error that names the CRS for the first one.
+    /// as the [OnRowError] it is given says, with an error that names the CRS for the first one.
     pub(crate) fn check_chunk(
         &self,
-        check: impl FnOnce(Bounds) -> PolarsResult<Result<PrimitiveArray<f64>, Outside>>,
+        check: impl FnOnce(Bounds, OnRowError) -> PolarsResult<Result<PrimitiveArray<f64>, Outside>>,
     ) -> PolarsResult<PrimitiveArray<f64>> {
-        check(self.region)?.map_err(|outside| self.outside_error(outside))
+        check(self.region, self.on_failed_check)?.map_err(|outside| self.outside_error(outside))
     }
 
-    fn distances(
-        &self,
-        pair: ChunkPair<'_>,
-        on_row_error: OnRowError,
-    ) -> PolarsResult<PrimitiveArray<f64>> {
+    fn distances(&self, pair: ChunkPair<'_>) -> PolarsResult<PrimitiveArray<f64>> {
         let max_separation = self.max_separation;
-        self.check_chunk(|region| match pair {
+        // On the plane, nothing but the check can fail a row.
+        self.check_chunk(|region, on_row_error| match pair {
             ChunkPair::Pairwise(a, b) => {
                 checked_pairwise_distances(a, b, region, max_separation, on_row_error)
             }
@@ -250,7 +278,7 @@ impl CheckedMethod {
         };
         polars_err!(
             ComputeError: "{problem}; {INSTEAD_OF_CHECKING}. \
-            Pass `on_row_error=\"null\"` to make such a row null instead"
+            Pass `distortion=\"null\"` to make such a row null instead"
         )
     }
 }
@@ -363,6 +391,8 @@ pub(crate) struct DistanceKwargs {
     pub(crate) distance_method: MeasureOn,
     /// To check against, see [CheckedMethod::new].
     pub(crate) region: Option<Bounds>,
+    /// Only read with a `region`.
+    pub(crate) distortion: Distortion,
     #[serde(with = "OnRowErrorDef")]
     pub(crate) on_row_error: OnRowError,
     // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
@@ -483,9 +513,15 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
         }
         (MeasureOn::Planar, Some(region)) => {
             geodesic_crs(&fields)?;
-            let checked =
-                CheckedMethod::new(region, Measuring::Distances, &fields[0])?.checking_pairs()?;
-            measure(inputs, |pair| checked.distances(pair, on_row_error))
+            let checked = CheckedMethod::new(
+                region,
+                Measuring::Distances,
+                &fields[0],
+                kwargs.distortion,
+                on_row_error,
+            )?
+            .checking_pairs()?;
+            measure(inputs, |pair| checked.distances(pair))
         }
     }
 }

@@ -77,8 +77,9 @@ are designed to keep distances on their plane close to those on the ellipsoid,
 at least within the area they are meant for.
 By default (`distance_method="auto"`), a geometry in a projected CRS is therefore measured on the plane,
 as that is much faster.
-While measuring, `distortion="check"` (also the default) checks that the coordinates lie
+While measuring, `distortion="error"` (also the default) checks that the coordinates lie
 where the CRS keeps distances within 0.5%, and raises an error for those that do not.
+`distortion="null"` makes those rows null instead.
 That catches data outside the area a CRS is meant for, even data just past it.
 It also catches CRSes that you *can't* measure on anywhere,
 such as Web Mercator (EPSG:3857), which stretches distances north-south by 0.67% even on the equator.

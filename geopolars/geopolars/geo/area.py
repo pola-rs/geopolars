@@ -82,6 +82,7 @@ def _area(
         kwargs={
             "distance_method": measure_on,
             "region": region,
+            "distortion": distortion,
             "on_row_error": on_row_error,
             "early_coord_check": early_coord_check,
             "bounds": bounds,
@@ -96,7 +97,7 @@ def area(
     geometry: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
-    distortion: Distortion = "check",
+    distortion: Distortion = "error",
     allow_non_polygons: bool = False,
     on_row_error: OnRowError = "raise",
     early_coord_check: EarlyCoordCheck = "finite",
@@ -128,7 +129,7 @@ def area(
     In a geographic CRS, the coordinates are longitude/latitude,
     which means that the planar area gives a value in square degrees.
     For most use cases, this is probably not what you want.
-    The default `distortion="check"` therefore refuses such a CRS while the plan is built.
+    The default `distortion="error"` therefore refuses such a CRS while the plan is built, as does `"null"`.
     Pass `distortion="ignore"` to get square degrees anyway.
 
     **Geodesic** takes the CRS into consideration.
@@ -144,7 +145,7 @@ def area(
     {distance_method_default}
 
     {distortion}
-    An equal-area CRS keeps areas everywhere, so `distortion="check"` has nothing to check in it.
+    An equal-area CRS keeps areas everywhere, so `distortion` has nothing to check in it.
 
     A hole is always subtracted from the exterior, whichever way their rings wind.
     A multipolygon gets the sum of the areas of its polygons.
@@ -202,7 +203,7 @@ def area(
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
-    With `distortion="check"`, a planar row fails when one of its vertices lies where the plane is not accurate enough.
+    With `distortion="error"`, a planar row fails when one of its vertices lies where the plane is not accurate enough.
     By default, it also fails when it holds a coordinate outside the bounds of its CRS (see below).
 
     {early_coord_check}

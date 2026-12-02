@@ -144,11 +144,12 @@ fn resolve_distance_method(
         }
     };
     let distortion = match distortion {
-        "check" => Distortion::Check,
+        "error" => Distortion::Error,
+        "null" => Distortion::Null,
         "ignore" => Distortion::Ignore,
         _ => {
             return Err(PyValueError::new_err(format!(
-                "`distortion` must be \"check\" or \"ignore\", got {distortion:?}"
+                "`distortion` must be \"error\", \"null\" or \"ignore\", got {distortion:?}"
             )))
         }
     };

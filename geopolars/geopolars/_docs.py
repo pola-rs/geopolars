@@ -222,9 +222,11 @@ The default, `distance_method="auto"`, measures `"planar"` without a CRS or in a
 and `"geodesic"` in any other.
 See :ref:`distance_method <arg-distance_method>` on the Common arguments page.""",
     "distortion": """\
-On the plane of a CRS, the default `distortion="check"` fails a row with a coordinate
-where the CRS does not keep {measured} within {tolerance} (see `on_row_error`),
-and refuses a CRS that keeps them nowhere while the plan is built.
+On the plane of a CRS, `distortion` checks for a coordinate
+where the CRS does not keep {measured} within {tolerance}.
+The default, `distortion="error"`, fails such a row (see `on_row_error`),
+and `distortion="null"` makes it null, whatever `on_row_error` says.
+Both refuse a CRS that keeps them nowhere while the plan is built.
 Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead,
 or `distortion="ignore"` to measure it on the plane anyway.
 It has no effect along the ellipsoid, nor without a CRS, as there is nothing to check against.

@@ -263,7 +263,7 @@ A resulting row is null in only three cases:
 - `on_row_error="null"` handles an error in it;
 - it has an argument that explicitly states how something should be handled,
   with `"null"` being an option (e.g. `null_parts="null"`, `short_lines`,
-  `empty_polygon_exterior`, and `on_out_of_bounds` ).
+  `empty_polygon_exterior`, `on_out_of_bounds`, and `distortion` ).
 
 Never turn an error into a null or a default value any other way
 (`.ok()`, `unwrap_or_default()`, `Err(_) => None`).

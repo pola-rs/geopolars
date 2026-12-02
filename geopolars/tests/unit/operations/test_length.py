@@ -75,7 +75,7 @@ def _multilines(
 
 
 def _lengths(
-    df: pl.DataFrame, distance_method: Method = "auto", distortion: Distortion = "check"
+    df: pl.DataFrame, distance_method: Method = "auto", distortion: Distortion = "error"
 ) -> list:
     (name,) = df.columns
     out = df.select(
@@ -599,6 +599,27 @@ def test_checked_nulls_only_the_line_with_a_coordinate_outside_the_region() -> N
     assert out.to_series().to_list() == [None, None, 100_000.0]
 
 
+def test_distortion_null_nulls_only_the_line_with_a_coordinate_outside_the_region() -> (
+    None
+):
+    df = _lines(
+        [
+            [(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)],
+            None,
+            [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        ],
+        crs="EPSG:32631",
+    )
+
+    out = df.select(geo.length("line", distortion="null"))
+    assert out.to_series().to_list() == [None, None, 100_000.0]
+
+
+def test_the_former_distortion_check_is_refused() -> None:
+    with pytest.raises(ValueError, match="`distortion` must be one of"):
+        geo.length("line", distortion="check")  # type: ignore[arg-type]
+
+
 def test_checked_nulls_a_multilinestring_with_one_part_outside_the_region() -> None:
     inside = [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)]
     outside = [(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]
@@ -622,7 +643,7 @@ def test_checked_names_a_crs_it_refuses_by_its_label() -> None:
 
     with pytest.raises(
         ComputeError,
-        match='plane of EPSG:3857, which `distortion="check"` refuses, as it distorts',
+        match='plane of EPSG:3857, which `distortion="error"` refuses, as it distorts',
     ):
         _lengths(df)
 
@@ -704,13 +725,13 @@ def test_auto_ignoring_distortion_still_measures_a_geographic_crs_geodesically()
 def test_geodesic_ignores_distortion() -> None:
     df = _lines(_OUTSIDE_UTM_31N, crs="EPSG:32631")
 
-    assert _lengths(df, "geodesic", "check") == _lengths(df, "geodesic", "ignore")
+    assert _lengths(df, "geodesic", "error") == _lengths(df, "geodesic", "ignore")
 
 
 def test_without_a_crs_there_is_nothing_to_check() -> None:
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]])
 
-    assert _lengths(df, "planar", "check") == [5.0]
+    assert _lengths(df, "planar", "error") == [5.0]
 
 
 def test_an_unknown_distortion_is_refused() -> None:

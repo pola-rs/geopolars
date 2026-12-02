@@ -78,7 +78,7 @@ def _centroid_refuse_unsupported_measuring(
         polygonal = isinstance(geometry, PolygonType | MultiPolygonType)
         measuring = "areas" if polygonal else "lengths"
         # Not through `_resolve_distance_method`, which raises its own error
-        # for a CRS `distortion="check"` refuses, suggesting `"geodesic"`, which centroid refuses too.
+        # for a CRS `distortion` refuses, suggesting `"geodesic"`, which centroid refuses too.
         measure_on, region, refused = geometry._resolve_distance_method(
             distance_method, distortion, measuring
         )
@@ -92,12 +92,12 @@ def _centroid_refuse_unsupported_measuring(
             )
         elif refused is not None:
             reason = (
-                f'`distortion="check"` refuses to measure on the plane'
+                f'`distortion="{distortion}"` refuses to measure on the plane'
                 f" of the CRS of {geometry!r}"
             )
         else:
             reason = (
-                f'`distortion="check"` checks where the CRS of {geometry!r}'
+                f'`distortion="{distortion}"` checks where the CRS of {geometry!r}'
                 f" distorts {measuring}"
             )
             cannot = "check that"
@@ -139,7 +139,7 @@ def centroid(
     Only unchecked planar measurement is supported for now,
     which is why `"planar"` and `"ignore"` are the defaults.
     A `distance_method` that would measure geodesically raises a `NotImplementedError`.
-    So does `distortion="check"`, unless the geometry is a point, has no CRS, or is a polygon in an equal-area CRS,
+    So does `distortion="error"` or `"null"`, unless the geometry is a point, has no CRS, or is a polygon in an equal-area CRS,
     as anywhere else it would check the coordinates or refuse the CRS.
 
     `weighing_method` determines which axes are considered in the weighing process.
@@ -215,7 +215,7 @@ def centroid(
     A point is its own centroid, whatever the `distance_method`.
     A multipoint gets the mean of its points as its centroid (see `mean_coordinate`),
     whatever the `weighing_method` and `anchor`.
-    `distortion="check"` treats it as `length` would treat a linestring.
+    `distortion` treats it as `length` would treat a linestring.
 
     .. code-block:: python
 
