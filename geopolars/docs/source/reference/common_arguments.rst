@@ -246,7 +246,7 @@ This argument is used in constructors and functions that add to a geometry like 
 It determines what happens to a null part.
 A part with a null anywhere inside it, such as a null coordinate, counts as a null part too.
 
-- `null_parts="drop"` leaves out the null parts. The other parts of the row are added as they are.
+- `null_parts="drop"` leaves out the null parts. The other parts of the row are still added.
 - `null_parts="null"` makes the resulting row null.
 
 .. TODO: maybe add an 'empty' option here too? not a priority

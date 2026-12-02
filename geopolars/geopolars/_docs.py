@@ -69,7 +69,8 @@ Setting `abs_tol` or `rel_tol` only requires them to be close on every compared 
 as in `pl.Expr.is_close`.
 A tolerance that is not set then counts as `0.0`.""",
     "coincidence_nan": """\
-A NaN coincides with a NaN, also with a tolerance, as in `==` in Polars.""",
+A NaN coincides with a NaN, as with `==` in Polars.
+With a tolerance it does too, as with `pl.Expr.is_close(..., nans_equal=True)`.""",
     "tolerance_range": """\
 A tolerance cannot be negative or NaN.
 An infinite one makes any two finite values close, but an infinity only close to itself.""",

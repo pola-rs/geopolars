@@ -29,9 +29,9 @@ use crate::passing::valid_rows_passing;
 pub enum Coincidence {
     /// At exactly the same place.
     Exact,
-    /// [is_close_abs] on every axis, with a finite, positive `abs_tol`.
+    /// [is_close_abs] on every axis, or NaN in both, with a finite, positive `abs_tol`.
     WithinAbs(f64),
-    /// [is_close] on every axis, with a positive `rel_tol` or an infinite `abs_tol`.
+    /// [is_close] on every axis, or NaN in both, with a positive `rel_tol` or an infinite `abs_tol`.
     /// An infinite `abs_tol` is not [Coincidence::WithinAbs], see [is_close_abs].
     WithinRel(Tolerance),
 }
