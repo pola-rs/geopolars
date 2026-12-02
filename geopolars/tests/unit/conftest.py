@@ -57,6 +57,21 @@ LAEA_EUROPE_WKT1_GDAL = (
     'AUTHORITY["EPSG","3035"]]'
 )
 
+# British National Grid (EPSG:27700) as GDAL 2 writes it.
+# Its `TOWGS84` makes PROJ read it as a bound CRS around the projected one.
+BNG_WKT1_TOWGS84 = (
+    'PROJCS["OSGB 1936 / British National Grid",GEOGCS["OSGB 1936",DATUM["OSGB_1936",'
+    'SPHEROID["Airy 1830",6377563.396,299.3249646,AUTHORITY["EPSG","7001"]],'
+    'TOWGS84[446.448,-125.157,542.06,0.15,0.247,0.842,-20.489],AUTHORITY["EPSG","6277"]],'
+    'PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
+    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4277"]],'
+    'PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",49],'
+    'PARAMETER["central_meridian",-2],PARAMETER["scale_factor",0.9996012717],'
+    'PARAMETER["false_easting",400000],PARAMETER["false_northing",-100000],'
+    'UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Easting",EAST],AXIS["Northing",NORTH],'
+    'AUTHORITY["EPSG","27700"]]'
+)
+
 
 class Dimension(NamedTuple):
     """One supported dimension: its dtypes and the coordinates it carries.

@@ -20,7 +20,7 @@ from geopolars.datatypes import (
     PointXY,
     PolygonXY,
 )
-from tests.unit.conftest import LAEA_EUROPE_WKT1_GDAL
+from tests.unit.conftest import BNG_WKT1_TOWGS84, LAEA_EUROPE_WKT1_GDAL
 
 WGS84 = "EPSG:4326"
 UTM31N = "EPSG:32631"
@@ -259,6 +259,16 @@ def test_a_crs_without_an_area_of_use_takes_the_one_of_the_code_it_carries() -> 
     points = _line((4_321_000, 3_210_000), (-10_000_000, -10_000_000))
 
     out = _fix(PointXY(crs=LAEA_EUROPE_WKT1_GDAL), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
+def test_a_bound_crs_takes_the_area_of_use_of_the_crs_it_wraps() -> None:
+    """A `TOWGS84` makes PROJ read the British National Grid as a bound CRS,
+    whose area of use is that of EPSG:27700, up to about 2°E."""
+    points = _line((400_000, 300_000), (2_000_000, 300_000))
+
+    out = _fix(PointXY(crs=BNG_WKT1_TOWGS84), *points, crs_bounds="area_of_use")
 
     assert out == [points[0], _EMPTY]
 

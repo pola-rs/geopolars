@@ -24,7 +24,12 @@ from geopolars.datatypes import (
     PointXY,
     PolygonXY,
 )
-from tests.unit.conftest import LAEA_EUROPE_WKT1_GDAL, XY, Dimension
+from tests.unit.conftest import (
+    BNG_WKT1_TOWGS84,
+    LAEA_EUROPE_WKT1_GDAL,
+    XY,
+    Dimension,
+)
 
 WGS84 = "EPSG:4326"
 UNIT_SPHERE = "+proj=longlat +R=1 +type=crs"
@@ -47,6 +52,14 @@ WEB_MERCATOR_WKT1_ESRI = (
     'PARAMETER["False_Northing",0.0],PARAMETER["Central_Meridian",0.0],'
     'PARAMETER["Standard_Parallel_1",0.0],PARAMETER["Auxiliary_Sphere_Type",0.0],'
     'UNIT["Meter",1.0]]'
+)
+# British National Grid with ODN heights, which PROJ reads as compound with a bound horizontal part.
+BNG_ODN_WKT1_TOWGS84 = (
+    'COMPD_CS["OSGB 1936 / British National Grid + ODN height",'
+    f"{BNG_WKT1_TOWGS84},"
+    'VERT_CS["ODN height",VERT_DATUM["Ordnance Datum Newlyn",2005,AUTHORITY["EPSG","5101"]],'
+    'UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Gravity-related height",UP],'
+    'AUTHORITY["EPSG","5701"]],AUTHORITY["EPSG","7405"]]'
 )
 NEW_YORK = (-74.006, 40.7128)
 LONDON = (-0.1278, 51.5074)
@@ -465,6 +478,9 @@ def test_length_forwards_by_the_crs(crs: str | None) -> None:
         ("EPSG:2065", [(1_042_721.0, 742_860.0), (1_032_338.0, 728_459.0)]),
         # Portuguese grid around Lisbon, from the Lisbon meridian 9°08' west of Greenwich.
         ("EPSG:20790", [(112_431.0, 195_206.0), (133_471.0, 214_986.0)]),
+        # British National Grid with a `TOWGS84`, which wraps it in a bound CRS.
+        (BNG_WKT1_TOWGS84, [(400_000.0, 300_000.0), (420_000.0, 320_000.0)]),
+        (BNG_ODN_WKT1_TOWGS84, [(400_000.0, 300_000.0), (420_000.0, 320_000.0)]),
     ],
     ids=[
         "utm",
@@ -475,6 +491,8 @@ def test_length_forwards_by_the_crs(crs: str | None) -> None:
         "lambert-93",
         "ferro",
         "lisbon",
+        "bound",
+        "compound-with-bound-horizontal",
     ],
 )
 def test_checked_measures_a_crs_made_for_measuring_on_the_plane(

@@ -22,9 +22,9 @@ use proj_sys::{
     proj_create_crs_to_crs_from_pj, proj_crs_get_coordinate_system, proj_crs_get_coordoperation,
     proj_crs_get_geodetic_crs, proj_crs_get_sub_crs, proj_cs_get_axis_count, proj_cs_get_axis_info,
     proj_cs_get_type, proj_destroy, proj_ellipsoid_get_parameters, proj_get_ellipsoid,
-    proj_get_type, proj_normalize_for_visualization, proj_trans_bounds, PJ, PJ_CONTEXT,
-    PJ_COORDINATE_SYSTEM_TYPE_PJ_CS_TYPE_ELLIPSOIDAL, PJ_DIRECTION_PJ_FWD,
-    PJ_TYPE_PJ_TYPE_COMPOUND_CRS, PJ_TYPE_PJ_TYPE_GEOGRAPHIC_2D_CRS,
+    proj_get_source_crs, proj_get_type, proj_normalize_for_visualization, proj_trans_bounds, PJ,
+    PJ_CONTEXT, PJ_COORDINATE_SYSTEM_TYPE_PJ_CS_TYPE_ELLIPSOIDAL, PJ_DIRECTION_PJ_FWD,
+    PJ_TYPE_PJ_TYPE_BOUND_CRS, PJ_TYPE_PJ_TYPE_COMPOUND_CRS, PJ_TYPE_PJ_TYPE_GEOGRAPHIC_2D_CRS,
     PJ_TYPE_PJ_TYPE_GEOGRAPHIC_3D_CRS, PJ_TYPE_PJ_TYPE_PROJECTED_CRS,
 };
 
@@ -326,7 +326,9 @@ impl Context {
     }
 
     /// The part of `crs` that holds `x` and `y`:
-    /// a compound CRS (horizontal + vertical) puts them in its first part.
+    /// a compound CRS (horizontal + vertical) puts them in its first part,
+    /// and a bound CRS in the CRS it wraps.
+    /// PROJ reads a WKT1 CRS with a `TOWGS84` as a bound CRS, which only adds the shift to WGS 84.
     ///
     /// # Safety
     /// `crs` must be a CRS created in this context.
@@ -335,10 +337,21 @@ impl Context {
         crs: &'a Object<'a>,
         name: &str,
     ) -> PolarsResult<Horizontal<'a>> {
-        Ok(if proj_get_type(crs.0) == PJ_TYPE_PJ_TYPE_COMPOUND_CRS {
-            Horizontal::Part(self.object(proj_crs_get_sub_crs(self.0, crs.0, 0), name)?)
-        } else {
-            Horizontal::Whole(crs)
+        // A loop, as either can wrap the other: a compound CRS with a bound horizontal part,
+        // or a bound compound CRS.
+        let mut part: Option<Object<'a>> = None;
+        loop {
+            let current = part.as_ref().unwrap_or(crs);
+            let inner = match proj_get_type(current.0) {
+                PJ_TYPE_PJ_TYPE_COMPOUND_CRS => proj_crs_get_sub_crs(self.0, current.0, 0),
+                PJ_TYPE_PJ_TYPE_BOUND_CRS => proj_get_source_crs(self.0, current.0),
+                _ => break,
+            };
+            part = Some(self.object(inner, name)?);
+        }
+        Ok(match part {
+            Some(part) => Horizontal::Part(part),
+            None => Horizontal::Whole(crs),
         })
     }
 
