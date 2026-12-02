@@ -2,14 +2,15 @@
 //! for `distortion="check"`.
 //!
 //! A distance is checked as it is measured, in a mask with a `bool` per row ([checked_pairwise]).
-//! A length or an area is measured with [Planar] first,
-//! and only then are its coordinates checked ([fail_rows_outside]).
+//! A length or an area is checked row by row as it is measured, by [CheckedPlanar].
 
+use std::cell::{Cell, RefCell};
+use std::convert::Infallible;
 use std::ops::Range;
 
 use geopolars_views::output::{f64_array_masked, succeeded};
-use geopolars_views::{PointArray, ValidCoords};
-use polars_arrow::array::{Array, PrimitiveArray};
+use geopolars_views::{PointArray, ScalarLineString, ValidCoords};
+use polars_arrow::array::PrimitiveArray;
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::datatypes::ArrowDataType;
@@ -18,8 +19,8 @@ use super::coordinate_selection::{first_outside, is_outside};
 use super::distance::{
     distances_from_nan, is_too_far_apart, planar_against_one_values, planar_pairwise_values,
 };
-use super::Bounds;
-use crate::OnRowError;
+use super::{AreaMetric, Bounds, DistanceMetric, LengthMetric};
+use crate::{BaseMetric, OnRowError, Planar};
 
 /// [pairwise](super::pairwise) with [Planar],
 /// failing every row with a point outside `region`, or with points more than `max_separation` apart.
@@ -138,52 +139,116 @@ fn pair_check_failure(
     }
 }
 
-/// Fails every row of `measured` with a vertex outside `region`,
-/// checking the coordinates directly, whatever measured them.
-/// A row that fails goes to `on_row_error`, and [OnRowError::Raise] returns the first vertex outside.
-/// A row that is already null is not checked.
-///
-/// `row_vertices` gives the vertices of each row in `coords`, which must all lie within `chunk_vertices`.
-pub fn fail_rows_outside(
-    measured: PrimitiveArray<f64>,
-    coords: &ValidCoords,
-    chunk_vertices: Range<usize>,
-    row_vertices: impl Fn(usize) -> Range<usize>,
-    region: Bounds,
-    on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, Outside> {
-    let first_outside_of = |vertices: Range<usize>| {
-        first_outside(
-            &region,
-            &coords.x()[vertices.clone()],
-            &coords.y()[vertices],
-        )
-    };
-    // One pass over the whole chunk first, so that a chunk that passes is never gone through row by row.
-    // It also takes in the vertices under null rows, which are only skipped below.
-    if first_outside_of(chunk_vertices).is_none() {
-        return Ok(measured);
-    }
-    let mut failed = Vec::new();
-    for i in (0..measured.len()).filter(|&i| measured.is_valid(i)) {
-        if let Some((x, y)) = first_outside_of(row_vertices(i)) {
-            if on_row_error == OnRowError::Raise {
-                return Err(Outside::Coordinate(x, y));
-            }
-            failed.push(i);
-        }
-    }
-    let validity = combine_validities_and(
-        measured.validity(),
-        succeeded(measured.len(), &failed).as_ref(),
-    );
-    Ok(measured.with_validity(validity))
-}
-
 /// What a row failed the check on.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Outside {
     Coordinate(f64, f64),
     /// Two points further apart than the maximum separation, although both lie within the region.
     Pair((f64, f64), (f64, f64)),
+}
+
+/// [Planar], which also checks the coordinates of every row it measures against a region,
+/// noting the rows with a vertex outside it.
+/// The coordinates are checked directly, however the row is measured,
+/// so a ring too short to enclose anything is checked too.
+///
+/// Only [measure](Self::measure) makes one, so that it starts without a row noted.
+pub struct CheckedPlanar {
+    region: Bounds,
+    rows_outside: RefCell<Vec<usize>>,
+    first_outside: Cell<Option<(f64, f64)>>,
+}
+
+impl CheckedPlanar {
+    /// What `measure` measures with a new [CheckedPlanar],
+    /// failing every row in which it found a vertex outside `region`.
+    /// A row that fails goes to `on_row_error`, and [OnRowError::Raise] returns the first vertex outside.
+    pub fn measure<E>(
+        region: Bounds,
+        on_row_error: OnRowError,
+        measure: impl FnOnce(&Self) -> Result<PrimitiveArray<f64>, E>,
+    ) -> Result<Result<PrimitiveArray<f64>, Outside>, E> {
+        let metric = Self {
+            region,
+            rows_outside: RefCell::default(),
+            first_outside: Cell::new(None),
+        };
+        let measured = measure(&metric)?;
+        if let (OnRowError::Raise, Some((x, y))) = (on_row_error, metric.first_outside.get()) {
+            return Ok(Err(Outside::Coordinate(x, y)));
+        }
+        let failed = metric.rows_outside.into_inner();
+        let validity = combine_validities_and(
+            measured.validity(),
+            succeeded(measured.len(), &failed).as_ref(),
+        );
+        Ok(Ok(measured.with_validity(validity)))
+    }
+
+    #[inline(always)]
+    fn note_row_if_outside(&self, row: usize, coords: &ValidCoords, vertices: Range<usize>) {
+        let (x, y) = (&coords.x()[vertices.clone()], &coords.y()[vertices]);
+        if let Some(position) = first_outside(&self.region, x, y) {
+            self.note_row_outside(row, position);
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn note_row_outside(&self, row: usize, position: (f64, f64)) {
+        self.rows_outside.borrow_mut().push(row);
+        if self.first_outside.get().is_none() {
+            self.first_outside.set(Some(position));
+        }
+    }
+}
+
+impl BaseMetric for CheckedPlanar {}
+
+impl DistanceMetric for CheckedPlanar {
+    type Vertex = [f64; 3];
+    type Error = Infallible;
+    const MEASURES_NULL_SLOTS: bool = true;
+
+    #[inline(always)]
+    fn vertex(&self, position: [f64; 3]) -> Result<[f64; 3], Infallible> {
+        Planar.vertex(position)
+    }
+
+    #[inline(always)]
+    fn segment<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> f64 {
+        Planar.segment::<Z>(a, b)
+    }
+}
+
+impl LengthMetric for CheckedPlanar {
+    #[inline(always)]
+    fn check_row(&self, row: usize, coords: &ValidCoords, vertices: Range<usize>) {
+        self.note_row_if_outside(row, coords, vertices);
+    }
+}
+
+impl AreaMetric for CheckedPlanar {
+    type Error = Infallible;
+    type Chunk = ();
+    const CHECKS_COORDS_EARLY: bool = false;
+
+    fn prepare_chunk(&self, _coords: &ValidCoords, _vertices: Range<usize>) {}
+
+    #[inline(always)]
+    fn check_row(
+        &self,
+        _chunk: &(),
+        row: usize,
+        coords: &ValidCoords,
+        vertices: Range<usize>,
+    ) -> Result<(), Infallible> {
+        self.note_row_if_outside(row, coords, vertices);
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn ring_area(&self, chunk: &(), ring: &ScalarLineString) -> f64 {
+        Planar.ring_area(chunk, ring)
+    }
 }

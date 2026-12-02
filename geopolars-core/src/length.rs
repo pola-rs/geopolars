@@ -1,9 +1,6 @@
 use std::fmt::Display;
 
-use geopolars_compute::native::{
-    fail_rows_outside, line_string_lengths, multi_line_string_lengths, Bounds, LengthMetric,
-    Outside,
-};
+use geopolars_compute::native::{line_string_lengths, multi_line_string_lengths, LengthMetric};
 use geopolars_compute::{with_const_flags, OnRowError};
 use geopolars_views::{downcast, LineStringArray, MultiLineStringArray};
 use polars_arrow::array::{Array, PrimitiveArray};
@@ -40,41 +37,4 @@ pub fn lengths(
         }
     }
     .map_err(|e| polars_err!(ComputeError: "{e}"))
-}
-
-/// Fails every row of `measured`, the lengths of `chunk`, with a vertex outside `region`,
-/// as [fail_rows_outside] does.
-/// The inner error is the first vertex outside, with [OnRowError::Raise].
-pub fn fail_lines_outside(
-    chunk: &dyn Array,
-    kind: LineKind,
-    measured: PrimitiveArray<f64>,
-    region: Bounds,
-    on_row_error: OnRowError,
-) -> PolarsResult<Result<PrimitiveArray<f64>, Outside>> {
-    let failed = match kind {
-        LineKind::LineString => {
-            let array = LineStringArray::new(downcast(chunk, "a list of coordinates")?)?;
-            fail_rows_outside(
-                measured,
-                &array.coords,
-                array.rows_vertices(0..array.rows.len()),
-                |i| array.row_vertices(i),
-                region,
-                on_row_error,
-            )
-        }
-        LineKind::MultiLineString => {
-            let array = MultiLineStringArray::new(downcast(chunk, "a list of linestrings")?)?;
-            fail_rows_outside(
-                measured,
-                &array.coords,
-                array.rows_vertices(0..array.rows.len()),
-                |i| array.row_vertices(i),
-                region,
-                on_row_error,
-            )
-        }
-    };
-    Ok(failed)
 }

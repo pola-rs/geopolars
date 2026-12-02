@@ -13,7 +13,9 @@
 //! Every function here is generic over `IGNORE_NAN`.
 //! If `IGNORE_NAN=true`, a vertex with a NaN is skipped, so the line runs on to the next one.
 
-use geopolars_views::{LineStringArray, List, MultiLineStringArray, ScalarLineString};
+use std::ops::Range;
+
+use geopolars_views::{LineStringArray, List, MultiLineStringArray, ScalarLineString, ValidCoords};
 use polars_arrow::array::PrimitiveArray;
 
 use super::DistanceMetric;
@@ -21,7 +23,11 @@ use crate::per_row::{per_row, per_row_or_null};
 use crate::{GeodesicMetric, OnRowError, Planar};
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
-pub trait LengthMetric: DistanceMetric {}
+pub trait LengthMetric: DistanceMetric {
+    /// Looks at the vertices of row `row`, which lie within `vertices` of `coords`, just before it is measured.
+    #[inline(always)]
+    fn check_row(&self, _row: usize, _coords: &ValidCoords, _vertices: Range<usize>) {}
+}
 
 impl LengthMetric for Planar {}
 
@@ -58,6 +64,7 @@ pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetri
     on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
     lengths_per_row(&array.rows, on_row_error, |i| {
+        metric.check_row(i, &array.coords, array.row_vertices(i));
         line_length::<Z, IGNORE_NAN, _>(metric, &array.get(i))
     })
 }
@@ -69,6 +76,7 @@ pub fn multi_line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: Lengt
     on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
     lengths_per_row(&array.rows, on_row_error, |i| {
+        metric.check_row(i, &array.coords, array.row_vertices(i));
         array
             .get(i)
             .line_strings()

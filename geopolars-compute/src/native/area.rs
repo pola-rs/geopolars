@@ -31,11 +31,12 @@ pub trait AreaMetric: BaseMetric {
     const CHECKS_COORDS_EARLY: bool;
     /// Prepares measuring the rings whose vertices lie within `vertices` of `coords`.
     fn prepare_chunk(&self, coords: &ValidCoords, vertices: Range<usize>) -> Self::Chunk;
-    /// Fails a row that cannot be measured, before its rings are.
+    /// Fails row `row` if it cannot be measured, or notes it, before its rings are.
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk) over `coords`.
     fn check_row(
         &self,
         chunk: &Self::Chunk,
+        row: usize,
         coords: &ValidCoords,
         vertices: Range<usize>,
     ) -> Result<(), Self::Error>;
@@ -56,6 +57,7 @@ impl AreaMetric for Planar {
     fn check_row(
         &self,
         _chunk: &(),
+        _row: usize,
         _coords: &ValidCoords,
         _vertices: Range<usize>,
     ) -> Result<(), Infallible> {
@@ -222,7 +224,7 @@ fn areas_with<M: AreaMetric<Error: Into<GeoComputeError>>>(
             ) {
                 return instead;
             }
-            metric.check_row(&chunk, coords, vertices).map_err(Into::into)?;
+            metric.check_row(&chunk, i, coords, vertices).map_err(Into::into)?;
             Ok(Some(row_area(&chunk, i)))
         })
     )
