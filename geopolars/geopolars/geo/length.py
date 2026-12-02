@@ -88,8 +88,8 @@ def length(
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
     `"planar"` and `"geodesic"` measure every segment with the formula `distance` uses for two points.
-    Unlike `distance`, `distortion` does not limit how long a segment is:
-    on the plane, a segment is the straight edge between its vertices,
+    As in `distance`, `distortion` does not limit how long a segment is.
+    On the plane, a segment is the straight edge between its vertices,
     which stays within the region that `distortion` checks them against.
 
     {distance_method_default}
