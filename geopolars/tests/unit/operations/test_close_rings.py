@@ -162,7 +162,9 @@ def test_ends_differing_in_z_are_appended_or_snapped(
 
 @pytest.mark.parametrize("snap_z", [False, True])
 def test_ends_with_nan_z_are_closed(snap_z: bool) -> None:
-    ring = _closed(_vertices("xyz", (0, 0, math.nan), (4, 0, math.nan), (4, 4, math.nan)))
+    ring = _closed(
+        _vertices("xyz", (0, 0, math.nan), (4, 0, math.nan), (4, 4, math.nan))
+    )
     df = _column(PolygonXYZ(), 2, [ring], axes="xyz")
 
     [[closed]] = _storage(df, geo.close_rings("geometry", snap_z=snap_z))
