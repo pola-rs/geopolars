@@ -16,7 +16,7 @@ import geopolars as gpl
 from geopolars import geo
 from geopolars._typing import DistanceMethod, Distortion
 from geopolars.datatypes import PointType, PointXY
-from tests.unit.conftest import XY, Dimension
+from tests.unit.conftest import EQUATORIAL_MERCATOR_WKT2, XY, Dimension
 
 WGS84 = "EPSG:4326"
 
@@ -267,15 +267,55 @@ def test_checked_measures_a_crs_made_for_measuring_on_the_plane() -> None:
     assert _distances(rd) != _distances(rd, "geodesic")
 
 
-def test_checked_refuses_web_mercator() -> None:
-    """Planar, these would be 1.6 times too far apart at 52°N."""
-    amsterdam, utrecht = (4.9041, 52.3676), (5.1214, 52.0907)
-    mercator = _pairs([amsterdam], [utrecht], crs="EPSG:4326").select(
+@pytest.mark.parametrize(
+    ("crs", "a", "b"),
+    [
+        # Planar, these would be 1.6 times too far apart at 52°N.
+        ("EPSG:3857", (4.9041, 52.3676), (5.1214, 52.0907)),
+        ("EPSG:3395", (4.9041, 52.3676), (5.1214, 52.0907)),
+        # Accurate only in a ring around 71°S.
+        ("EPSG:3031", (90.0, -71.0), (90.5, -71.0)),
+        # Accurate only near its two standard parallels.
+        ("EPSG:5070", (-100.0, 40.0), (-99.5, 40.0)),
+        ("ESRI:54008", (0.0, 0.0), (0.01, 0.0)),
+        # Equal-area, so `area` measures it on the plane, but distances only near its centre.
+        ("EPSG:3035", (10.0, 52.0), (10.5, 52.0)),
+    ],
+    ids=[
+        "web-mercator",
+        "world-mercator",
+        "polar",
+        "conus-albers",
+        "sinusoidal",
+        "laea-europe",
+    ],
+)
+def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_area_of_use_accurate(
+    crs: str, a: tuple[float, float], b: tuple[float, float]
+) -> None:
+    df = _pairs([a], [b], crs=WGS84).select(geo.to_crs(pl.all(), crs))
+
+    assert _distances(df) == _distances(df, "geodesic")
+    assert _distances(df, "auto", "null") == _distances(df, "geodesic")
+
+
+def test_auto_ignoring_distortion_measures_any_projected_crs_on_the_plane() -> None:
+    mercator = _pairs([(4.9041, 52.3676)], [(5.1214, 52.0907)], crs=WGS84).select(
         geo.to_crs(pl.all(), "EPSG:3857")
     )
 
-    with pytest.raises(ComputeError, match="by more than 0.4% everywhere"):
-        _distances(mercator)
+    assert _distances(mercator, "auto", "ignore") == _distances(mercator, "planar")
+    assert _distances(mercator, "auto", "ignore") != _distances(mercator, "geodesic")
+
+
+@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
+def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) -> None:
+    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
+    df = _pairs(
+        [(2_500_000.0, 5_000_000.0)], [(500_000.0, 5_000_000.0)], crs="EPSG:32631"
+    )
+
+    assert _distances(df, "planar", distortion) == [2_000_000.0]
 
 
 @pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
@@ -353,7 +393,7 @@ def test_checked_names_the_first_point_outside_the_region(
         _distances(df)
 
 
-_WORLD_MERCATOR = "EPSG:3395"
+_EQUATORIAL_MERCATOR = EQUATORIAL_MERCATOR_WKT2
 
 
 @pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
@@ -365,7 +405,7 @@ def test_checked_refuses_points_on_either_side_of_the_antimeridian(
     341° apart on the plane but only about 19° apart across the antimeridian."""
     west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
     a = [west, None] if with_null else [west]
-    df = _pairs(a, [east] * len(a), crs=_WORLD_MERCATOR)
+    df = _pairs(a, [east] * len(a), crs=_EQUATORIAL_MERCATOR)
     other = df["b"].head(1) if against_one else "b"
 
     def by(distance_method: DistanceMethod) -> list[float | None]:
@@ -382,23 +422,25 @@ def test_ignoring_distortion_measures_points_on_either_side_of_the_antimeridian(
     None
 ):
     """As above, but straight across the plane."""
-    df = _pairs([(-19_000_000.0, 0.0)], [(19_000_000.0, 0.0)], crs=_WORLD_MERCATOR)
+    df = _pairs([(-19_000_000.0, 0.0)], [(19_000_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
 
     assert _distances(df, "auto", "ignore") == [38_000_000.0]
 
 
-def test_planar_checks_points_too_far_apart_by_default() -> None:
-    df = _pairs([(-19_000_000.0, 0.0)], [(19_000_000.0, 0.0)], crs=_WORLD_MERCATOR)
+@pytest.mark.parametrize("distortion", ["error", "null"])
+def test_planar_does_not_check_points_too_far_apart(distortion: Distortion) -> None:
+    df = _pairs([(-19_000_000.0, 0.0)], [(19_000_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
 
-    with pytest.raises(ComputeError, match="lie too far apart"):
-        _distances(df, "planar")
+    assert _distances(df, "planar", distortion) == [38_000_000.0]
 
 
 def test_checked_refuses_points_whose_geodesic_leaves_the_band() -> None:
     """At about 4.5°N in World Mercator, inside its region, but 170° apart:
     the geodesic between them bends far north of the band, so the plane is about 2% off."""
     df = _pairs(
-        [(-9_500_000.0, 500_000.0)], [(9_500_000.0, 500_000.0)], crs=_WORLD_MERCATOR
+        [(-9_500_000.0, 500_000.0)],
+        [(9_500_000.0, 500_000.0)],
+        crs=_EQUATORIAL_MERCATOR,
     )
 
     with pytest.raises(ComputeError, match="lie too far apart"):
@@ -412,7 +454,7 @@ def test_checked_measures_points_far_apart_along_the_equator_of_world_mercator(
     """On the equator, World Mercator keeps distances exactly, and the equator is itself a geodesic.
     Before the points were held to 0.4%, a pair on the edge of the band left no room to stray,
     which refused any two points further apart than about 37 km."""
-    df = _pairs([(0.0, 0.0)], [(km * 1_000.0, 0.0)], crs=_WORLD_MERCATOR)
+    df = _pairs([(0.0, 0.0)], [(km * 1_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
 
     assert _distances(df) == _distances(df, "planar") == [km * 1_000.0]
     assert _distances(df, "geodesic") == pytest.approx([km * 1_000.0], rel=1e-9)
@@ -421,7 +463,7 @@ def test_checked_measures_points_far_apart_along_the_equator_of_world_mercator(
 def test_checked_holds_points_to_less_than_lines() -> None:
     """At about 5.4°N, World Mercator stretches lengths by 0.45%:
     within 0.5% for a line, but not within the 0.4% that leaves a distance room to stray."""
-    df = _pairs([(0.0, 600_000.0)], [(1_000.0, 600_000.0)], crs=_WORLD_MERCATOR)
+    df = _pairs([(0.0, 600_000.0)], [(1_000.0, 600_000.0)], crs=_EQUATORIAL_MERCATOR)
 
     with pytest.raises(
         ComputeError, match=r"\(0, 600000\) lies outside the region where .* distances"
@@ -460,7 +502,7 @@ def test_checked_nulls_only_the_row_with_a_point_outside_the_region(
 
 def test_checked_nulls_only_the_row_with_points_too_far_apart() -> None:
     west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
-    df = _pairs([west, (0.0, 0.0)], [east, (1_000.0, 0.0)], crs=_WORLD_MERCATOR)
+    df = _pairs([west, (0.0, 0.0)], [east, (1_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
 
     assert _distances_or_null(df) == [None, 1_000.0]
 
@@ -500,7 +542,7 @@ def test_distortion_null_nulls_only_the_row_with_a_point_outside_the_region(
 
 def test_distortion_null_nulls_only_the_row_with_points_too_far_apart() -> None:
     west, east = (-19_000_000.0, 0.0), (19_000_000.0, 0.0)
-    df = _pairs([west, (0.0, 0.0)], [east, (1_000.0, 0.0)], crs=_WORLD_MERCATOR)
+    df = _pairs([west, (0.0, 0.0)], [east, (1_000.0, 0.0)], crs=_EQUATORIAL_MERCATOR)
 
     assert _distances_nulling_distortion(df) == [None, 1_000.0]
 
@@ -531,7 +573,11 @@ def test_checked_measures_a_chunk_without_a_point_outside_the_region_as_usual() 
 def test_checked_lets_an_infinite_point_through(against_one: bool) -> None:
     """As a NaN, an infinite coordinate is not outside the region, so it comes out in the distance."""
     near = (500_000.0, 5_000_000.0)
-    df = _pairs([(math.inf, 5_000_000.0), (500_000.0, 5_100_000.0)], [near] * 2, crs="EPSG:32631")
+    df = _pairs(
+        [(math.inf, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        [near] * 2,
+        crs="EPSG:32631",
+    )
     other = df["b"].head(1) if against_one else "b"
 
     out = df.select(geo.distance("a", other))
@@ -557,7 +603,9 @@ def test_checked_does_not_hold_an_infinite_point_too_far_apart(
 ) -> None:
     """World Mercator limits how far apart two points may lie, unlike a UTM zone."""
     df = _pairs(
-        [(0.0, 0.0), (0.0, 0.0)], [(math.inf, 0.0), (1_000.0, 0.0)], crs=_WORLD_MERCATOR
+        [(0.0, 0.0), (0.0, 0.0)],
+        [(math.inf, 0.0), (1_000.0, 0.0)],
+        crs=_EQUATORIAL_MERCATOR,
     )
     other = df["b"].head(1) if against_one else "b"
 
@@ -600,10 +648,11 @@ def test_metadata_without_a_crs_is_still_planar() -> None:
     assert _distances(df) == [5.0]
 
 
-def test_unchecked_planar_ignores_the_crs() -> None:
+@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
+def test_planar_ignores_the_crs(distortion: Distortion) -> None:
     df = _pairs([(0.0, 0.0)], [(3.0, 4.0)], crs=WGS84)
 
-    assert _distances(df, "planar", "ignore") == [5.0]
+    assert _distances(df, "planar", distortion) == [5.0]
 
 
 def test_geodesic_without_a_crs_is_refused() -> None:

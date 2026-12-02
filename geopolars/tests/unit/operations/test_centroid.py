@@ -1282,44 +1282,47 @@ def test_auto_measures_planar_unchecked_in_a_projected_crs(kind: str) -> None:
 
 
 @pytest.mark.parametrize("distortion", ["error", "null"])
-@pytest.mark.parametrize("distance_method", ["auto", "planar"])
 @pytest.mark.parametrize("kind", ["line", "polygon"])
 def test_checking_is_refused_where_it_would_check_the_coordinates(
-    kind: str, distance_method: DistanceMethod, distortion: Distortion
+    kind: str, distortion: Distortion
 ) -> None:
     df = _sample_in_crs(kind, _UTM_31N)
 
     with pytest.raises(NotImplementedError, match="centroid cannot check that yet"):
-        _centroid_by(df, distance_method, distortion)
+        _centroid_by(df, "auto", distortion)
 
 
 @pytest.mark.parametrize(
     "crs",
-    ["EPSG:3857", "+proj=merc +lon_0=10 +type=crs"],
-    ids=["distorted-everywhere", "no-area-of-use"],
+    ["EPSG:3857", "EPSG:3031", "+proj=merc +lon_0=10 +type=crs"],
+    ids=["distorted-everywhere", "polar", "no-area-of-use"],
 )
 @pytest.mark.parametrize("kind", ["line", "polygon"])
 @pytest.mark.parametrize("distortion", ["error", "null"])
-def test_checking_is_refused_in_a_crs_it_refuses_the_plane_of(
+def test_checking_is_refused_where_auto_measures_along_the_ellipsoid(
     kind: str, crs: str, distortion: Distortion
 ) -> None:
-    """Where `length` and `area` would raise a `ComputeError` instead,
-    which suggests `"geodesic"`, which centroid refuses too."""
+    """Where `length` and `area` would measure along the ellipsoid instead,
+    as the CRS keeps too little of its area of use accurate on its plane."""
     df = _sample_in_crs(kind, crs)
 
     with pytest.raises(
         NotImplementedError,
-        match=rf'`distortion="{distortion}"` refuses to measure on the plane of the CRS of .*'
-        r" but centroid cannot measure geodesically yet",
+        match=r'`distance_method="auto"` measures .* geodesically, as `(length|area)` would,'
+        " but centroid cannot measure geodesically yet",
     ):
         _centroid_by(df, "auto", distortion)
 
 
-def test_checking_planar_is_refused_in_a_geographic_crs() -> None:
-    df = _sample_in_crs("polygon", _WGS84)
+@pytest.mark.parametrize("crs", [_UTM_31N, _WGS84])
+@pytest.mark.parametrize("distortion", ["error", "null"])
+@pytest.mark.parametrize("kind", ["line", "polygon"])
+def test_planar_checks_nothing_whatever_distortion_says(
+    kind: str, distortion: Distortion, crs: str
+) -> None:
+    df = _sample_in_crs(kind, crs)
 
-    with pytest.raises(NotImplementedError, match="refuses to measure on the plane"):
-        _centroid_by(df, "planar", "error")
+    assert _centroid_by(df, "planar", distortion) == _centroid_by(df, "planar")
 
 
 def test_checking_measures_a_polygon_planar_in_an_equal_area_crs() -> None:
@@ -1360,4 +1363,6 @@ def test_the_namespace_forwards_distortion() -> None:
     df = _sample_in_crs("polygon", _UTM_31N)
 
     with pytest.raises(NotImplementedError, match="centroid cannot check that yet"):
-        df.select(pl.col("polygon").geo.centroid(distortion="null"))
+        df.select(
+            pl.col("polygon").geo.centroid(distance_method="auto", distortion="null")
+        )

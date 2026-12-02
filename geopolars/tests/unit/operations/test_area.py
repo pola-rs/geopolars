@@ -803,13 +803,11 @@ def test_checked_refuses_a_polygon_outside_the_region() -> None:
         _areas(geo.area, df)
 
 
-def test_planar_checks_the_region_by_default() -> None:
+@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
+def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) -> None:
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
 
-    with pytest.raises(ComputeError, match="lies outside the region"):
-        _areas(_area_by("planar"), df)
-
-    assert _areas(_area_by("planar", distortion="ignore"), df) == [16.0]
+    assert _areas(_area_by("planar", distortion=distortion), df) == [16.0]
 
 
 def test_checked_names_the_first_polygon_outside_the_region() -> None:
@@ -886,11 +884,27 @@ def test_checked_ignores_the_bounds_by_default() -> None:
         _areas(area, df)
 
 
-def test_checked_refuses_web_mercator() -> None:
-    df = _rings([_utm_square()], crs="EPSG:3857")
+@pytest.mark.parametrize("distortion", ["error", "null"])
+@pytest.mark.parametrize(
+    "crs",
+    [
+        # Stretches areas by at least 1.3%, even on the equator.
+        "EPSG:3857",
+        # Accurate only in a ring around 71°S.
+        "EPSG:3031",
+        # Accurate only near its two standard parallels.
+        "EPSG:3034",
+    ],
+    ids=["web-mercator", "polar", "lambert-conic-europe"],
+)
+def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_area_of_use_accurate(
+    crs: str, distortion: Distortion
+) -> None:
+    df = _rings([_utm_square()], crs=crs)
+    auto = partial(geo.area, distortion=distortion)
 
-    with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
-        _areas(geo.area, df)
+    assert _areas(auto, df) == _areas(_area_by("geodesic"), df)
+    assert _areas(auto, df) != _areas(_area_by("planar"), df)
 
 
 def test_distortion_null_nulls_only_the_polygon_outside_the_region() -> None:
@@ -912,13 +926,6 @@ def test_distortion_null_leaves_other_row_errors_to_on_row_error() -> None:
 
     with pytest.raises(ComputeError, match="lies outside the bounds"):
         _areas(area, df)
-
-
-def test_distortion_null_still_refuses_web_mercator() -> None:
-    df = _rings([_utm_square()], crs="EPSG:3857")
-
-    with pytest.raises(ComputeError, match='`distortion="null"` refuses'):
-        _areas(partial(geo.area, distortion="null"), df)
 
 
 def test_checked_suggests_distortion_null() -> None:

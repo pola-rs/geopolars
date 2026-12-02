@@ -116,8 +116,8 @@ fn crs_bounds(
 }
 
 /// What [resolve_distance_method] gives Python:
-/// where to measure by its name, the region to check against, and why the check refuses the CRS.
-type ResolvedForPython = (&'static str, Option<[f64; 4]>, Option<String>);
+/// where to measure by its name, and the region to check against.
+type ResolvedForPython = (&'static str, Option<[f64; 4]>);
 
 /// See `GeoArrowType._resolve_distance_method`.
 #[pyfunction]
@@ -129,7 +129,7 @@ fn resolve_distance_method(
     distortion: &str,
     measuring: &str,
 ) -> PyResult<ResolvedForPython> {
-    use expr::distance::{DistanceMethod, Distortion, MeasureOn, Resolved};
+    use expr::distance::{DistanceMethod, Distortion, MeasureOn};
 
     let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
@@ -163,15 +163,14 @@ fn resolve_distance_method(
             )))
         }
     };
-    let resolved =
+    let (on, region) =
         expr::distance::resolve_distance_method(method, distortion, &metadata, measuring)
             .map_err(|e| polars_exception(py, e))?;
-    Ok(match resolved {
-        Resolved::Method(MeasureOn::Planar, region) => ("planar", region, None),
-        Resolved::Method(MeasureOn::Geodesic, _) => ("geodesic", None, None),
-        // Only measuring on the plane is ever refused.
-        Resolved::Refused(why) => ("planar", None, Some(why)),
-    })
+    let on = match on {
+        MeasureOn::Planar => "planar",
+        MeasureOn::Geodesic => "geodesic",
+    };
+    Ok((on, region))
 }
 
 /// `err` as the matching exception of the host `polars` package,

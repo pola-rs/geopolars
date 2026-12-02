@@ -132,18 +132,22 @@ Whether a measurement on the plane is checked for accuracy is up to `distortion`
 For more information on the difference between the options,
 see `docs/source/geo/concepts/crs.md`.
 
-- `distance_method="planar"` looks at the coordinate data as-is.
+- `distance_method="planar"` looks at the coordinate data as-is, whatever the CRS.
+  It never checks or refuses a CRS.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
-  but otherwise you might end up with distances in degrees.
+  but in longitude/latitude you end up with distances in degrees.
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
-- `distance_method="auto"` (default) picks one of the two from the CRS:
-  `"planar"` for a geometry without a CRS or in a projected CRS,
-  and `"geodesic"` for any other.
+- `distance_method="auto"` (default) picks one of the two from the CRS.
+  It picks `"planar"` for a geometry without a CRS,
+  and for a projected CRS that keeps at least half of its area of use accurate (see `distortion` below),
+  such as a UTM zone or a national grid.
+  It picks `"geodesic"` for any other CRS.
+  With `distortion="ignore"`, it picks `"planar"` for every projected CRS.
 
 A CRS that is not defined on longitude/latitude, such as a geocentric one,
 has no ellipsoid to measure along, and does not lie on a map plane either.
 It is therefore refused at plan time,
-unless asked for with `distance_method="planar", distortion="ignore"`.
+unless asked for with `distance_method="planar"`.
 
 .. _arg-distortion:
 
@@ -151,14 +155,15 @@ unless asked for with `distance_method="planar", distortion="ignore"`.
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that *measure* a distance or an area, next to `distance_method`.
-This chooses whether a measurement on the plane is checked to be within 0.5% of the ellipsoid,
+This chooses whether `distance_method="auto"` checks a measurement on the plane to be within 0.5% of the ellipsoid,
 and what happens to a row where it is not.
-It has no effect on a measurement along the ellipsoid,
+It has no effect with `distance_method="planar"` or `"geodesic"`,
 nor on a geometry without a CRS, which has nothing to check against.
 
 - `distortion="error"` (default) fails a row where the plane is not accurate, and `on_row_error` handles it.
 - `distortion="null"` makes such a row null, whatever `on_row_error` says.
-- `distortion="ignore"` skips the check, and measures on the plane wherever the data lies.
+- `distortion="ignore"` skips the check, and has `"auto"` measure every projected CRS on the plane,
+  wherever the data lies.
 
 A projected CRS is only accurate on its plane in part of the world.
 While the plan is built, `"error"` and `"null"` look up that part:
@@ -179,7 +184,8 @@ or even run the other way round the world, across the antimeridian.
 To leave the geodesic room to stray, `distance` looks up its rectangle with 0.4% instead of 0.5%.
 How close the points have to be is worked out once for each CRS, from pairs across that rectangle:
 a UTM zone or a national grid has no limit,
-and World Mercator only refuses points far enough apart for the geodesic to leave its band,
+and a Mercator CRS whose area of use only spans a band around the equator
+only refuses points far enough apart for the geodesic to leave that band,
 such as points on either side of the antimeridian.
 `length` and `area` need no such check,
 as they measure along the straight edges on the plane.
@@ -192,22 +198,25 @@ With `"null"`, only that row is null.
 
 CRSes made for measuring keep lengths within 0.5% across their whole area of use,
 such as a UTM zone (within 0.1%) or EPSG:28992 (within about 0.02%).
-World Mercator (EPSG:3395) only keeps them within about 5.7° of the equator.
+`distance_method="auto"` only measures a projected CRS on the plane
+when it keeps at least half of its area of use within the tolerance.
+CRSes made for measuring easily pass that, with more than 80% even for a wide one such as Lambert-93.
+In every other projected CRS, the check would fail most of the data,
+so `"auto"` measures it along the ellipsoid instead.
+World Mercator (EPSG:3395), for one, only keeps lengths within about 5.7° of the equator.
 Web Mercator (EPSG:3857) keeps them nowhere,
 as it stretches distances north-south by 0.67% even on the equator.
+A polar or conic CRS keeps them in a ring or band along the parallels,
+of which a rectangle holds only a small part.
 An equal-area CRS keeps areas everywhere,
-so an area-like measurement in one is never checked.
+so `"auto"` measures an area in one on the plane, unchecked.
 
 A CRS written without an area of use, as in WKT1 or a PROJ string,
 takes one as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
 Some have none to take, such as `+proj=merc +lon_0=10` or a projection made for the data at hand.
-`"error"` and `"null"` refuse such a CRS at plan time.
-They also refuse a CRS that is not accurate anywhere in its area of use, such as Web Mercator.
-A CRS that is not projected, such as longitude/latitude, has its plane in degrees.
-`distance_method="auto"` therefore measures it along the ellipsoid,
-and `"error"` and `"null"` refuse `distance_method="planar"` in it.
-Pass `distance_method="geodesic"` for a CRS they refuse,
-or `distortion="ignore"` if you know the plane is accurate enough where your data lies.
+As there is nothing to check the plane of such a CRS against, `"auto"` measures it along the ellipsoid.
+It does the same for a CRS that is not projected, such as longitude/latitude, whose plane is in degrees.
+Pass `distance_method="planar"` if you know the plane is accurate enough where your data lies.
 
 .. _arg-allow_geographic:
 
@@ -241,7 +250,7 @@ A NaN or infinite `x` or `y` never lies outside the bounds, so neither does an e
 They are caught by `early_coord_check` instead, if the expression uses it (and it is enabled).
 
 - `on_out_of_bounds="auto"` (default) is `"error"` when measuring geodesic,
-  and `"ignore"` when measuring on the plane, as `"auto"` does in a projected CRS.
+  and `"ignore"` when measuring on the plane.
   `"ignore"` does not ask PROJ for any bounds.
 - `on_out_of_bounds="error"` fails the row, and `on_row_error` handles it.
 - `on_out_of_bounds="null"` makes the row null, whatever `on_row_error` says.

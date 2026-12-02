@@ -6,8 +6,6 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Literal
 
-from polars.exceptions import ComputeError
-
 if TYPE_CHECKING:
     from geopolars._typing import DistanceMethod, Distortion
     from geopolars.datatypes import GeoArrowType
@@ -24,11 +22,6 @@ def _resolve_distance_method(
     measuring: Measuring,
 ) -> tuple[MeasureOn, Bounds | None]:
     """Where the kernel measures `geometry`, and the region it checks against, if it checks.
-    Decided in Rust, which also words the error for a CRS `distortion` refuses.
+    Decided in Rust.
     """
-    method, region, refused = geometry._resolve_distance_method(
-        distance_method, distortion, measuring
-    )
-    if refused is not None:
-        raise ComputeError(refused)
-    return method, region
+    return geometry._resolve_distance_method(distance_method, distortion, measuring)

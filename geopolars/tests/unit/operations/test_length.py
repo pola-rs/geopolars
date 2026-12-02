@@ -26,6 +26,7 @@ from geopolars.datatypes import (
 )
 from tests.unit.conftest import (
     BNG_WKT1_TOWGS84,
+    EQUATORIAL_MERCATOR_WKT2,
     LAEA_EUROPE_WKT1_GDAL,
     XY,
     Dimension,
@@ -504,32 +505,29 @@ def test_checked_measures_a_crs_made_for_measuring_on_the_plane(
     assert _lengths(df) != _lengths(df, "geodesic")
 
 
-_DISTORTED_EVERYWHERE = "by more than 0.5% everywhere"
-_OUTSIDE_THE_REGION = "lies outside the region"
-
-
 @pytest.mark.parametrize(
-    ("crs", "error"),
+    "crs",
     [
         # Web Mercator stretches north-south by 0.67% even on the equator,
         # so it distorts lengths everywhere.
-        ("EPSG:3857", _DISTORTED_EVERYWHERE),
+        "EPSG:3857",
         # Mollweide keeps areas, but not distances.
-        ("ESRI:54009", _OUTSIDE_THE_REGION),
+        "ESRI:54009",
         # Conus Albers, about 1.4% off at the edges of its area of use, well outside the tolerance.
-        ("EPSG:5070", _OUTSIDE_THE_REGION),
+        "EPSG:5070",
         # Mercator with heights, whose area of use PROJ only knows from its horizontal part.
-        ("EPSG:3857+5773", _DISTORTED_EVERYWHERE),
+        "EPSG:3857+5773",
         # PROJ only knows the area of use of these from the database
         # (EPSG:3857, World Mercator EPSG:3395, and EPSG:3035).
-        # Without it, they would be refused as having none.
-        (WEB_MERCATOR_WKT1_GDAL, _DISTORTED_EVERYWHERE),
-        (WEB_MERCATOR_WKT1_ESRI, _DISTORTED_EVERYWHERE),
-        ("+proj=merc +type=crs", _OUTSIDE_THE_REGION),
-        (LAEA_EUROPE_WKT1_GDAL, _OUTSIDE_THE_REGION),
+        WEB_MERCATOR_WKT1_GDAL,
+        WEB_MERCATOR_WKT1_ESRI,
+        "+proj=merc +type=crs",
+        LAEA_EUROPE_WKT1_GDAL,
         # Monte Mario (Rome) / Italy zone 1 puts its central meridian 9° east of Rome (21.45°E),
         # so the west of its area of use is stretched by over 1.5%.
-        ("EPSG:26591", _DISTORTED_EVERYWHERE),
+        "EPSG:26591",
+        # Accurate only in a ring around 71°S.
+        "EPSG:3031",
     ],
     ids=[
         "mercator",
@@ -541,22 +539,25 @@ _OUTSIDE_THE_REGION = "lies outside the region"
         "mercator-proj-string",
         "laea-europe-wkt1-gdal",
         "monte-mario-italy-1",
+        "polar",
     ],
 )
-def test_checked_refuses_a_line_where_the_crs_stretches_distances(
-    crs: str, error: str
+def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_area_of_use_accurate(
+    crs: str,
 ) -> None:
-    df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)
+    df = _lines([[(500_000.0, -2_000_000.0), (500_000.0, -1_900_000.0)]], crs=crs)
 
-    with pytest.raises(ComputeError, match=error):
-        _lengths(df)
+    assert _lengths(df) == _lengths(df, "geodesic")
+    assert _lengths(df) != _lengths(df, "planar", "ignore")
 
 
 def test_checked_measures_a_line_along_its_edges_on_the_plane() -> None:
     """Drawn along the equator of World Mercator from about 171°W to 171°E,
     the line is 38,000 km long, although its ends lie only about 19° apart across the antimeridian.
     Unlike `distance`, `length` therefore does not check how far apart its vertices lie."""
-    df = _lines([[(-19_000_000.0, 0.0), (19_000_000.0, 0.0)]], crs="EPSG:3395")
+    df = _lines(
+        [[(-19_000_000.0, 0.0), (19_000_000.0, 0.0)]], crs=EQUATORIAL_MERCATOR_WKT2
+    )
 
     assert _lengths(df) == _lengths(df, "planar") == [38_000_000.0]
 
@@ -598,7 +599,7 @@ def test_checked_does_not_check_a_null_line() -> None:
     storage = pa.ListArray.from_arrays(offsets, vertices, mask=pa.array([True, False]))
     df = pl.DataFrame(pl.Series("line", storage).ext.to(LineStringXY(crs="EPSG:32631")))
 
-    # The check goes over the whole chunk first, so the null line must really cover them.
+    # The null line must really hold the far vertices, so that skipping it is what keeps them from failing.
     assert df["line"].ext.storage().to_arrow().offsets.to_pylist() == [0, 2, 4]
     assert _lengths(df) == [None, 100_000.0]
 
@@ -655,28 +656,20 @@ def test_checked_nulls_a_multilinestring_with_one_part_outside_the_region() -> N
     assert out.to_series().to_list() == [None, 200_000.0]
 
 
-def test_checked_refuses_a_crs_that_distorts_lengths_everywhere_at_plan_time() -> None:
-    lf = _lines([[(0.0, 0.0), (1.0, 1.0)]], crs="EPSG:3857").lazy()
-
-    with pytest.raises(ComputeError, match="by more than 0.5% everywhere"):
-        lf.select(geo.length("line")).collect_schema()
-
-
-def test_checked_names_a_crs_it_refuses_by_its_label() -> None:
+def test_checked_names_the_crs_by_its_label() -> None:
     """A PROJJSON CRS by its id, rather than by all of its JSON."""
-    mercator = _lines([[(0.0, 0.0), (1.0, 1.0)]], crs="EPSG:3857")
-    df = mercator.select(geo.crs_to_projjson("line"))
+    utm = _lines(
+        [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]], crs="EPSG:32631"
+    )
+    df = utm.select(geo.crs_to_projjson("line"))
 
-    with pytest.raises(
-        ComputeError,
-        match='plane of EPSG:3857, which `distortion="error"` refuses, as it distorts',
-    ):
+    with pytest.raises(ComputeError, match="region where EPSG:32631 measures lengths"):
         _lengths(df)
 
 
 def test_checked_measures_mercator_near_the_equator_on_the_plane() -> None:
     """World Mercator stretches lengths by less than 0.5% within about 5.7° of the equator."""
-    df = _lines([[(0.0, 0.0), (300_000.0, 400_000.0)]], crs="EPSG:3395")
+    df = _lines([[(0.0, 0.0), (300_000.0, 400_000.0)]], crs=EQUATORIAL_MERCATOR_WKT2)
 
     assert _lengths(df) == _lengths(df, "planar") == [500_000.0]
 
@@ -690,15 +683,16 @@ def test_checked_measures_mercator_near_the_equator_on_the_plane() -> None:
     ],
     ids=["transverse-mercator", "mercator", "robinson"],
 )
-def test_a_projected_crs_without_an_area_of_use_cannot_be_checked(crs: str) -> None:
+def test_auto_measures_a_projected_crs_without_an_area_of_use_along_the_ellipsoid(
+    crs: str,
+) -> None:
     """PROJ finds no database CRS equivalent to these, so there is nowhere to check how they stretch distances.
     That includes the transverse Mercator, although it would keep them near its central meridian.
-    `"auto"` therefore refuses them while the plan is built.
     """
     df = _lines([[(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]], crs=crs)
 
-    with pytest.raises(ComputeError, match="knows no area of use"):
-        df.lazy().select(geo.length("line")).collect_schema()
+    assert _lengths(df) == _lengths(df, "geodesic")
+    assert _lengths(df, "planar") == [400_000.0]
 
 
 # `distortion`
@@ -707,11 +701,11 @@ def test_a_projected_crs_without_an_area_of_use_cannot_be_checked(crs: str) -> N
 _OUTSIDE_UTM_31N = [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]]
 
 
-def test_planar_checks_the_region_by_default() -> None:
+@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
+def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) -> None:
     df = _lines(_OUTSIDE_UTM_31N, crs="EPSG:32631")
 
-    with pytest.raises(ComputeError, match="lies outside the region"):
-        _lengths(df, "planar")
+    assert _lengths(df, "planar", distortion) == [2_000_000.0]
 
 
 @pytest.mark.parametrize("distance_method", ["auto", "planar"])
@@ -730,14 +724,6 @@ def test_ignoring_distortion_measures_web_mercator_on_the_plane(
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]], crs="EPSG:3857")
 
     assert _lengths(df, distance_method, "ignore") == [5.0]
-
-
-def test_checked_planar_refuses_a_geographic_crs_at_plan_time() -> None:
-    lf = _lines([[(0.0, 0.0), (3.0, 4.0)]], crs=WGS84).lazy()
-    lf = lf.select(geo.length("line", distance_method="planar"))
-
-    with pytest.raises(ComputeError, match="as it is not projected"):
-        lf.collect_schema()
 
 
 def test_auto_ignoring_distortion_still_measures_a_geographic_crs_geodesically() -> (
@@ -773,11 +759,12 @@ def test_the_namespace_forwards_distortion() -> None:
     assert out.to_series().to_list() == [2_000_000.0]
 
 
-def test_unchecked_planar_ignores_the_crs() -> None:
+@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
+def test_planar_ignores_the_crs(distortion: Distortion) -> None:
     """Degrees: the space the coordinates lie in, not the ellipsoid."""
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]], crs=WGS84)
 
-    assert _lengths(df, "planar", "ignore") == [5.0]
+    assert _lengths(df, "planar", distortion) == [5.0]
 
 
 def test_geodesic_refuses_a_geometry_without_a_crs_at_plan_time() -> None:

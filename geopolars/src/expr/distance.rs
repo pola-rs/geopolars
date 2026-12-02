@@ -24,7 +24,7 @@ use crate::geoarrow::{
 };
 use crate::proj::{
     build_geodesic_metric, is_projected, low_distortion_region, max_planar_separation, Measuring,
-    Region, DISTORTION_TOLERANCE,
+    Region, DISTORTION_TOLERANCE, MIN_ACCURATE_SHARE,
 };
 
 thread_local! {
@@ -54,24 +54,16 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
 /// which [resolve_distance_method] turns into a [MeasureOn] while the plan is built.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum DistanceMethod {
-    /// On the plane in a projected CRS, and along the ellipsoid in any other.
+    /// On the plane, checked, where the CRS keeps most of its area of use accurate,
+    /// and along the ellipsoid anywhere else, see [resolve_distance_method].
     Auto,
+    /// On the plane, unchecked, whatever the CRS.
     Planar,
     Geodesic,
 }
 
-impl DistanceMethod {
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Auto => "auto",
-            Self::Planar => "planar",
-            Self::Geodesic => "geodesic",
-        }
-    }
-}
-
 /// The `distortion` of the Python `distance`, `length`, `area` and `centroid`:
-/// whether a measurement on the plane is checked against the region [low_distortion_region] finds,
+/// whether `distance_method="auto"` checks a measurement on the plane against the region [low_distortion_region] finds,
 /// and what becomes of a row that fails the check.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -81,16 +73,6 @@ pub(crate) enum Distortion {
     /// Nulls the row, whatever `on_row_error` says.
     Null,
     Ignore,
-}
-
-impl Distortion {
-    pub(crate) fn name(self) -> &'static str {
-        match self {
-            Self::Error => "error",
-            Self::Null => "null",
-            Self::Ignore => "ignore",
-        }
-    }
 }
 
 /// Where a kernel measures, as [resolve_distance_method] resolved `distance_method` for it.
@@ -103,76 +85,55 @@ pub(crate) enum MeasureOn {
     Geodesic,
 }
 
-/// What `distance_method` measures a geometry with, see [resolve_distance_method].
-pub(crate) enum Resolved {
-    /// The region to check against, only ever with [MeasureOn::Planar].
-    Method(MeasureOn, Option<Bounds>),
-    /// `distortion="error"` or `"null"` refuses to measure on the plane of this CRS:
-    /// why, as the message of the error to raise.
-    Refused(String),
-}
-
-/// What `method` measures a geometry with `metadata` with,
+/// Where `method` measures a geometry with `metadata`, and the region to check against, if any,
 /// as described under `distance_method` and `distortion` on the Common arguments page.
-/// `"auto"` measures on the plane of a projected CRS, and along the ellipsoid of any other.
 /// Without a CRS, everything but `"geodesic"` measures on the plane, and there is nothing to check.
-/// On the plane of a CRS, `distortion="error"` and `"null"` check against the region [low_distortion_region] finds,
-/// unless what is `measuring` is kept everywhere, and refuses a CRS without such a region.
+/// `"planar"` measures on the plane of any CRS, unchecked.
+/// `"auto"` with `distortion="ignore"` does so in a projected CRS, and goes along the ellipsoid in any other.
+/// `"auto"` with `distortion="error"` or `"null"` only measures on the plane
+/// where the CRS keeps at least [MIN_ACCURATE_SHARE] of its area of use accurate,
+/// checking against the region [low_distortion_region] finds there, unless the CRS keeps what is `measuring` everywhere.
+/// Anywhere else, including a CRS without an area of use, it goes along the ellipsoid.
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
     distortion: Distortion,
     metadata: &ExtensionMetadata,
     measuring: Measuring,
-) -> PolarsResult<Resolved> {
+) -> PolarsResult<(MeasureOn, Option<Bounds>)> {
     if !metadata.declares_crs() {
         let on = match method {
             DistanceMethod::Geodesic => MeasureOn::Geodesic,
             DistanceMethod::Auto | DistanceMethod::Planar => MeasureOn::Planar,
         };
-        return Ok(Resolved::Method(on, None));
+        return Ok((on, None));
     }
     let crs = metadata.crs()?;
-    if method == DistanceMethod::Geodesic {
-        return Ok(Resolved::Method(MeasureOn::Geodesic, None));
-    }
-    if distortion == Distortion::Ignore {
-        let on = if method == DistanceMethod::Auto && !is_projected(crs)? {
-            MeasureOn::Geodesic
-        } else {
-            MeasureOn::Planar
-        };
-        return Ok(Resolved::Method(on, None));
-    }
-    let crs_label = metadata.crs_label().unwrap_or(crs);
-    // The region also tells whether the CRS is projected, and is cached, unlike [is_projected].
-    let reason = match low_distortion_region(crs, measuring)? {
-        Region::Unbounded => return Ok(Resolved::Method(MeasureOn::Planar, None)),
-        Region::Within(region) => return Ok(Resolved::Method(MeasureOn::Planar, Some(region))),
-        Region::NotProjected if method == DistanceMethod::Auto => {
-            return Ok(Resolved::Method(MeasureOn::Geodesic, None))
+    Ok(match (method, distortion) {
+        (DistanceMethod::Geodesic, _) => (MeasureOn::Geodesic, None),
+        (DistanceMethod::Planar, _) => (MeasureOn::Planar, None),
+        (DistanceMethod::Auto, Distortion::Ignore) if is_projected(crs)? => {
+            (MeasureOn::Planar, None)
         }
-        Region::NotProjected => {
-            "it is not projected, so its coordinates are not lengths on a plane".to_owned()
+        (DistanceMethod::Auto, Distortion::Ignore) => (MeasureOn::Geodesic, None),
+        (DistanceMethod::Auto, Distortion::Error | Distortion::Null) => {
+            match low_distortion_region(crs, measuring)? {
+                Region::Unbounded => (MeasureOn::Planar, None),
+                Region::Within {
+                    region,
+                    accurate_share,
+                } if accurate_share >= MIN_ACCURATE_SHARE => (MeasureOn::Planar, Some(region)),
+                Region::Within { .. }
+                | Region::Distorted
+                | Region::NoAreaOfUse
+                | Region::NotProjected => (MeasureOn::Geodesic, None),
+            }
         }
-        Region::NoAreaOfUse => {
-            "PROJ knows no area of use for it to check the coordinates against".to_owned()
-        }
-        Region::Distorted => format!(
-            "it distorts {measuring} by more than {}% everywhere in its area of use",
-            measuring.tolerance() * 100.0
-        ),
-    };
-    Ok(Resolved::Refused(format!(
-        "`distance_method=\"{}\"` measures on the plane of {crs_label}, \
-        which `distortion=\"{}\"` refuses, as {reason}; {INSTEAD_OF_CHECKING}",
-        method.name(),
-        distortion.name()
-    )))
+    })
 }
 
 const INSTEAD_OF_CHECKING: &str =
     "pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
-    or `distortion=\"ignore\"` to measure on the plane anyway";
+    or `distance_method=\"planar\"` to measure on the plane anyway";
 
 /// `distortion="error"` or `"null"` on the plane of a projected CRS.
 /// Each chunk is measured on the plane, and then checked.

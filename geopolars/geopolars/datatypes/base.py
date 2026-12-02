@@ -114,11 +114,10 @@ class GeoArrowType(pl.datatypes.BaseExtension):
         distance_method: Literal["auto", "planar", "geodesic"],
         distortion: Literal["error", "null", "ignore"],
         measuring: Literal["lengths", "distances", "areas"],
-    ) -> tuple[Literal["planar", "geodesic"], list[float] | None, str | None]:
+    ) -> tuple[Literal["planar", "geodesic"], list[float] | None]:
         """Where `distance_method` measures this geometry,
         see `expr::distance::resolve_distance_method` in Rust:
-        `"planar"` or `"geodesic"`, the `[xmin, ymin, xmax, ymax]` `distortion` checks against,
-        and why `distortion` refuses the CRS, if it does.
+        `"planar"` or `"geodesic"`, and the `[xmin, ymin, xmax, ymax]` `distortion` checks against.
         """
         return _rust.resolve_distance_method(
             self.ext_metadata(), distance_method, distortion, measuring=measuring

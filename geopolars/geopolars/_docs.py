@@ -216,21 +216,24 @@ so you might not get the same results.""",
 A CRS that is not defined on longitude/latitude,
 such as a geocentric one or a local engineering grid, has no ellipsoid to measure along,
 so it is refused while the plan is built.
-Pass `distance_method="planar", distortion="ignore"` to measure it on its `x` and `y` anyway.""",
+Pass `distance_method="planar"` to measure it on its `x` and `y` anyway.""",
     "distance_method_default": """\
-The default, `distance_method="auto"`, measures `"planar"` without a CRS or in a projected CRS,
-and `"geodesic"` in any other.
+The default, `distance_method="auto"`, measures `"planar"` without a CRS,
+and `"geodesic"` in a CRS that is not projected, such as one in longitude/latitude.
+It measures a projected CRS `"planar"` when the CRS keeps {measured} within {tolerance}
+in at least half of its area of use, as a UTM zone or a national grid does.
+It measures any other projected CRS `"geodesic"`.
+That includes polar, conic, and Mercator CRSes, and a CRS for which PROJ knows no area of use.
+With `distortion="ignore"`, it measures every projected CRS `"planar"`.
+An explicit `"planar"` always measures on the plane, and never checks or refuses a CRS.
 See :ref:`distance_method <arg-distance_method>` on the Common arguments page.""",
     "distortion": """\
-On the plane of a CRS, `distortion` checks for a coordinate
-where the CRS does not keep {measured} within {tolerance}.
-The default, `distortion="error"`, fails such a row (see `on_row_error`),
-and `distortion="null"` makes it null, whatever `on_row_error` says.
-While the plan is built, both refuse a CRS that keeps them nowhere,
-and a CRS for which PROJ knows no area of use to check against.
-Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead,
-or `distortion="ignore"` to measure it on the plane anyway.
-It has no effect along the ellipsoid, nor without a CRS, as there is nothing to check against.
+When `distance_method="auto"` measures on the plane of a CRS,
+`distortion` checks every coordinate against the part of the area of use where the CRS keeps {measured} within {tolerance}.
+That part is a rectangle, so a coordinate just past the area of use fails too.
+The default, `distortion="error"`, fails a row with a coordinate outside it (see `on_row_error`).
+`distortion="null"` makes such a row null instead, whatever `on_row_error` says.
+`distortion` has no effect with `"planar"` or `"geodesic"`, nor without a CRS.
 See :ref:`distortion <arg-distortion>` on the Common arguments page for where the plane is accurate enough.""",
     "early_coord_check": """\
 This expression can check for NaNs and nested empty points early.

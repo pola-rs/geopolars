@@ -75,16 +75,17 @@ so measuring on its plane is always somewhat off.
 Some projected CRSes, such as a UTM zone or a national grid,
 are designed to keep distances on their plane close to those on the ellipsoid,
 at least within the area they are meant for.
-By default (`distance_method="auto"`), a geometry in a projected CRS is therefore measured on the plane,
+By default (`distance_method="auto"`), a geometry in such a CRS is therefore measured on the plane,
 as that is much faster.
 While measuring, `distortion="error"` (also the default) checks that the coordinates lie
 where the CRS keeps distances within 0.5%, and raises an error for those that do not.
 `distortion="null"` makes those rows null instead.
 That catches data outside the area a CRS is meant for, even data just past it.
-It also catches CRSes that you *can't* measure on anywhere,
-such as Web Mercator (EPSG:3857), which stretches distances north-south by 0.67% even on the equator.
-Pass `distance_method="geodesic"` to measure such data along the ellipsoid instead,
-or `distortion="ignore"` to measure it on the plane anyway.
+
+Other projected CRSes keep distances close in only a small part of the area they are meant for, or nowhere at all.
+Web Mercator (EPSG:3857), for one, stretches distances north-south by 0.67% even on the equator.
+`distance_method="auto"` measures such a CRS along the ellipsoid instead.
+Pass `distance_method="planar"` to measure on the plane anyway, without any check.
 
 `area` checks how much the CRS stretches areas instead,
 as a CRS that keeps distances doesn't necessarily keep areas.

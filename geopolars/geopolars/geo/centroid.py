@@ -67,9 +67,7 @@ def _centroid_refuse_unsupported_measuring(
     geometry: GeoArrowType, distance_method: DistanceMethod, distortion: Distortion
 ) -> None:
     # A point is its own centroid, however it is measured.
-    if isinstance(geometry, PointType):
-        return
-    if distance_method == "planar" and distortion == "ignore":
+    if isinstance(geometry, PointType) or distance_method == "planar":
         return
     cannot = "measure geodesically"
     if distance_method == "geodesic":
@@ -77,23 +75,16 @@ def _centroid_refuse_unsupported_measuring(
     else:
         polygonal = isinstance(geometry, PolygonType | MultiPolygonType)
         measuring = "areas" if polygonal else "lengths"
-        # Not through `_resolve_distance_method`, which raises its own error
-        # for a CRS `distortion` refuses, suggesting `"geodesic"`, which centroid refuses too.
-        measure_on, region, refused = geometry._resolve_distance_method(
+        measure_on, region = geometry._resolve_distance_method(
             distance_method, distortion, measuring
         )
-        if measure_on == "planar" and region is None and refused is None:
+        if measure_on == "planar" and region is None:
             return
         if measure_on == "geodesic":
             like = "area" if polygonal else "length"
             reason = (
                 f'`distance_method="{distance_method}"` measures {geometry!r} geodesically,'
                 f" as `{like}` would"
-            )
-        elif refused is not None:
-            reason = (
-                f'`distortion="{distortion}"` refuses to measure on the plane'
-                f" of the CRS of {geometry!r}"
             )
         else:
             reason = (
@@ -103,7 +94,7 @@ def _centroid_refuse_unsupported_measuring(
             cannot = "check that"
     msg = (
         f"{reason}, but centroid cannot {cannot} yet;"
-        ' pass `distance_method="planar"` and `distortion="ignore"`'
+        ' pass `distance_method="planar"`'
         " to measure the coordinates as they are, or reproject the geometry first"
     )
     raise NotImplementedError(msg)
@@ -139,8 +130,8 @@ def centroid(
     Only unchecked planar measurement is supported for now,
     which is why `"planar"` and `"ignore"` are the defaults.
     A `distance_method` that would measure geodesically raises a `NotImplementedError`.
-    So does `distortion="error"` or `"null"`, unless the geometry is a point, has no CRS, or is a polygon in an equal-area CRS,
-    as anywhere else it would check the coordinates or refuse the CRS.
+    So does `distance_method="auto"` with `distortion="error"` or `"null"` where it would check the coordinates,
+    which is anywhere but for a point, a geometry without a CRS, or a polygon in an equal-area CRS.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.

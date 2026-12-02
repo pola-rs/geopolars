@@ -87,7 +87,10 @@ def length(
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
-    `"planar"` and `"geodesic"` measure every segment as `distance` measures two points.
+    `"planar"` and `"geodesic"` measure every segment with the formula `distance` uses for two points.
+    Unlike `distance`, `distortion` does not limit how long a segment is:
+    on the plane, a segment is the straight edge between its vertices,
+    which stays within the region that `distortion` checks them against.
 
     {distance_method_default}
 
@@ -100,7 +103,7 @@ def length(
 
     A vertex with a NaN in `x` or `y` (or `z`, for a line with a `z`) makes the length NaN,
     unless `ignore_nan` is set: then it is skipped, and the line runs on to the next vertex.
-    A vertex with an infinite `x` or `y` makes it infinite or NaN,
+    Measured on the plane, a vertex with an infinite `x` or `y` makes it infinite or NaN,
     as `distortion` never counts it as outside the region.
 
     An empty linestring, or one of a single vertex, has a length of `0.0`.
@@ -122,8 +125,9 @@ def length(
     =======================  ============
 
     {on_row_error}
-    A row fails when `distortion="error"` finds one of its vertices where the plane is not accurate enough,
-    or when `"geodesic"` cannot take one of them to longitude/latitude.
+    A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
+    A row that `distance_method="auto"` measures on the plane fails
+    when `distortion="error"` finds one of its vertices where the plane is not accurate enough.
 
     .. code-block:: python
 

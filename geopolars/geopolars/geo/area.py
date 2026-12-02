@@ -124,13 +124,12 @@ def area(
     which makes it very fast.
     Its area is only exact in an equal-area CRS.
     In any other projected CRS (a UTM zone included), it is off by as much as the CRS distorts areas.
-    The default `distortion="error"` keeps that within 0.5% (see below).
-    Planar only asks PROJ about the CRS for that check, and for the bounds check of `on_out_of_bounds`.
+    When `distance_method="auto"` measures on the plane, `distortion` keeps that within 0.5% (see below).
+    Measuring on the plane only asks PROJ about the CRS for that check, and for the bounds check of `on_out_of_bounds`.
     In a geographic CRS, the coordinates are longitude/latitude,
     so the planar area would be in square degrees.
-    For most use cases, this is probably not what you want.
-    The default `distortion="error"` therefore refuses such a CRS while the plan is built, as does `"null"`.
-    Pass `distortion="ignore"` to get square degrees anyway.
+    For most use cases, this is probably not what you want,
+    which is why `distance_method="auto"` measures such a CRS geodesically.
 
     **Geodesic** takes the CRS into consideration.
     It measures every ring as the region its geodesic edges enclose on the CRS's own ellipsoid.
@@ -145,7 +144,7 @@ def area(
     {distance_method_default}
 
     {distortion}
-    An equal-area CRS keeps areas everywhere, so `distortion` has nothing to check in it.
+    An equal-area CRS keeps areas everywhere, so `"auto"` measures it on the plane without a check.
 
     A hole is always subtracted from the exterior, whichever way their rings wind.
     A multipolygon gets the sum of the areas of its polygons.
@@ -203,8 +202,9 @@ def area(
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
-    With `distortion="error"`, a planar row fails when one of its vertices lies where the plane is not accurate enough.
-    By default, it also fails when it holds a coordinate outside the bounds of its CRS (see below).
+    By default, a geodesic row also fails when it holds a coordinate outside the bounds of its CRS (see below).
+    A row that `distance_method="auto"` measures on the plane fails
+    when `distortion="error"` finds one of its vertices where the plane is not accurate enough.
 
     {early_coord_check}
     Only `"geodesic"` runs the check, as the planar formula costs no more than the check does.

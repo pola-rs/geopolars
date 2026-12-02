@@ -101,8 +101,6 @@ def distance(
     **Planar** measures straight from the coordinates.
     For longitude/latitude, it therefore comes out in degrees,
     which are not the same length east-west as north-south.
-    The default `distortion="error"` refuses such a CRS while the plan is built, as does `"null"`,
-    so pass `distortion="ignore"` to get degrees anyway.
     **Geodesic** takes the points to the longitude/latitude the CRS is defined on
     (for a projected CRS, the one it projects from, without shifting the datum),
     and measures along the geodesic between them on that CRS's own ellipsoid.
@@ -122,14 +120,15 @@ def distance(
     and they are measured as if neither had one.
     `m` is always ignored.
     An empty point gives a NaN distance.
-    A point with an infinite `x` or `y` gives an infinite or NaN one,
+    Measured on the plane, a point with an infinite `x` or `y` gives an infinite or NaN one,
     as `distortion` never counts it as outside the region.
     Either side may be a single point, in which case its distance to all the other points is measured.
 
     {on_row_error}
-    A row fails when `distortion="error"` finds one of its points where the plane is not accurate enough,
-    or the two points too far apart,
-    and when `"geodesic"` cannot take one of its points to longitude/latitude.
+    A geodesic row fails when PROJ cannot take one of its points to longitude/latitude.
+    A row that `distance_method="auto"` measures on the plane fails
+    when `distortion="error"` finds one of its points where the plane is not accurate enough,
+    or the two points too far apart.
     When the single point fails, every row does.
 
     .. code-block:: python
