@@ -117,7 +117,7 @@ pub(crate) fn resolve_distance_method(
     };
     // PROJ cannot take longitude/latitude into some CRSes, such as EPSG:3145,
     // which only the plane can measure then.
-    let region = low_distortion_region(crs, measuring).map_err(|e| {
+    let region = low_distortion_region(crs, measuring, DISTORTION_TOLERANCE).map_err(|e| {
         polars_err!(
             ComputeError: "{e}, so `distortion` cannot find where {crs} measures {measuring} \
             on its plane to check against; pass `distortion=\"ignore\"` or \

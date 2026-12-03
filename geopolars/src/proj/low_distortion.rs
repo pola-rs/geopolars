@@ -2,9 +2,10 @@
 //! That decides whether `distance_method="auto"` measures on the plane at all,
 //! and where `distortion="error"` and `"null"` let a measurement there through.
 //!
-//! How far apart the points of a distance lie is not checked, see `distortion` on the Common arguments page.
-//! The claim there, that the two points furthest apart in the region still measure within about 0.5%,
-//! was tried on UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93, Swiss LV95, Gauss-Krüger, and Fiji.
+//! Each coordinate is checked on its own, not how far apart the points of a distance lie.
+//! In a CRS made for measuring, the two points furthest apart in the region still measure within about the tolerance.
+//! At the default of 0.5%, this was tried on UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93,
+//! Swiss LV95, Gauss-Krüger, and Fiji.
 //! The worst is Fiji (EPSG:3460), at 0.501% off.
 
 use std::ffi::CString;
@@ -21,11 +22,12 @@ use proj_sys::{
 use super::{is_equal_area, Context, Object};
 use crate::cache::SharedCache;
 
-/// The largest relative error the plane may make in a short length, or in a small area.
+/// The default `max_distortion` of [low_distortion_region],
+/// the largest relative error the plane may make in a short length, or in a small area.
 /// UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
 pub const DISTORTION_TOLERANCE: f64 = 0.005;
 
-/// The share of the bounds of its area of use that a CRS with a [Region::Within] must measure within [DISTORTION_TOLERANCE]
+/// The share of the bounds of its area of use that a CRS with a [Region::Within] must measure within the tolerance it was searched with
 /// for `distance_method="auto"` to check it on its plane, rather than measure along the ellipsoid.
 /// CRSes made for measuring keep far more (NZTM, the lowest, 0.83 for areas),
 /// and the others far less (CONUS Albers, the highest, 0.30 for lengths).
@@ -37,7 +39,7 @@ const SAMPLES_PER_AXIS: usize = 41;
 const REFINE_STEPS: usize = 20;
 
 /// What the plane has to keep close to the ellipsoid.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Measuring {
     /// Lengths, also those between two separate points.
     Lengths,
@@ -53,7 +55,7 @@ impl fmt::Display for Measuring {
     }
 }
 
-/// Where a CRS measures within [DISTORTION_TOLERANCE] on its plane, see [low_distortion_region].
+/// Where a CRS measures within a tolerance on its plane, see [low_distortion_region].
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Region {
     NotProjected,
@@ -71,27 +73,32 @@ pub enum Region {
     },
 }
 
-static LENGTH_REGIONS: SharedCache<String, Region> = SharedCache::new();
-static AREA_REGIONS: SharedCache<String, Region> = SharedCache::new();
+/// Keyed on the CRS, what is measured, and the bits of `max_distortion`.
+static REGIONS: SharedCache<(String, Measuring, u64), Region> = SharedCache::new();
 
-/// Finds the largest rectangle on the plane of `crs` that measures within [DISTORTION_TOLERANCE]
+/// Finds the largest rectangle on the plane of `crs` that measures within `max_distortion`
 /// and lies within the bounds of its area of use.
+/// `max_distortion` is a relative error, such as [DISTORTION_TOLERANCE].
 /// A CRS without an area of use of its own takes one as [Context::area_of_use_degrees] does.
 ///
 /// `crs` is anything PROJ accepts.
-pub fn low_distortion_region(crs: &str, measuring: Measuring) -> PolarsResult<Region> {
-    let regions = match measuring {
-        Measuring::Lengths => &LENGTH_REGIONS,
-        Measuring::Areas => &AREA_REGIONS,
-    };
-    regions.with_or_build(
-        crs,
-        || low_distortion_region_uncached(crs, measuring),
+pub fn low_distortion_region(
+    crs: &str,
+    measuring: Measuring,
+    max_distortion: f64,
+) -> PolarsResult<Region> {
+    REGIONS.with_or_build(
+        &(crs.to_owned(), measuring, max_distortion.to_bits()),
+        || low_distortion_region_uncached(crs, measuring, max_distortion),
         |&region| Ok(region),
     )
 }
 
-fn low_distortion_region_uncached(crs: &str, measuring: Measuring) -> PolarsResult<Region> {
+fn low_distortion_region_uncached(
+    crs: &str,
+    measuring: Measuring,
+    max_distortion: f64,
+) -> PolarsResult<Region> {
     let ctx = Context::new()?;
     let c_crs = CString::new(crs)
         .map_err(|_| polars_err!(ComputeError: "a CRS cannot contain a NUL byte: {crs:?}"))?;
@@ -146,7 +153,7 @@ fn low_distortion_region_uncached(crs: &str, measuring: Measuring) -> PolarsResu
                 ),
                 Measuring::Areas => (factors.areal_scale - 1.0).abs(),
             };
-            error <= DISTORTION_TOLERANCE
+            error <= max_distortion
         };
         Ok(match largest_close_region(extent, is_close) {
             Some((region, accurate_share)) => Region::Within {
@@ -291,8 +298,8 @@ mod tests {
 
     use super::*;
 
-    fn within_bounds_of(crs: &str, measuring: Measuring) -> [f64; 4] {
-        match low_distortion_region(crs, measuring).unwrap() {
+    fn within_bounds_of(crs: &str, measuring: Measuring, max_distortion: f64) -> [f64; 4] {
+        match low_distortion_region(crs, measuring, max_distortion).unwrap() {
             Region::Within { region, .. } => region,
             other => panic!("{crs}: {other:?}"),
         }
@@ -357,7 +364,8 @@ mod tests {
 
     #[test]
     fn a_utm_zone_keeps_lengths_in_all_of_its_area_of_use() {
-        let [xmin, ymin, xmax, ymax] = within_bounds_of("EPSG:32631", Measuring::Lengths);
+        let [xmin, ymin, xmax, ymax] =
+            within_bounds_of("EPSG:32631", Measuring::Lengths, DISTORTION_TOLERANCE);
 
         // From 0°E to 6°E, and from the equator to 84°N.
         assert!(xmin < 300_000.0 && xmax > 700_000.0, "{xmin}, {xmax}");
@@ -367,7 +375,8 @@ mod tests {
     #[test]
     fn mercator_keeps_lengths_only_near_the_equator() {
         // World Mercator, whose area of use runs from 80°S to 84°N.
-        let [xmin, ymin, xmax, ymax] = within_bounds_of("EPSG:3395", Measuring::Lengths);
+        let [xmin, ymin, xmax, ymax] =
+            within_bounds_of("EPSG:3395", Measuring::Lengths, DISTORTION_TOLERANCE);
 
         // The whole width of the world.
         assert!(
@@ -377,5 +386,20 @@ mod tests {
         // The scale reaches 1.005 at about 5.7° north and south.
         assert!((550_000.0..700_000.0).contains(&-ymin), "{ymin}");
         assert!((550_000.0..700_000.0).contains(&ymax), "{ymax}");
+    }
+
+    #[test]
+    fn a_larger_tolerance_widens_the_region() {
+        // World Mercator, whose scale reaches 1.005 at about 5.7°, and 1.01 at about 8.1° north and south.
+        let [_, _, _, ymax_at_half_percent] =
+            within_bounds_of("EPSG:3395", Measuring::Lengths, 0.005);
+        let [_, ymin, _, ymax] = within_bounds_of("EPSG:3395", Measuring::Lengths, 0.01);
+
+        assert!(
+            (550_000.0..700_000.0).contains(&ymax_at_half_percent),
+            "{ymax_at_half_percent}"
+        );
+        assert!((850_000.0..950_000.0).contains(&-ymin), "{ymin}");
+        assert!((850_000.0..950_000.0).contains(&ymax), "{ymax}");
     }
 }
