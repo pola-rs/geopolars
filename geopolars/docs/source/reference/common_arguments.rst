@@ -134,7 +134,7 @@ see `docs/source/geo/concepts/crs.md`.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
   but in longitude/latitude you end up with distances in degrees.
   In a projected CRS, `distortion` checks by default that
-  the areas and distances calculated are accurate within this projection (see below).
+  every coordinate lies where this projection distorts little (see below).
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
 - `distance_method="auto"` (default) picks one of the two above from the type of CRS alone.
   It picks `"planar"` for a geometry without a CRS, and for any projected CRS.
@@ -155,18 +155,16 @@ A projected CRS that distorts too much where the data lies is therefore still me
 
 Passed to functions that *measure* a distance or an area, next to `distance_method`.
 Its value controls whether planar distance- and area methods (chosen by `distance_method="planar"`,
-or by `distance_method="auto"`) check if a geometry lies in a region of the CRS
-where the distortion is large,
-leading to a large deviation from the value as it would have been measured geodesically.
+or by `distance_method="auto"`) check that every coordinate lies in the region of the CRS
+where its plane distorts by at most `max_distortion` (see the caveat below).
 
 `distortion=None` skips the check, which speeds up operation.
 This also means that the distortion sampling does not need to happen at plan time.
 Passing a `DistortionCheck` enables the check.
 It has two fields:
 
-- `max_distortion: float = 0.005` is how far a measurement on the plane may deviate
-  from the value as measured on the ellipsoid before an action is triggered,
-  as a fraction (`0.005` is 0.5%).
+- `max_distortion: float = 0.005` is how far the plane of the CRS may stretch or shrink
+  a short length (or a small area) in the region, as a fraction (`0.005` is 0.5%).
   A value that is not finite, or not above `0.0`, raises a `ValueError` when the `DistortionCheck` is created.
 - `on_distorted: Literal["error", "null"] = "error"` chooses what happens to a row
   with a coordinate outside the region where the distortion is acceptable (described below).
@@ -179,12 +177,22 @@ It has two fields:
 
 A projected CRS can only be accurate in a specific region.
 If `distortion` is enabled, this region is determined at plan time.
-It is the largest rectangle in which the scale PROJ gives for the CRS stays within `max_distortion`,
-and lies within the bounds of the CRS's area of use, taken onto the plane.
+It is the largest rectangle of samples within `max_distortion`,
+with each edge then pushed outwards as far as the samples along it allow.
 A CRS written without an area of use, as in WKT1 or a PROJ string,
-will first be attempted to match to a CRS that does have a known area of use
-as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
-This can fail, for example for something like `+proj=merc +lon_0=10`.
+takes one from the PROJ database as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
+When PROJ finds none, as for `+proj=merc +lon_0=10`, the CRS has no area of use (see below).
+
+The check only looks at the coordinates themselves, not at what lies between them.
+A distance between two points in the region is considered within `max_distortion`
+as long as the shortest way between them on the ellipsoid stays in the region too.
+That holds in a compact region, such as that of a UTM zone or a national grid,
+but not necessarily in a long band.
+For one, World Mercator (EPSG:3395) keeps lengths within 0.5% only near the equator,
+but all the way around the world.
+Two points on the equator near either end of that band both pass the check,
+although the shortest way between them runs the other way round the world,
+so the planar distance is about 40,000 km instead of a few hundred.
 
 For some CRSes, no region where the distortion is acceptable can be found.
 With the check enabled, these raise an error while the plan is built:
@@ -202,7 +210,8 @@ or alternatively explicitly measure with `distance_method="geodesic"`.
 Note that distortion for area and lengths can differ, which is why they are treated separately.
 As an equal-area CRS keeps areas everywhere, an area in such a CRS does not have to be checked.
 
-The region follows the same rules as `Bounds <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#bounds>`_ in the user guide.
+As with `on_out_of_bounds`, a NaN or infinite `x` or `y` never lies outside the region,
+and neither does an empty point (see `Bounds <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#bounds>`_ in the user guide).
 
 This argument has no effect with `"geodesic"`, nor on a geometry without a CRS,
 nor on a geographic CRS that is explicitly measured with `"planar"` (giving distance in degrees).
@@ -213,9 +222,10 @@ A `DistortionCheck` passed in these cases is ignored.
 `allow_geographic: bool = False`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-This operation only really makes sense to do on data that is in a projected CRS,
-where you can do operations on a planar reference frame.
-This functions as a little guard rail so you don't accidentally run this kernel on coordinate data,
+Passed to functions that take a distance as an *input*, such as `buffer`, `simplify` and `offset_curve`.
+Such a distance only really makes sense on data in a projected CRS,
+where it is in the unit of the plane, while in longitude/latitude, it would be in degrees.
+This functions as a little guard rail so you don't accidentally run such a function on longitude/latitude data,
 as the result is probably not what you're looking for.
 
 - `allow_geographic = False` raises an error at plan time if you try to run

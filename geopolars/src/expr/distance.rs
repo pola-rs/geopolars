@@ -119,7 +119,7 @@ pub(crate) fn resolve_distance_method(
             on its plane to check against; pass `distortion=None` to measure on the plane unchecked"
         )
     })?;
-    let tolerance = check.max_distortion * 100.0;
+    let tolerance = percentage(check.max_distortion);
     match region {
         // A geographic CRS measured on its plane is in degrees, so there is no distortion to check.
         Region::NotProjected | Region::Unbounded => Ok(MeasureOn::Planar),
@@ -140,6 +140,11 @@ pub(crate) fn resolve_distance_method(
             or `distance_method=\"geodesic\"` to measure along the ellipsoid"
         ),
     }
+}
+
+/// `fraction` in percent, rounded so that `0.007` reads `0.7` rather than `0.7000000000000001`.
+fn percentage(fraction: f64) -> f64 {
+    (fraction * 100.0 * 1e9).round() / 1e9
 }
 
 const INSTEAD_OF_CHECKING: &str =
@@ -188,12 +193,12 @@ impl CheckedMethod {
     fn check_chunk_outside_error(&self, OutsideRegion { x, y }: OutsideRegion) -> PolarsError {
         let crs = &self.crs_label;
         let measuring = self.measuring;
-        let tolerance = self.max_distortion * 100.0;
+        let tolerance = percentage(self.max_distortion);
         polars_err!(
             ComputeError: "the coordinate ({x}, {y}) lies outside the region {crs} is checked against, \
-            the largest rectangle within its area of use where it measures {measuring} \
+            the rectangle within its area of use where it measures {measuring} \
             on its plane to within {tolerance}%; {INSTEAD_OF_CHECKING}. \
-            Pass `distortion=geo.DistortionCheck(on_distorted=\"null\")` to make such a row null instead"
+            Pass `on_distorted=\"null\"` to its `geo.DistortionCheck` to make such a row null instead"
         )
     }
 

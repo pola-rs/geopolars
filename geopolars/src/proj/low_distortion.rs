@@ -12,6 +12,7 @@
 //! and the straight line is shorter still.
 //! The geodesic barely strays from the straight line in a compact region, such as that of a UTM zone or a national grid.
 //! It can leave a band such as that of World Mercator, though, or run the other way round the world.
+//! The check then passes, although the plane can be off by far more than `max_distortion`.
 
 use std::ffi::CString;
 use std::fmt;

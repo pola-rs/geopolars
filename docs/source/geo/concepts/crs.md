@@ -83,7 +83,7 @@ Amsterdam and Utrecht are 34 kilometres apart, or 0.35 degrees planar.
 Doing the same for these two cities that are very far north shows that this ratio changes.
 TODO: Give an example comparing the distance in degrees and km somewhere very far up north.
 
-Although arguably much more useful in most cases, this method is also much more expensive.
+Measuring geodesically is arguably much more useful in most cases, but also much more expensive.
 Fortunately, there is a solution that meets somewhere halfway:
 A **projected** CRS uses distances as its units directly rather than degrees,
 allowing you to measure distances by simply comparing coordinates.
@@ -94,8 +94,6 @@ In some cases, the planar area is still useful.
 Measuring on the plane is also much cheaper than measuring along the ellipsoid.
 That is why operations like `area`, `length`,
 and `distance` allow you to choose which distance metric to use.
-`area` checks how much the CRS stretches areas instead,
-as a CRS that keeps distances doesn't necessarily keep areas.
 
 See `distance_method` and `distortion` under *Common arguments* in the API reference
 for details on how to specify which method is used where for distance and area calculation methods.
@@ -107,6 +105,9 @@ Other projected CRSes keep distances close in only a small part of the area they
 or nowhere at all.
 For one, Web Mercator (EPSG:3857) stretches distances north-south by 0.67% even on the equator!
 Be careful with the projection you choose if you want to calculate areas and distances with planar methods!
+With `distortion`, `length` and `distance` check that the CRS keeps distances within a tolerance where the data lies.
+`area` checks how much the CRS stretches areas instead,
+as a CRS that keeps distances doesn't necessarily keep areas.
 
 ## Combining columns
 

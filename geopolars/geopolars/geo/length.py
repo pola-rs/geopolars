@@ -97,6 +97,7 @@ def length(
     {distortion}
     `distortion` does not limit how long a segment is.
     On the plane, the straight edge between two vertices that pass the check lies within the region too.
+    (see :ref:`distortion <arg-distortion>` on the Common arguments page).
 
     A multilinestring gets the sum of the lengths of its parts.
     For a line with a `z`, every segment counts its difference in height too

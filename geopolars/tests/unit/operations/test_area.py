@@ -956,7 +956,7 @@ def test_checked_suggests_distortion_null() -> None:
 
     with pytest.raises(
         ComputeError,
-        match=r'Pass `distortion=geo\.DistortionCheck\(on_distorted="null"\)` to make such a row null',
+        match=r'Pass `on_distorted="null"` to its `geo\.DistortionCheck` to make such a row null',
     ):
         _areas(geo.area, df)
 

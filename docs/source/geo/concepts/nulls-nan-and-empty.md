@@ -122,9 +122,10 @@ This deviates from the float standard IEEE 754.
 ### Bounds
 
 NaN and infinite values in coordinates are not considered 'outside of bounds'.
-Both components are checked separately, so if the other value of the coordinate is out of bounds
-(e.g. with `(inf, 91)` in EPSG:4326) is still out of bounds.
-As an empty point has both as NaN, so it never lies outside any bounds.
+Both values of a coordinate are checked separately,
+so only one axis needs to be out of bounds for the entire coordinate to be considered out-of-bounds
+(e.g. `(inf, 91)` in EPSG:4326, as its latitude is).
+An empty point has both as NaN, so it never lies outside any bounds.
 
 ## Non-finite or empty coordinates and closing rings
 

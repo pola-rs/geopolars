@@ -126,7 +126,7 @@ def area(
     which makes it very fast.
     Its area is only exact in an equal-area CRS.
     In any other projected CRS (a UTM zone included), it is off by as much as the CRS distorts areas.
-    By default, `distortion` keeps that within 0.5% when measuring on the plane (see below).
+    By default, `distortion` checks that every vertex lies where the CRS distorts areas by at most 0.5% (see below).
     Measuring on the plane only asks PROJ about the CRS for that check, and for the bounds check of `on_out_of_bounds`.
     In a geographic CRS, the coordinates are longitude/latitude,
     so the planar area would be in square degrees.
