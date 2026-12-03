@@ -436,6 +436,42 @@ def test_checked_does_not_check_how_far_apart_the_points_lie(
     assert _distances(df, "geodesic") < [3_000_000.0]
 
 
+@pytest.mark.parametrize("max_distortion", [0.001, 0.005, 0.02])
+@pytest.mark.parametrize(
+    "crs",
+    [
+        "EPSG:32631",
+        "EPSG:28992",
+        "EPSG:27700",
+        "EPSG:2154",
+        "EPSG:3460",
+        "EPSG:2193",
+        "EPSG:3006",
+    ],
+    ids=["utm-31n", "rd-new", "bng", "lambert-93", "fiji", "nztm", "sweref99"],
+)
+def test_checked_keeps_points_far_apart_in_the_region_within_max_distortion(
+    crs: str, max_distortion: float
+) -> None:
+    """Measures both diagonals and both middle lines of the region.
+    The module doc of `src/proj/low_distortion.rs` explains why they stay within `max_distortion`."""
+    check = geo.DistortionCheck(max_distortion=max_distortion)
+    _, region = PointXY(crs=crs)._resolve_distance_method("planar", check, "lengths")
+    assert region is not None
+    xmin, ymin, xmax, ymax = region
+    xmid, ymid = (xmin + xmax) / 2, (ymin + ymax) / 2
+    df = _pairs(
+        [(xmin, ymin), (xmin, ymax), (xmin, ymid), (xmid, ymin)],
+        [(xmax, ymax), (xmax, ymin), (xmax, ymid), (xmid, ymax)],
+        crs=crs,
+    )
+
+    planar = _distances(df, "planar", check)
+    geodesic = _distances(df, "geodesic")
+    for on_plane, on_ellipsoid in zip(planar, geodesic, strict=True):
+        assert abs(on_plane / on_ellipsoid - 1) <= max_distortion
+
+
 def test_checked_measures_points_far_apart_in_a_utm_zone_on_the_plane() -> None:
     df = _pairs(
         [(500_000.0, 5_000_000.0)], [(500_000.0, 5_400_000.0)], crs="EPSG:32631"

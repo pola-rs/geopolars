@@ -2,10 +2,16 @@
 //! which is where a measurement there with a `DistortionCheck` lets a coordinate through.
 //!
 //! Each coordinate is checked on its own, not how far apart the points of a distance lie.
-//! In a CRS made for measuring, the two points furthest apart in the region still measure within about the tolerance.
-//! At the default of 0.5%, this was tried on UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93,
-//! Swiss LV95, Gauss-Krüger, and Fiji.
-//! The worst is Fiji (EPSG:3460), at 0.501% off.
+//! A distance between two points in the region still measures within `max_distortion` on the plane,
+//! as long as the geodesic between them stays in the region too.
+//! Within the region, the plane scales a short length in any direction by `1 - max_distortion` to `1 + max_distortion`.
+//! The straight line between the two points stays within the rectangle.
+//! On the plane, it is therefore at least `1 - max_distortion` times as long as the curve it maps to on the ellipsoid,
+//! which is no shorter than the geodesic.
+//! The geodesic is at most `1 + max_distortion` times as long on the plane as on the ellipsoid,
+//! and the straight line is shorter still.
+//! The geodesic barely strays from the straight line in a compact region, such as that of a UTM zone or a national grid.
+//! It can leave a band such as that of World Mercator, though, or run the other way round the world.
 
 use std::ffi::CString;
 use std::fmt;
