@@ -1,9 +1,9 @@
 //! The area a geometry encloses.
 //! Implements the Python `area`.
 
-use geopolars_compute::native::{AreaMetric, Bounds, CheckedPlanar};
+use geopolars_compute::native::{AreaMetric, Bounds};
 use geopolars_compute::{EarlyCoordCheck, GeoComputeError, OnOutOfBounds, OnRowError, Planar};
-use geopolars_core::{areas, PolygonKind};
+use geopolars_core::{areas, checked_areas, PolygonKind};
 use polars::prelude::*;
 use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
@@ -59,18 +59,19 @@ fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
             })
         }
         MeasureOn::Checked { region, on_outside } => {
-            let checked = CheckedMethod::new(
-                region,
-                on_outside,
-                Measuring::Areas,
-                &inputs[0].field(),
-                kwargs.on_row_error,
-            )?;
+            let checked =
+                CheckedMethod::new(region, on_outside, Measuring::Areas, &inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
-                checked.check_chunk(|region, on_failed_check| {
-                    CheckedPlanar::measure(region, on_failed_check, |planar| {
-                        areas_with(planar, chunk, kind, &kwargs)
-                    })
+                checked.check_chunk(|check| {
+                    checked_areas(
+                        chunk,
+                        kind,
+                        kwargs.on_row_error,
+                        kwargs.early_coord_check,
+                        kwargs.bounds,
+                        kwargs.on_out_of_bounds,
+                        check,
+                    )
                 })
             })
         }

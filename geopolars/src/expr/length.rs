@@ -1,9 +1,8 @@
 //! How long a linestring is.
 //! Implements the Python `length`.
 
-use geopolars_compute::native::CheckedPlanar;
 use geopolars_compute::{OnRowError, Planar};
-use geopolars_core::{lengths, LineKind};
+use geopolars_core::{checked_lengths, lengths, LineKind};
 use polars::prelude::*;
 use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
@@ -67,18 +66,11 @@ fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
             })
         }
         MeasureOn::Checked { region, on_outside } => {
-            let checked = CheckedMethod::new(
-                region,
-                on_outside,
-                Measuring::Lengths,
-                &inputs[0].field(),
-                on_row_error,
-            )?;
+            let checked =
+                CheckedMethod::new(region, on_outside, Measuring::Lengths, &inputs[0].field())?;
             measure(&inputs[0], |chunk, kind| {
-                checked.check_chunk(|region, on_failed_check| {
-                    CheckedPlanar::measure(region, on_failed_check, |planar| {
-                        lengths(chunk, kind, planar, ignore_nan, on_row_error)
-                    })
+                checked.check_chunk(|check| {
+                    checked_lengths(chunk, kind, ignore_nan, on_row_error, check)
                 })
             })
         }

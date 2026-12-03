@@ -49,6 +49,8 @@ pub enum GeoComputeError {
         position: (f64, f64),
         bounds: [f64; 4],
     },
+    /// A coordinate at `position` outside the region `distortion` checks against.
+    OutsideRegion { position: (f64, f64) },
     /// A geometry with vertices but without the length or area its centroid is weighted by,
     /// or with one that rounds to 0 as an `f64`.
     CentroidWithoutWeight {
@@ -158,6 +160,11 @@ impl fmt::Display for GeoComputeError {
                 x from {xmin} to {xmax} and y from {ymin} to {ymax}; \
                 set `on_out_of_bounds` to \"null\" or \"ignore\" not to raise"
             ),
+            Self::OutsideRegion { position: (x, y) } => write!(
+                f,
+                "({x}, {y}) lies outside the region `distortion` checks against; \
+                set `distortion` to \"null\" or \"ignore\" not to raise"
+            ),
             Self::CentroidWithoutWeight {
                 weighed_by,
                 suggest_3d,
@@ -207,6 +214,7 @@ impl std::error::Error for GeoComputeError {
             | Self::Split { .. }
             | Self::HoleInEmptyExterior
             | Self::OutOfBounds { .. }
+            | Self::OutsideRegion { .. }
             | Self::CentroidWithoutWeight { .. }
             | Self::HolesExceedExterior => None,
             #[cfg(feature = "geos")]

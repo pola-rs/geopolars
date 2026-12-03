@@ -1,5 +1,9 @@
-use geopolars_compute::native::{multi_polygon_areas, polygon_areas, AreaMetric, Bounds};
-use geopolars_compute::{EarlyCoordCheck, GeoComputeError, OnOutOfBounds, OnRowError};
+use geopolars_compute::native::{
+    multi_polygon_areas, polygon_areas, AreaMetric, Bounds, OutsideRegion, RegionCheck,
+};
+use geopolars_compute::{
+    EarlyCoordCheck, GeoComputeError, GeoComputeResult, OnOutOfBounds, OnRowError, Planar,
+};
 use geopolars_views::{downcast, MultiPolygonArray, PolygonArray};
 use polars_arrow::array::{Array, PrimitiveArray};
 use polars_core::prelude::{polars_err, PolarsResult};
@@ -18,7 +22,55 @@ pub fn areas(
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
 ) -> PolarsResult<PrimitiveArray<f64>> {
-    match kind {
+    areas_checking(
+        chunk,
+        kind,
+        metric,
+        on_row_error,
+        early_coord_check,
+        bounds,
+        on_out_of_bounds,
+        None,
+    )?
+    .map_err(|e| polars_err!(ComputeError: "{e}"))
+}
+
+/// [areas] on the plane, failing every row with a vertex outside the region of `check`.
+/// The inner error is the vertex the first row failed on, if that raises.
+pub fn checked_areas(
+    chunk: &dyn Array,
+    kind: PolygonKind,
+    on_row_error: OnRowError,
+    early_coord_check: EarlyCoordCheck,
+    bounds: Option<Bounds>,
+    on_out_of_bounds: OnOutOfBounds,
+    check: RegionCheck,
+) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>> {
+    let measured = areas_checking(
+        chunk,
+        kind,
+        &Planar,
+        on_row_error,
+        early_coord_check,
+        bounds,
+        on_out_of_bounds,
+        Some(check),
+    )?;
+    OutsideRegion::split_from(measured).map_err(|e| polars_err!(ComputeError: "{e}"))
+}
+
+#[allow(clippy::too_many_arguments)]
+fn areas_checking(
+    chunk: &dyn Array,
+    kind: PolygonKind,
+    metric: &impl AreaMetric<Error: Into<GeoComputeError>>,
+    on_row_error: OnRowError,
+    early_coord_check: EarlyCoordCheck,
+    bounds: Option<Bounds>,
+    on_out_of_bounds: OnOutOfBounds,
+    region_check: Option<RegionCheck>,
+) -> PolarsResult<GeoComputeResult<PrimitiveArray<f64>>> {
+    Ok(match kind {
         PolygonKind::Polygon => {
             let array = PolygonArray::new_untrimmed(downcast(chunk, "a list of rings")?)?;
             polygon_areas(
@@ -28,6 +80,7 @@ pub fn areas(
                 early_coord_check,
                 bounds,
                 on_out_of_bounds,
+                region_check,
             )
         }
         PolygonKind::MultiPolygon => {
@@ -39,8 +92,8 @@ pub fn areas(
                 early_coord_check,
                 bounds,
                 on_out_of_bounds,
+                region_check,
             )
         }
-    }
-    .map_err(|e| polars_err!(ComputeError: "{e}"))
+    })
 }

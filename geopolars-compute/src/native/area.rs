@@ -9,8 +9,9 @@ use geopolars_views::{
 };
 use polars_arrow::array::PrimitiveArray;
 
+use super::checked_planar::failed_region_check;
 use super::coordinate_selection::first_outside;
-use super::Bounds;
+use super::{Bounds, RegionCheck};
 use crate::early_coord_check::every_xy_passes_at;
 use crate::per_row::per_row_or_null;
 use crate::{
@@ -31,13 +32,11 @@ pub trait AreaMetric: BaseMetric {
     const CHECKS_COORDS_EARLY: bool;
     /// Prepares measuring the rings whose vertices lie within `vertices` of `coords`.
     fn prepare_chunk(&self, coords: &ValidCoords, vertices: Range<usize>) -> Self::Chunk;
-    /// Checks row `row` before its rings are measured.
-    /// It either fails the row right away, or notes it to fail once the chunk is measured.
+    /// Fails a row that cannot be measured, before its rings are.
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk) over `coords`.
     fn check_row(
         &self,
         chunk: &Self::Chunk,
-        row: usize,
         coords: &ValidCoords,
         vertices: Range<usize>,
     ) -> Result<(), Self::Error>;
@@ -58,7 +57,6 @@ impl AreaMetric for Planar {
     fn check_row(
         &self,
         _chunk: &(),
-        _row: usize,
         _coords: &ValidCoords,
         _vertices: Range<usize>,
     ) -> Result<(), Infallible> {
@@ -137,6 +135,7 @@ pub fn polygon_areas<M: AreaMetric<Error: Into<GeoComputeError>>>(
     early_coord_check: EarlyCoordCheck,
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
+    region_check: Option<RegionCheck>,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
     let rows = array.rows();
     let chunk_vertices = array.rows_vertices(0..rows.len());
@@ -154,6 +153,7 @@ pub fn polygon_areas<M: AreaMetric<Error: Into<GeoComputeError>>>(
         early_coord_check,
         bounds,
         on_out_of_bounds,
+        region_check,
     )
 }
 
@@ -165,6 +165,7 @@ pub fn multi_polygon_areas<M: AreaMetric<Error: Into<GeoComputeError>>>(
     early_coord_check: EarlyCoordCheck,
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
+    region_check: Option<RegionCheck>,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
     let rows = array.rows();
     let chunk_vertices = array.rows_vertices(0..rows.len());
@@ -187,6 +188,7 @@ pub fn multi_polygon_areas<M: AreaMetric<Error: Into<GeoComputeError>>>(
         early_coord_check,
         bounds,
         on_out_of_bounds,
+        region_check,
     )
 }
 
@@ -204,6 +206,7 @@ fn areas_with<M: AreaMetric<Error: Into<GeoComputeError>>>(
     early_coord_check: EarlyCoordCheck,
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
+    region_check: Option<RegionCheck>,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
     let (check_bounds, bounds) = areas_with_split_bounds(bounds, on_out_of_bounds);
     let chunk = metric.prepare_chunk(coords, chunk_vertices);
@@ -217,7 +220,9 @@ fn areas_with<M: AreaMetric<Error: Into<GeoComputeError>>>(
     };
 
     with_const_flags!(
-        EARLY_COORD_CHECK: EarlyCoordCheck = early_coord_check, CHECK_BOUNDS = check_bounds;
+        EARLY_COORD_CHECK: EarlyCoordCheck = early_coord_check,
+        CHECK_BOUNDS = check_bounds,
+        CHECK_REGION = region_check.is_some();
         per_row_or_null(rows, on_row_error, |i| {
             let vertices = row_vertices(i);
             if let Some(instead) = areas_with_failed_check::<EARLY_COORD_CHECK, CHECK_BOUNDS>(
@@ -225,7 +230,12 @@ fn areas_with<M: AreaMetric<Error: Into<GeoComputeError>>>(
             ) {
                 return instead;
             }
-            metric.check_row(&chunk, i, coords, vertices).map_err(Into::into)?;
+            if let Some(instead) =
+                failed_region_check::<CHECK_REGION>(region_check.as_ref(), coords, vertices.clone())
+            {
+                return instead;
+            }
+            metric.check_row(&chunk, coords, vertices).map_err(Into::into)?;
             Ok(Some(row_area(&chunk, i)))
         })
     )

@@ -13,22 +13,16 @@
 //! Every function here is generic over `IGNORE_NAN`.
 //! If `IGNORE_NAN=true`, a vertex with a NaN is skipped, so the line runs on to the next one.
 
-use std::ops::Range;
-
-use geopolars_views::{LineStringArray, List, MultiLineStringArray, ScalarLineString, ValidCoords};
+use geopolars_views::{LineStringArray, List, MultiLineStringArray, ScalarLineString};
 use polars_arrow::array::PrimitiveArray;
 
-use super::DistanceMetric;
+use super::checked_planar::failed_region_check;
+use super::{DistanceMetric, RegionCheck};
 use crate::per_row::{per_row, per_row_or_null};
-use crate::{GeodesicMetric, OnRowError, Planar};
+use crate::{GeoComputeError, GeoComputeResult, GeodesicMetric, OnOutside, OnRowError, Planar};
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
-pub trait LengthMetric: DistanceMetric {
-    /// Checks row `row`, whose vertices lie within `vertices` of `coords`, just before it is measured.
-    /// It cannot fail the row itself, but may note it to fail once every row is measured.
-    #[inline(always)]
-    fn check_row(&self, _row: usize, _coords: &ValidCoords, _vertices: Range<usize>) {}
-}
+pub trait LengthMetric: DistanceMetric {}
 
 impl LengthMetric for Planar {}
 
@@ -59,42 +53,72 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
 }
 
 /// The length of every linestring of a chunk.
-pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
+pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M>(
     metric: &M,
     array: &LineStringArray,
     on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, M::Error> {
-    lengths_per_row(&array.rows, on_row_error, |i| {
-        metric.check_row(i, &array.coords, array.row_vertices(i));
-        line_length::<Z, IGNORE_NAN, _>(metric, &array.get(i))
-    })
+    region_check: Option<RegionCheck>,
+) -> GeoComputeResult<PrimitiveArray<f64>>
+where
+    M: LengthMetric<Error: Into<GeoComputeError>>,
+{
+    with_const_flags!(
+        CHECK_REGION = region_check.is_some();
+        lengths_per_row(&array.rows, on_row_error, region_check, |i| {
+            let vertices = array.row_vertices(i);
+            if let Some(instead) =
+                failed_region_check::<CHECK_REGION>(region_check.as_ref(), &array.coords, vertices)
+            {
+                return instead;
+            }
+            let length = line_length::<Z, IGNORE_NAN, _>(metric, &array.get(i));
+            Ok(Some(length.map_err(Into::into)?))
+        })
+    )
 }
 
 /// The length of every multilinestring of a chunk.
-pub fn multi_line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
+pub fn multi_line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M>(
     metric: &M,
     array: &MultiLineStringArray,
     on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, M::Error> {
-    lengths_per_row(&array.rows, on_row_error, |i| {
-        metric.check_row(i, &array.coords, array.row_vertices(i));
-        array
-            .get(i)
-            .line_strings()
-            .map(|line| line_length::<Z, IGNORE_NAN, _>(metric, &line))
-            .sum()
-    })
+    region_check: Option<RegionCheck>,
+) -> GeoComputeResult<PrimitiveArray<f64>>
+where
+    M: LengthMetric<Error: Into<GeoComputeError>>,
+{
+    with_const_flags!(
+        CHECK_REGION = region_check.is_some();
+        lengths_per_row(&array.rows, on_row_error, region_check, |i| {
+            let vertices = array.row_vertices(i);
+            if let Some(instead) =
+                failed_region_check::<CHECK_REGION>(region_check.as_ref(), &array.coords, vertices)
+            {
+                return instead;
+            }
+            let length: Result<f64, M::Error> = array
+                .get(i)
+                .line_strings()
+                .map(|line| line_length::<Z, IGNORE_NAN, _>(metric, &line))
+                .sum();
+            Ok(Some(length.map_err(Into::into)?))
+        })
+    )
 }
 
 #[inline(always)]
-fn lengths_per_row<E>(
+fn lengths_per_row(
     rows: &List,
     on_row_error: OnRowError,
-    measure: impl Fn(usize) -> Result<f64, E>,
-) -> Result<PrimitiveArray<f64>, E> {
-    // `Raise` stops at the first error, so it keeps the loop of `per_row`, which never nulls a row.
-    match on_row_error {
-        OnRowError::Raise => per_row(rows, measure),
-        OnRowError::Null => per_row_or_null(rows, on_row_error, |i| measure(i).map(Some)),
+    region_check: Option<RegionCheck>,
+    measure: impl Fn(usize) -> GeoComputeResult<Option<f64>>,
+) -> GeoComputeResult<PrimitiveArray<f64>> {
+    let can_null = on_row_error == OnRowError::Null
+        || region_check.is_some_and(|check| check.on_outside == OnOutside::Null);
+    if can_null {
+        per_row_or_null(rows, on_row_error, measure)
+    } else {
+        // Nothing nulls a row, so it keeps the loop of `per_row`, which stops at the first error.
+        per_row(rows, |i| Ok(measure(i)?.expect("only `Null` nulls a row")))
     }
 }

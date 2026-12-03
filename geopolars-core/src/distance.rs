@@ -1,8 +1,8 @@
 use std::fmt::Display;
 
 use geopolars_compute::native::{
-    against_one, checked_against_one, checked_pairwise, pairwise, Bounds, DistanceMetric,
-    OutsideRegion,
+    against_one, checked_against_one, checked_pairwise, pairwise, DistanceMetric, OutsideRegion,
+    RegionCheck,
 };
 use geopolars_compute::{with_const_flags, OnRowError};
 use geopolars_views::{Coords, PointArray};
@@ -60,13 +60,13 @@ pub fn distances_to_one(
 pub fn checked_pairwise_distances(
     a: &dyn Array,
     b: &dyn Array,
-    region: Bounds,
     on_row_error: OnRowError,
+    check: RegionCheck,
 ) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>> {
     let (a, b) = (points(a)?, points(b)?);
     Ok(with_const_flags!(
         Z = both_have_z(&a, &b);
-        checked_pairwise::<Z>(&a, &b, region, on_row_error)
+        checked_pairwise::<Z>(&a, &b, check, on_row_error)
     ))
 }
 
@@ -74,8 +74,8 @@ pub fn checked_pairwise_distances(
 pub fn checked_distances_to_one(
     one: &dyn Array,
     many: &dyn Array,
-    region: Bounds,
     on_row_error: OnRowError,
+    check: RegionCheck,
 ) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>> {
     let (one, many) = (points(one)?, points(many)?);
     Ok(with_const_flags!(Z = both_have_z(&one, &many); {
@@ -83,6 +83,6 @@ pub fn checked_distances_to_one(
             .get(0)
             .position::<false, Z>()
             .expect("`NULLS=false` always gives one");
-        checked_against_one::<Z>(one, &many, region, on_row_error)
+        checked_against_one::<Z>(one, &many, check, on_row_error)
     }))
 }

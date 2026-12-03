@@ -93,7 +93,6 @@ impl AreaMetric for GeodesicMetric {
     fn check_row(
         &self,
         lonlats: &ReprojectedXy,
-        _row: usize,
         coords: &ValidCoords,
         vertices: Range<usize>,
     ) -> Result<(), GeoComputeError> {

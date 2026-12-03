@@ -2,7 +2,7 @@
 
 use geopolars_compute::{
     EarlyCoordCheck, EmptyPolygonExterior, NewHoles, NewRingOrientation, NullParts, OnOutOfBounds,
-    OnRowError, ShortLines,
+    OnOutside, OnRowError, ShortLines,
 };
 use serde::Deserialize;
 
@@ -17,6 +17,13 @@ pub(crate) enum OnRowErrorDef {
 #[serde(remote = "OnOutOfBounds", rename_all = "snake_case")]
 pub(crate) enum OnOutOfBoundsDef {
     Ignore,
+    Error,
+    Null,
+}
+
+#[derive(Deserialize)]
+#[serde(remote = "OnOutside", rename_all = "snake_case")]
+pub(crate) enum OnOutsideDef {
     Error,
     Null,
 }

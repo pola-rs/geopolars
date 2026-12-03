@@ -5,8 +5,8 @@
 use std::fmt::Display;
 use std::rc::Rc;
 
-use geopolars_compute::native::{Bounds, DistanceMetric, OutsideRegion};
-use geopolars_compute::{GeodesicMetric, OnRowError, Planar};
+use geopolars_compute::native::{Bounds, DistanceMetric, OutsideRegion, RegionCheck};
+use geopolars_compute::{GeodesicMetric, OnOutside, OnRowError, Planar};
 use geopolars_core::{
     checked_distances_to_one, checked_pairwise_distances, distances_to_one, pairwise_distances,
 };
@@ -17,7 +17,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::cache::ThreadCache;
-use crate::common_arguments::OnRowErrorDef;
+use crate::common_arguments::{OnOutsideDef, OnRowErrorDef};
 use crate::geoarrow::crs::ExtensionMetadata;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
@@ -81,18 +81,9 @@ pub(crate) enum MeasureOn {
     /// On the plane, checking every coordinate against `region`, see [CheckedMethod].
     Checked {
         region: Bounds,
+        #[serde(with = "OnOutsideDef")]
         on_outside: OnOutside,
     },
-}
-
-/// What becomes of a row with a coordinate outside the region, as `distortion="error"` or `"null"` says.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum OnOutside {
-    /// Fails the row, which goes to `on_row_error`.
-    Error,
-    /// Nulls the row, whatever `on_row_error` says.
-    Null,
 }
 
 /// Resolves where `method` measures a geometry with `metadata`, and whether it checks the coordinates there.
@@ -152,9 +143,7 @@ const INSTEAD_OF_CHECKING: &str =
 /// Measures on the plane of a projected CRS, checking the coordinates for `distortion="error"` or `"null"`.
 /// A row fails if a coordinate lies outside the region [low_distortion_region] finds within the area of use of the CRS.
 pub(crate) struct CheckedMethod {
-    region: Bounds,
-    /// What becomes of a row that fails the check, which can differ from the `on_row_error` the user passed.
-    on_failed_check: OnRowError,
+    check: RegionCheck,
     measuring: Measuring,
     crs_label: String,
 }
@@ -168,41 +157,34 @@ impl CheckedMethod {
         on_outside: OnOutside,
         measuring: Measuring,
         field: &Field,
-        on_row_error: OnRowError,
     ) -> PolarsResult<Self> {
         let metadata = describe(field.dtype())?.metadata;
         let crs = metadata.crs()?;
-        let on_failed_check = match on_outside {
-            OnOutside::Null => OnRowError::Null,
-            OnOutside::Error => on_row_error,
-        };
         Ok(Self {
-            region,
-            on_failed_check,
+            check: RegionCheck { region, on_outside },
             measuring,
             crs_label: metadata.crs_label().unwrap_or(crs).to_owned(),
         })
     }
 
-    /// Fails the rows of one chunk that `check` finds outside the region.
-    /// `check` gets the region, and the [OnRowError] to fail those rows with.
+    /// Measures one chunk with `measure`, which fails the rows outside the region of the [RegionCheck] it gets.
     /// When that raises, the error names the CRS.
     pub(crate) fn check_chunk(
         &self,
-        check: impl FnOnce(
-            Bounds,
-            OnRowError,
-        ) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>>,
+        measure: impl FnOnce(RegionCheck) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>>,
     ) -> PolarsResult<PrimitiveArray<f64>> {
-        check(self.region, self.on_failed_check)?.map_err(|outside| self.outside_error(outside))
+        measure(self.check)?.map_err(|outside| self.outside_error(outside))
     }
 
-    fn distances(&self, pair: ChunkPair<'_>) -> PolarsResult<PrimitiveArray<f64>> {
-        // On the plane, nothing but the check can fail a row.
-        self.check_chunk(|region, on_row_error| match pair {
-            ChunkPair::Pairwise(a, b) => checked_pairwise_distances(a, b, region, on_row_error),
+    fn distances(
+        &self,
+        pair: ChunkPair<'_>,
+        on_row_error: OnRowError,
+    ) -> PolarsResult<PrimitiveArray<f64>> {
+        self.check_chunk(|check| match pair {
+            ChunkPair::Pairwise(a, b) => checked_pairwise_distances(a, b, on_row_error, check),
             ChunkPair::ToOne { one, many } => {
-                checked_distances_to_one(one, many, region, on_row_error)
+                checked_distances_to_one(one, many, on_row_error, check)
             }
         })
     }
@@ -345,14 +327,8 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
         }
         MeasureOn::Checked { region, on_outside } => {
             shared_crs(&fields)?;
-            let checked = CheckedMethod::new(
-                region,
-                on_outside,
-                Measuring::Lengths,
-                &fields[0],
-                on_row_error,
-            )?;
-            measure(inputs, |pair| checked.distances(pair))
+            let checked = CheckedMethod::new(region, on_outside, Measuring::Lengths, &fields[0])?;
+            measure(inputs, |pair| checked.distances(pair, on_row_error))
         }
     }
 }
