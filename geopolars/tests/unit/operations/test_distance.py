@@ -550,6 +550,13 @@ def test_checked_lets_an_infinite_single_point_through() -> None:
     assert out.to_series().to_list() == [math.inf, math.inf]
 
 
+def test_checked_lets_an_empty_point_through() -> None:
+    df = _pairs([(math.nan, math.nan)], [(500_000.0, 5_000_000.0)], crs="EPSG:32631")
+
+    (got,) = _distances(df)
+    assert math.isnan(got)
+
+
 def test_the_ellipsoid_is_the_one_the_crs_declares() -> None:
     """On a unit sphere, a quarter of the equator is a quarter turn long."""
     sphere = "+proj=longlat +R=1 +type=crs"

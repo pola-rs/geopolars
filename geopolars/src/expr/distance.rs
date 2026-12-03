@@ -146,7 +146,7 @@ const INSTEAD_OF_CHECKING: &str =
     "pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
     or `distortion=None` to measure on the plane anyway";
 
-/// Measures on the plane of a projected CRS, checking the coordinates for `distortion="error"` or `"null"`.
+/// Measures on the plane of a projected CRS, checking the coordinates against a `DistortionCheck`.
 /// A row fails if a coordinate lies outside the region [low_distortion_region] finds within the area of use of the CRS.
 pub(crate) struct CheckedMethod {
     check: RegionCheck,

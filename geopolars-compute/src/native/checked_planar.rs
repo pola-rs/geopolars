@@ -1,5 +1,5 @@
 //! Measuring on the plane while checking that the coordinates lie where the plane is close enough,
-//! for `distortion="error"` and `"null"`.
+//! for a `DistortionCheck`.
 //!
 //! A distance is checked in the same loop that measures it, by [checked_pairwise].
 //! A length or an area is checked row by row before it is measured, by [failed_region_check].

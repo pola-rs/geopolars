@@ -1027,10 +1027,10 @@ def test_checked_checks_both_ends_of_an_unclosed_ring(axis: str, vertex: int) ->
         _areas(geo.area, df)
 
 
-@pytest.mark.parametrize("value", [math.inf, -math.inf])
+@pytest.mark.parametrize("value", [math.inf, -math.inf, math.nan])
 @pytest.mark.parametrize("axis", ["x", "y"])
-def test_checked_lets_an_infinite_coordinate_through(axis: str, value: float) -> None:
-    """As a NaN, an infinite coordinate is not outside the region, so it comes out in the area."""
+def test_checked_lets_a_non_finite_coordinate_through(axis: str, value: float) -> None:
+    """A NaN or infinite coordinate is not outside the region, so it comes out in the area."""
     broken = _utm_square()
     broken[1] = {**broken[1], axis: value}
     df = _polygons([[broken], [_utm_square()]], crs=_UTM_31N)

@@ -665,6 +665,26 @@ def test_checked_lets_an_infinite_coordinate_through() -> None:
     assert _lengths(df) == [math.inf, 100_000.0]
 
 
+def test_checked_lets_a_nan_coordinate_through() -> None:
+    inside = [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)]
+    df = _lines([[(math.nan, 5_000_000.0), inside[1]], inside], crs="EPSG:32631")
+
+    (nan, length) = _lengths(df)
+    assert math.isnan(nan)
+    assert length == 100_000.0
+
+
+def test_checked_still_fails_the_finite_axis_of_a_nan_coordinate() -> None:
+    df = _lines(
+        [[(math.nan, -10_000_000.0), (500_000.0, 5_000_000.0)]], crs="EPSG:32631"
+    )
+
+    with pytest.raises(
+        ComputeError, match=r"\(NaN, -10000000\) lies outside the region"
+    ):
+        _lengths(df)
+
+
 def test_checked_nulls_a_multilinestring_with_one_part_outside_the_region() -> None:
     inside = [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)]
     outside = [(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]
