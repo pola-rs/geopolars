@@ -5,7 +5,7 @@ as described under `distance_method` and `distortion` on the Common arguments pa
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import TYPE_CHECKING, Any, Literal
 
 from geopolars._typing import OnDistorted
@@ -16,8 +16,6 @@ if TYPE_CHECKING:
     from geopolars.datatypes import GeoArrowType
 
 Measuring = Literal["lengths", "areas"]
-MeasureOn = Literal["planar", "geodesic"]
-Bounds = list[float]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -25,6 +23,7 @@ class DistortionCheck:
     """How far a measurement on the plane of a projected CRS may deviate from the ellipsoid,
     and what happens to a row where it may deviate further.
     See :ref:`distortion <arg-distortion>` on the Common arguments page for both fields.
+    Mirrors `DistortionCheck` in `src/expr/distance.rs`.
     """
 
     # UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
@@ -44,28 +43,18 @@ def validate_distortion(distortion: object) -> None:
         raise TypeError(msg)
 
 
-def _resolve_distance_method(
+def _measuring_kwargs(
     geometry: GeoArrowType,
     distance_method: DistanceMethod,
     distortion: DistortionCheck | None,
     measuring: Measuring,
-) -> tuple[MeasureOn, Bounds | None]:
-    """See `GeoArrowType._resolve_distance_method`."""
-    return geometry._resolve_distance_method(distance_method, distortion, measuring)
-
-
-def _measure_on_kwarg(
-    measure_on: MeasureOn, region: Bounds | None, distortion: DistortionCheck | None
-) -> MeasureOn | dict[str, dict[str, Any]]:
-    """The `measure_on` kwarg of the kernels, see `MeasureOn` in `src/expr/distance.rs`.
-    There is only a region to check against with a `DistortionCheck`.
-    """
-    if region is None or distortion is None:
-        return measure_on
+) -> dict[str, Any]:
+    """The kwargs every measuring kernel takes for `distance_method` and `distortion`."""
+    measure_on, region = geometry._resolve_distance_method(
+        distance_method, distortion, measuring
+    )
     return {
-        "checked": {
-            "region": region,
-            "on_outside": distortion.on_distorted,
-            "max_distortion": distortion.max_distortion,
-        }
+        "measure_on": measure_on,
+        "distortion": None if distortion is None else asdict(distortion),
+        "distortion_region": region,
     }

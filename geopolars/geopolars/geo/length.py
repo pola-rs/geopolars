@@ -19,8 +19,7 @@ from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.geo._dispatch import on_geometry
 from geopolars.geo._distance_method import (
     DistortionCheck,
-    _measure_on_kwarg,
-    _resolve_distance_method,
+    _measuring_kwargs,
     validate_distortion,
 )
 
@@ -62,16 +61,14 @@ def _length(
     zero = _has_no_length(column, geometry, allow_non_lines=allow_non_lines)
     if zero is not None:
         return zero
-    measure_on, region = _resolve_distance_method(
-        geometry, distance_method, distortion, "lengths"
-    )
+    measuring = _measuring_kwargs(geometry, distance_method, distortion, "lengths")
     # Whether PROJ can use the CRS is for the kernel to check.
     return register_plugin_function(
         plugin_path=LIB,
         args=[column],
         function_name="length",
         kwargs={
-            "measure_on": _measure_on_kwarg(measure_on, region, distortion),
+            **measuring,
             "ignore_nan": ignore_nan,
             "on_row_error": on_row_error,
         },

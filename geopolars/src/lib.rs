@@ -2,6 +2,9 @@ use polars::prelude::PolarsError;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3_polars::PolarsAllocator;
+use serde::de::value::StrDeserializer;
+use serde::de::{self, IntoDeserializer};
+use serde::Deserialize;
 
 mod cache;
 mod common_arguments;
@@ -115,65 +118,45 @@ fn crs_bounds(
         .map_err(|e| polars_exception(py, e))
 }
 
-/// Whether [expr::distance::resolve_distance_method] measures on the plane (`"planar"`) or along the ellipsoid (`"geodesic"`),
-/// and the region it checks against for [MeasureOn::Checked](expr::distance::MeasureOn::Checked).
-type ResolvedForPython = (&'static str, Option<[f64; 4]>);
-
 /// See `GeoArrowType._resolve_distance_method`.
+/// Returns the `measure_on` and `distortion_region` kwargs of the measuring kernels.
 #[pyfunction]
-#[pyo3(signature = (metadata, distance_method, distortion, *, measuring))]
+#[pyo3(signature = (metadata, distance_method, max_distortion, *, measuring))]
 fn resolve_distance_method(
     py: Python<'_>,
     metadata: Option<&str>,
     distance_method: &str,
-    distortion: Option<(String, f64)>,
+    max_distortion: Option<f64>,
     measuring: &str,
-) -> PyResult<ResolvedForPython> {
-    use expr::distance::{DistanceMethod, DistortionCheck, MeasureOn};
+) -> PyResult<(&'static str, Option<[f64; 4]>)> {
+    use expr::distance::{DistanceMethod, MeasureOn};
 
     let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    let method = match distance_method {
-        "auto" => DistanceMethod::Auto,
-        "planar" => DistanceMethod::Planar,
-        "geodesic" => DistanceMethod::Geodesic,
-        _ => {
-            return Err(PyValueError::new_err(format!(
-                "`distance_method` must be \"auto\", \"planar\" or \"geodesic\", got {distance_method:?}"
-            )))
-        }
+    let method = parse_arg(
+        "distance_method",
+        distance_method,
+        DistanceMethod::deserialize,
+    )?;
+    let measuring = parse_arg("measuring", measuring, proj::Measuring::deserialize)?;
+    let (on, region) =
+        expr::distance::resolve_distance_method(method, max_distortion, &metadata, measuring)
+            .map_err(|e| polars_exception(py, e))?;
+    let on = match on {
+        MeasureOn::Planar => "planar",
+        MeasureOn::Geodesic => "geodesic",
     };
-    let distortion = match distortion {
-        None => None,
-        Some((on_distorted, max_distortion)) => Some(DistortionCheck {
-            max_distortion,
-            on_distorted: match on_distorted.as_str() {
-                "error" => geopolars_compute::OnOutside::Error,
-                "null" => geopolars_compute::OnOutside::Null,
-                _ => {
-                    return Err(PyValueError::new_err(format!(
-                        "`on_distorted` must be \"error\" or \"null\", got {on_distorted:?}"
-                    )))
-                }
-            },
-        }),
-    };
-    let measuring = match measuring {
-        "lengths" => proj::Measuring::Lengths,
-        "areas" => proj::Measuring::Areas,
-        _ => {
-            return Err(PyValueError::new_err(format!(
-                "`measuring` must be \"lengths\" or \"areas\", got {measuring:?}"
-            )))
-        }
-    };
-    let on = expr::distance::resolve_distance_method(method, distortion, &metadata, measuring)
-        .map_err(|e| polars_exception(py, e))?;
-    Ok(match on {
-        MeasureOn::Planar => ("planar", None),
-        MeasureOn::Geodesic => ("geodesic", None),
-        MeasureOn::Checked { region, .. } => ("planar", Some(region)),
-    })
+    Ok((on, region))
+}
+
+/// Parses the string argument `name` of a pyfunction with `parse`,
+/// the serde mapping a kernel's kwargs take it with.
+fn parse_arg<'a, T>(
+    name: &str,
+    value: &'a str,
+    parse: impl FnOnce(StrDeserializer<'a, de::value::Error>) -> Result<T, de::value::Error>,
+) -> PyResult<T> {
+    parse(value.into_deserializer()).map_err(|e| PyValueError::new_err(format!("`{name}`: {e}")))
 }
 
 /// `err` as the matching exception of the host `polars` package,

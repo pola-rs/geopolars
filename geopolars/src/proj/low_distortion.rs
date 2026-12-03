@@ -24,6 +24,7 @@ use proj_sys::{
     proj_prime_meridian_get_parameters, proj_trans, PJ_COORD, PJ_DIRECTION_PJ_INV,
     PJ_LOG_LEVEL_PJ_LOG_NONE, PJ_LP,
 };
+use serde::Deserialize;
 
 use super::{is_equal_area, Context, Object};
 use crate::cache::SharedCache;
@@ -38,7 +39,8 @@ const REFINE_STEPS: usize = 20;
 const ZOOM_STEPS: usize = 5;
 
 /// What the plane has to keep close to the ellipsoid.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub enum Measuring {
     /// Lengths, also those between two separate points.
     Lengths,

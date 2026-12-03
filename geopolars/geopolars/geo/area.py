@@ -24,8 +24,7 @@ from geopolars.datatypes import MultiPolygonType, PolygonType
 from geopolars.geo._dispatch import on_geometry
 from geopolars.geo._distance_method import (
     DistortionCheck,
-    _measure_on_kwarg,
-    _resolve_distance_method,
+    _measuring_kwargs,
     validate_distortion,
 )
 from geopolars.geo.fix_out_of_bounds import CrsBounds, _bounds
@@ -71,11 +70,11 @@ def _area(
     zero = _encloses_nothing(column, geometry, allow_non_polygons=allow_non_polygons)
     if zero is not None:
         return zero
-    measure_on, region = _resolve_distance_method(
-        geometry, distance_method, distortion, "areas"
-    )
+    measuring = _measuring_kwargs(geometry, distance_method, distortion, "areas")
     if on_out_of_bounds == "auto":
-        on_out_of_bounds = "ignore" if measure_on == "planar" else "error"
+        on_out_of_bounds = (
+            "error" if measuring["measure_on"] == "geodesic" else "ignore"
+        )
     # PROJ is only asked for the bounds when they are checked.
     bounds = None if on_out_of_bounds == "ignore" else _bounds(geometry, crs_bounds)
     # Whether PROJ can measure in the CRS is for the kernel to check, while the plan is built.
@@ -84,7 +83,7 @@ def _area(
         args=[column],
         function_name="area",
         kwargs={
-            "measure_on": _measure_on_kwarg(measure_on, region, distortion),
+            **measuring,
             "on_row_error": on_row_error,
             "early_coord_check": early_coord_check,
             "bounds": bounds,

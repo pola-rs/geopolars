@@ -19,8 +19,7 @@ from geopolars.datatypes import PointType
 from geopolars.geo._dispatch import ensure_same_crs, on_geometry_pair
 from geopolars.geo._distance_method import (
     DistortionCheck,
-    _measure_on_kwarg,
-    _resolve_distance_method,
+    _measuring_kwargs,
     validate_distortion,
 )
 
@@ -56,9 +55,7 @@ def _distance(
     if distance_method == "geodesic" and not a_dtype._declares_crs():
         msg = "a geodesic distance needs a CRS to measure on, but neither point declares one"
         raise TypeError(msg)
-    measure_on, region = _resolve_distance_method(
-        a_dtype, distance_method, distortion, "lengths"
-    )
+    measuring = _measuring_kwargs(a_dtype, distance_method, distortion, "lengths")
 
     # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
     # The kernel counts the height itself, when both points carry one.
@@ -67,7 +64,7 @@ def _distance(
         args=[a, b],
         function_name="distance",
         kwargs={
-            "measure_on": _measure_on_kwarg(measure_on, region, distortion),
+            **measuring,
             "on_row_error": on_row_error,
         },
         is_elementwise=True,

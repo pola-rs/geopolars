@@ -118,15 +118,13 @@ class GeoArrowType(pl.datatypes.BaseExtension):
     ) -> tuple[Literal["planar", "geodesic"], list[float] | None]:
         """Where `distance_method` measures this geometry,
         see `expr::distance::resolve_distance_method` in Rust.
-        Returns `"planar"` or `"geodesic"`, and the `[xmin, ymin, xmax, ymax]` `distortion` checks against.
+        Returns the `measure_on` and `distortion_region` kwargs of the measuring kernels:
+        `"planar"` or `"geodesic"`, and the `[xmin, ymin, xmax, ymax]` `distortion` checks against,
+        or `None` when nothing is checked.
         """
-        check = (
-            None
-            if distortion is None
-            else (distortion.on_distorted, distortion.max_distortion)
-        )
+        max_distortion = None if distortion is None else distortion.max_distortion
         return _rust.resolve_distance_method(
-            self.ext_metadata(), distance_method, check, measuring=measuring
+            self.ext_metadata(), distance_method, max_distortion, measuring=measuring
         )
 
     def __repr__(self) -> str:

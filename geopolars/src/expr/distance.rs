@@ -1,6 +1,6 @@
 //! How far apart two points are.
 //! Implements the Python `distance`.
-//! Also holds the [`geodesic_metric`] cache and [MeasureOn], which `area` and `length` measure with too.
+//! Also holds the [`geodesic_metric`] cache, [MeasureOn] and [distortion_check], which `area` and `length` measure with too.
 
 use std::rc::Rc;
 
@@ -47,7 +47,8 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
 
 /// The `distance_method` of the Python `distance`, `length`, `area`, and `centroid`,
 /// which [resolve_distance_method] turns into a [MeasureOn] while the plan is built.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
 pub(crate) enum DistanceMethod {
     /// See [resolve_distance_method].
     Auto,
@@ -56,44 +57,41 @@ pub(crate) enum DistanceMethod {
     Geodesic,
 }
 
-/// The `DistortionCheck` of the Python `distance`, `length`, `area`, and `centroid`.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// The `distortion` of the Python `distance`, `length`, `area`, and `centroid`.
+/// Mirrors the Python `DistortionCheck`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub(crate) struct DistortionCheck {
     pub(crate) max_distortion: f64,
+    #[serde(with = "OnOutsideDef")]
     pub(crate) on_distorted: OnOutside,
 }
 
 /// Where a kernel measures, as [resolve_distance_method] resolved `distance_method` for it.
 /// The kernels take it as their `measure_on` kwarg.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum MeasureOn {
     /// See [`Planar`].
     Planar,
     /// See [`GeodesicMetric`].
     Geodesic,
-    /// On the plane, checking every coordinate against `region`,
-    /// the one [low_distortion_region] found for the CRS while the plan was built.
-    Checked {
-        region: Bounds,
-        #[serde(with = "OnOutsideDef")]
-        on_outside: OnOutside,
-        max_distortion: f64,
-    },
 }
 
-/// Resolves where `method` measures a geometry with `metadata`, and whether it checks the coordinates there.
+/// Resolves where `method` measures a geometry with `metadata`,
+/// and the region a [DistortionCheck] with `max_distortion` checks the coordinates against there.
+/// The region is `None` where nothing is checked.
 /// It implements `distance_method` and `distortion` as the Common arguments page describes them.
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
-    distortion: Option<DistortionCheck>,
+    max_distortion: Option<f64>,
     metadata: &ExtensionMetadata,
     measuring: Measuring,
-) -> PolarsResult<MeasureOn> {
+) -> PolarsResult<(MeasureOn, Option<Bounds>)> {
     if !metadata.declares_crs() {
         return Ok(match method {
-            DistanceMethod::Geodesic => MeasureOn::Geodesic,
-            DistanceMethod::Auto | DistanceMethod::Planar => MeasureOn::Planar,
+            DistanceMethod::Geodesic => (MeasureOn::Geodesic, None),
+            DistanceMethod::Auto | DistanceMethod::Planar => (MeasureOn::Planar, None),
         });
     }
     let on_plane = match method {
@@ -104,29 +102,25 @@ pub(crate) fn resolve_distance_method(
         DistanceMethod::Auto => is_projected(metadata.crs()?)?,
     };
     if !on_plane {
-        return Ok(MeasureOn::Geodesic);
+        return Ok((MeasureOn::Geodesic, None));
     }
-    let Some(check) = distortion else {
-        return Ok(MeasureOn::Planar);
+    let Some(max_distortion) = max_distortion else {
+        return Ok((MeasureOn::Planar, None));
     };
     let crs = metadata.crs()?;
     // PROJ cannot take longitude/latitude into some CRSes, such as EPSG:3145,
     // which only the plane can measure then.
-    let region = low_distortion_region(crs, measuring, check.max_distortion).map_err(|e| {
+    let region = low_distortion_region(crs, measuring, max_distortion).map_err(|e| {
         polars_err!(
             ComputeError: "{e}, so `distortion` cannot find where {crs} measures {measuring} \
             on its plane to check against; pass `distortion=None` to measure on the plane unchecked"
         )
     })?;
-    let tolerance = percentage(check.max_distortion);
+    let tolerance = percentage(max_distortion);
     match region {
         // A geographic CRS measured on its plane is in degrees, so there is no distortion to check.
-        Region::NotProjected | Region::Unbounded => Ok(MeasureOn::Planar),
-        Region::Within { region } => Ok(MeasureOn::Checked {
-            region,
-            on_outside: check.on_distorted,
-            max_distortion: check.max_distortion,
-        }),
+        Region::NotProjected | Region::Unbounded => Ok((MeasureOn::Planar, None)),
+        Region::Within { region } => Ok((MeasureOn::Planar, Some(region))),
         Region::NoAreaOfUse => polars_bail!(
             ComputeError: "{crs} has no area of use, so `distortion` has nothing to check {measuring} \
             on its plane against; pass `distortion=None` to measure on the plane unchecked, \
@@ -141,22 +135,19 @@ pub(crate) fn resolve_distance_method(
     }
 }
 
-impl MeasureOn {
-    /// The check a kernel measuring on the plane runs, `None` if it runs none.
-    pub(crate) fn region_check(&self) -> Option<BoundsCheck> {
-        match *self {
-            MeasureOn::Planar | MeasureOn::Geodesic => None,
-            MeasureOn::Checked {
-                region,
-                on_outside,
-                max_distortion,
-            } => Some(BoundsCheck::low_distortion(
-                region,
-                on_outside,
-                max_distortion,
-            )),
-        }
-    }
+/// The check a kernel measuring on the plane runs for `distortion`,
+/// against the `region` [resolve_distance_method] found for it.
+/// `None` if it runs none.
+pub(crate) fn distortion_check(
+    distortion: Option<DistortionCheck>,
+    region: Option<Bounds>,
+) -> Option<BoundsCheck> {
+    let (check, region) = distortion.zip(region)?;
+    Some(BoundsCheck::low_distortion(
+        region,
+        check.on_distorted,
+        check.max_distortion,
+    ))
 }
 
 /// The keyword arguments of the Python `distance`.
@@ -164,6 +155,10 @@ impl MeasureOn {
 #[serde(deny_unknown_fields)]
 pub(crate) struct DistanceKwargs {
     pub(crate) measure_on: MeasureOn,
+    /// The `DistortionCheck` the Python side passed as `distortion`.
+    pub(crate) distortion: Option<DistortionCheck>,
+    /// The region `distortion` checks against, looked up at plan time.
+    pub(crate) distortion_region: Option<Bounds>,
     #[serde(with = "OnRowErrorDef")]
     pub(crate) on_row_error: OnRowError,
     // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
@@ -211,7 +206,7 @@ fn kernel_output_type_distance(
     kwargs: DistanceKwargs,
 ) -> PolarsResult<Field> {
     match kwargs.measure_on {
-        MeasureOn::Planar | MeasureOn::Checked { .. } => {
+        MeasureOn::Planar => {
             shared_crs(input_fields)?;
         }
         MeasureOn::Geodesic => {
@@ -277,9 +272,9 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
     ];
     let on_row_error = kwargs.on_row_error;
     match kwargs.measure_on {
-        MeasureOn::Planar | MeasureOn::Checked { .. } => {
+        MeasureOn::Planar => {
             shared_crs(&fields)?;
-            let check = kwargs.measure_on.region_check();
+            let check = distortion_check(kwargs.distortion, kwargs.distortion_region);
             measure(inputs, |pair| pair.distances(&Planar, on_row_error, check))
         }
         MeasureOn::Geodesic => {
