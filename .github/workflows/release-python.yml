@@ -1,0 +1,112 @@
+# Build the wheels, and publish them to PyPI when a version tag is pushed.
+# Run it by hand to build and smoke-test the wheels without publishing.
+name: Release Python
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+env:
+  RUSTFLAGS: -C debuginfo=0 # Do not produce debug symbols to keep memory usage down
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            target: x86_64
+          # Native, as cross-compiling the bundled PROJ and GEOS is fragile.
+          - runner: ubuntu-24.04-arm
+            target: aarch64
+          - runner: macos-15
+            target: aarch64
+          - runner: windows-latest
+            target: x64
+    permissions:
+      contents: read
+    steps:
+      # https://github.com/marketplace/actions/checkout
+      - name: Check out codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # https://github.com/marketplace/actions/setup-python
+      # The wheel is abi3, so one interpreter builds it for every Python version.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      # The bundled PROJ generates its database with the sqlite3 binary.
+      # Linux installs it in the manylinux container, and macOS already has it.
+      - name: Install SQLite
+        if: runner.os == 'Windows'
+        run: |
+          choco install sqlite -y
+      # Editors read docstrings from source, so they need the `@doc` ones filled in.
+      - name: Fill in docstrings
+        run: |
+          python scripts/expand_docstrings.py geopolars/geopolars
+      # https://github.com/marketplace/actions/maturin-action
+      - name: Build wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b
+        with:
+          working-directory: geopolars
+          target: ${{ matrix.target }}
+          # 2_28 has a recent enough sqlite3 for PROJ.
+          manylinux: '2_28'
+          before-script-linux: dnf install -y sqlite
+          args: --release --out dist
+      # Away from the build directory, this also checks that PROJ finds its embedded database.
+      - name: Smoke test wheel
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m pip install "$GITHUB_WORKSPACE"/geopolars/dist/*.whl polars
+          python - <<'EOF'
+          import polars as pl
+
+          from geopolars import geo
+
+          df = pl.DataFrame({"lon": [4.9, 5.12], "lat": [52.37, 52.09]}).select(
+              p=geo.point("lon", "lat", crs="EPSG:4326")
+          )
+          rd = df.select(geo.to_crs("p", "EPSG:28992")).select(x=geo.x("p"), y=geo.y("p"))
+          assert 120_000 < rd["x"][0] < 123_000 and 486_000 < rd["y"][0] < 489_000, rd
+          d = df.select(
+              geo.distance(pl.col("p").first(), pl.col("p").last(), distance_method="geodesic")
+          ).item()
+          assert 30_000 < d < 40_000, d
+          EOF
+      # https://github.com/marketplace/actions/upload-a-build-artifact
+      - name: Upload wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wheels-${{ runner.os }}-${{ matrix.target }}
+          path: geopolars/dist
+  publish:
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      # For trusted publishing.
+      id-token: write
+    steps:
+      # https://github.com/marketplace/actions/download-a-build-artifact
+      - name: Download wheels
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: wheels-*
+          merge-multiple: true
+          path: dist
+      # https://github.com/marketplace/actions/pypi-publish
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
