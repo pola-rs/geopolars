@@ -13,6 +13,7 @@ from geopolars.geo import (
     wkb,
     wkt,
 )
+from geopolars.geo._distance_method import DistortionCheck
 from geopolars.geo.construct import linestring, point, polygon
 
 if TYPE_CHECKING:
@@ -21,7 +22,6 @@ if TYPE_CHECKING:
     from geopolars._typing import (
         AngleUnit,
         DistanceMethod,
-        Distortion,
         EarlyCoordCheck,
         EmptyPolygonExterior,
         IntoExprColumn,
@@ -298,7 +298,7 @@ class ExprGeoNameSpace:
         weighing_method: CentroidWeighing = "auto",
         anchor: CentroidAnchor = "length_weighted_mean",
         distance_method: DistanceMethod = "planar",
-        distortion: Distortion = "ignore",
+        distortion: DistortionCheck | None = None,
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.geo.centroid import centroid
@@ -861,7 +861,7 @@ class ExprGeoNameSpace:
         other: IntoExprColumn,
         *,
         distance_method: DistanceMethod = "auto",
-        distortion: Distortion = "error",
+        distortion: DistortionCheck | None = DistortionCheck(),
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.geo.distance import distance
@@ -878,7 +878,7 @@ class ExprGeoNameSpace:
         self,
         *,
         distance_method: DistanceMethod = "auto",
-        distortion: Distortion = "error",
+        distortion: DistortionCheck | None = DistortionCheck(),
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
         on_row_error: OnRowError = "raise",
@@ -898,7 +898,7 @@ class ExprGeoNameSpace:
         self,
         *,
         distance_method: DistanceMethod = "auto",
-        distortion: Distortion = "error",
+        distortion: DistortionCheck | None = DistortionCheck(),
         allow_non_polygons: bool = False,
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite",

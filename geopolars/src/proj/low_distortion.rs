@@ -22,11 +22,6 @@ use proj_sys::{
 use super::{is_equal_area, Context, Object};
 use crate::cache::SharedCache;
 
-/// The default `max_distortion` of [low_distortion_region],
-/// the largest relative error the plane may make in a short length, or in a small area.
-/// UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
-pub const DISTORTION_TOLERANCE: f64 = 0.005;
-
 /// The share of the bounds of its area of use that a CRS with a [Region::Within] must measure within the tolerance it was searched with
 /// for `distance_method="auto"` to check it on its plane, rather than measure along the ellipsoid.
 /// CRSes made for measuring keep far more (NZTM, the lowest, 0.83 for areas),
@@ -78,7 +73,7 @@ static REGIONS: SharedCache<(String, Measuring, u64), Region> = SharedCache::new
 
 /// Finds the largest rectangle on the plane of `crs` that measures within `max_distortion`
 /// and lies within the bounds of its area of use.
-/// `max_distortion` is a relative error, such as [DISTORTION_TOLERANCE].
+/// `max_distortion` is the largest relative error the plane may make in a short length, or in a small area.
 /// A CRS without an area of use of its own takes one as [Context::area_of_use_degrees] does.
 ///
 /// `crs` is anything PROJ accepts.
@@ -364,8 +359,7 @@ mod tests {
 
     #[test]
     fn a_utm_zone_keeps_lengths_in_all_of_its_area_of_use() {
-        let [xmin, ymin, xmax, ymax] =
-            within_bounds_of("EPSG:32631", Measuring::Lengths, DISTORTION_TOLERANCE);
+        let [xmin, ymin, xmax, ymax] = within_bounds_of("EPSG:32631", Measuring::Lengths, 0.005);
 
         // From 0°E to 6°E, and from the equator to 84°N.
         assert!(xmin < 300_000.0 && xmax > 700_000.0, "{xmin}, {xmax}");
@@ -375,8 +369,7 @@ mod tests {
     #[test]
     fn mercator_keeps_lengths_only_near_the_equator() {
         // World Mercator, whose area of use runs from 80°S to 84°N.
-        let [xmin, ymin, xmax, ymax] =
-            within_bounds_of("EPSG:3395", Measuring::Lengths, DISTORTION_TOLERANCE);
+        let [xmin, ymin, xmax, ymax] = within_bounds_of("EPSG:3395", Measuring::Lengths, 0.005);
 
         // The whole width of the world.
         assert!(

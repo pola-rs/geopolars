@@ -12,6 +12,7 @@ Size and distance
     area
     length
     distance
+    DistortionCheck
 
 Bounds
 ~~~~~~

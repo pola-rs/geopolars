@@ -13,7 +13,7 @@ from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
 
 from geopolars import geo
-from geopolars._typing import DistanceMethod, Distortion
+from geopolars._typing import DistanceMethod
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,
@@ -23,6 +23,7 @@ from geopolars.datatypes import (
     PointXY,
     PolygonXY,
 )
+from geopolars.geo import DistortionCheck
 from tests.unit.conftest import XY, Dimension
 
 _SQUARE = [
@@ -64,7 +65,10 @@ def _relabelled(
 Area = Callable[..., pl.Expr]
 
 
-def _area_by(distance_method: DistanceMethod, distortion: Distortion = "error") -> Area:
+def _area_by(
+    distance_method: DistanceMethod,
+    distortion: DistortionCheck | None = geo.DistortionCheck(),
+) -> Area:
     return partial(geo.area, distance_method=distance_method, distortion=distortion)
 
 
@@ -795,8 +799,13 @@ def test_checked_refuses_a_polygon_outside_the_region() -> None:
         _areas(geo.area, df)
 
 
-@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
-def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) -> None:
+@pytest.mark.parametrize(
+    "distortion",
+    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
+)
+def test_planar_checks_nothing_whatever_distortion_says(
+    distortion: DistortionCheck | None,
+) -> None:
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
 
     assert _areas(_area_by("planar", distortion=distortion), df) == [16.0]
@@ -877,7 +886,9 @@ def test_checked_ignores_the_bounds_by_default() -> None:
         _areas(area, df)
 
 
-@pytest.mark.parametrize("distortion", ["error", "null"])
+@pytest.mark.parametrize(
+    "distortion", [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null")]
+)
 @pytest.mark.parametrize(
     "crs",
     [
@@ -891,7 +902,7 @@ def test_checked_ignores_the_bounds_by_default() -> None:
     ids=["web-mercator", "polar", "lambert-conic-europe"],
 )
 def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_area_of_use_accurate(
-    crs: str, distortion: Distortion
+    crs: str, distortion: DistortionCheck | None
 ) -> None:
     df = _rings([_utm_square()], crs=crs)
     auto = partial(geo.area, distortion=distortion)
@@ -903,7 +914,9 @@ def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_are
 def test_distortion_null_nulls_only_the_polygon_outside_the_region() -> None:
     df = _polygons([[_utm_square(x=2_500_000.0)], None, [_utm_square()]], crs=_UTM_31N)
 
-    assert _areas(partial(geo.area, distortion="null"), df) == [None, None, 16.0]
+    assert _areas(
+        partial(geo.area, distortion=geo.DistortionCheck(on_distorted="null")), df
+    ) == [None, None, 16.0]
 
 
 def test_distortion_null_leaves_other_row_errors_to_on_row_error() -> None:
@@ -912,7 +925,7 @@ def test_distortion_null_leaves_other_row_errors_to_on_row_error() -> None:
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
     area = partial(
         geo.area,
-        distortion="null",
+        distortion=geo.DistortionCheck(on_distorted="null"),
         on_out_of_bounds="error",
         crs_bounds="area_of_use",
     )
@@ -925,9 +938,48 @@ def test_checked_suggests_distortion_null() -> None:
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
 
     with pytest.raises(
-        ComputeError, match='Pass `distortion="null"` to make such a row null'
+        ComputeError,
+        match=r'Pass `distortion=geo\.DistortionCheck\(on_distorted="null"\)` to make such a row null',
     ):
         _areas(geo.area, df)
+
+
+def _lambert_93_square() -> list[dict[str, float]]:
+    """A 4 m square in Lambert-93, 6050 km north,
+    where it keeps areas to within 1%, but not to within 0.5%."""
+    return [{"x": p["x"] + 700_000.0, "y": p["y"] + 6_050_000.0} for p in _SQUARE]
+
+
+def test_a_larger_max_distortion_lets_through_a_polygon_that_the_default_fails() -> (
+    None
+):
+    df = _rings([_lambert_93_square()], crs="EPSG:2154")
+
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _areas(geo.area, df)
+    widened = partial(geo.area, distortion=geo.DistortionCheck(max_distortion=0.01))
+    assert _areas(widened, df) == [16.0]
+
+
+def test_checked_names_the_max_distortion_it_was_given() -> None:
+    df = _rings([_lambert_93_square()], crs="EPSG:2154")
+    narrowed = partial(geo.area, distortion=geo.DistortionCheck(max_distortion=0.004))
+
+    with pytest.raises(ComputeError, match=r"to within 0\.4%"):
+        _areas(narrowed, df)
+
+
+@pytest.mark.parametrize("max_distortion", [math.nan, math.inf, 0.0, -0.01])
+def test_a_max_distortion_that_is_not_finite_and_above_0_is_refused(
+    max_distortion: float,
+) -> None:
+    with pytest.raises(ValueError, match="`max_distortion` must be finite and above 0"):
+        geo.DistortionCheck(max_distortion=max_distortion)
+
+
+def test_an_unknown_on_distorted_is_refused() -> None:
+    with pytest.raises(ValueError, match="`on_distorted` must be one of"):
+        geo.DistortionCheck(on_distorted="ignore")  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("axis", ["x", "y"])
@@ -1126,15 +1178,17 @@ def test_an_unknown_distance_method_is_refused() -> None:
         geo.area("polygon", distance_method="Geodesic")  # type: ignore[arg-type]
 
 
-def test_an_unknown_distortion_is_refused() -> None:
-    with pytest.raises(ValueError, match="`distortion` must be one of"):
-        geo.area("polygon", distortion="warn")  # type: ignore[arg-type]
+def test_a_distortion_string_is_refused() -> None:
+    with pytest.raises(
+        TypeError, match="`distortion` must be a `DistortionCheck` or None"
+    ):
+        geo.area("polygon", distortion="error")  # type: ignore[arg-type]
 
 
 def test_the_namespace_passes_distortion_on() -> None:
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
 
-    out = df.select(pl.col("polygon").geo.area(distortion="ignore"))
+    out = df.select(pl.col("polygon").geo.area(distortion=None))
 
     assert out.to_series().to_list() == [16.0]
 

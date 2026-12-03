@@ -24,7 +24,7 @@ use crate::geoarrow::{
 };
 use crate::proj::{
     build_geodesic_metric, is_projected, low_distortion_region, Measuring, Region,
-    DISTORTION_TOLERANCE, MIN_ACCURATE_SHARE,
+    MIN_ACCURATE_SHARE,
 };
 
 thread_local! {
@@ -61,12 +61,11 @@ pub(crate) enum DistanceMethod {
     Geodesic,
 }
 
-/// The `distortion` of the Python `distance`, `length`, `area`, and `centroid`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Distortion {
-    Error,
-    Null,
-    Ignore,
+/// The `DistortionCheck` of the Python `distance`, `length`, `area`, and `centroid`.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct DistortionCheck {
+    pub(crate) max_distortion: f64,
+    pub(crate) on_distorted: OnOutside,
 }
 
 /// Where a kernel measures, as [resolve_distance_method] resolved `distance_method` for it.
@@ -83,6 +82,7 @@ pub(crate) enum MeasureOn {
         region: Bounds,
         #[serde(with = "OnOutsideDef")]
         on_outside: OnOutside,
+        max_distortion: f64,
     },
 }
 
@@ -91,7 +91,7 @@ pub(crate) enum MeasureOn {
 /// with the threshold of `"auto"` set by [MIN_ACCURATE_SHARE].
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
-    distortion: Distortion,
+    distortion: Option<DistortionCheck>,
     metadata: &ExtensionMetadata,
     measuring: Measuring,
 ) -> PolarsResult<MeasureOn> {
@@ -102,25 +102,24 @@ pub(crate) fn resolve_distance_method(
         });
     }
     let crs = metadata.crs()?;
-    let on_outside = match (method, distortion) {
+    let check = match (method, distortion) {
         (DistanceMethod::Geodesic, _) => return Ok(MeasureOn::Geodesic),
         (DistanceMethod::Planar, _) => return Ok(MeasureOn::Planar),
-        (DistanceMethod::Auto, Distortion::Ignore) => {
+        (DistanceMethod::Auto, None) => {
             return Ok(if is_projected(crs)? {
                 MeasureOn::Planar
             } else {
                 MeasureOn::Geodesic
             });
         }
-        (DistanceMethod::Auto, Distortion::Error) => OnOutside::Error,
-        (DistanceMethod::Auto, Distortion::Null) => OnOutside::Null,
+        (DistanceMethod::Auto, Some(check)) => check,
     };
     // PROJ cannot take longitude/latitude into some CRSes, such as EPSG:3145,
     // which only the plane can measure then.
-    let region = low_distortion_region(crs, measuring, DISTORTION_TOLERANCE).map_err(|e| {
+    let region = low_distortion_region(crs, measuring, check.max_distortion).map_err(|e| {
         polars_err!(
             ComputeError: "{e}, so `distortion` cannot find where {crs} measures {measuring} \
-            on its plane to check against; pass `distortion=\"ignore\"` or \
+            on its plane to check against; pass `distortion=None` or \
             `distance_method=\"planar\"` to measure on the plane unchecked"
         )
     })?;
@@ -129,7 +128,11 @@ pub(crate) fn resolve_distance_method(
         Region::Within {
             region,
             accurate_share,
-        } if accurate_share >= MIN_ACCURATE_SHARE => MeasureOn::Checked { region, on_outside },
+        } if accurate_share >= MIN_ACCURATE_SHARE => MeasureOn::Checked {
+            region,
+            on_outside: check.on_distorted,
+            max_distortion: check.max_distortion,
+        },
         Region::Within { .. } | Region::Distorted | Region::NoAreaOfUse | Region::NotProjected => {
             MeasureOn::Geodesic
         }
@@ -144,17 +147,19 @@ const INSTEAD_OF_CHECKING: &str =
 /// A row fails if a coordinate lies outside the region [low_distortion_region] finds within the area of use of the CRS.
 pub(crate) struct CheckedMethod {
     check: RegionCheck,
+    max_distortion: f64,
     measuring: Measuring,
     crs_label: String,
 }
 
 impl CheckedMethod {
     /// Prepares the check for a geometry column `field` with a CRS.
-    /// `region` and `on_outside` come from the [MeasureOn::Checked] that [resolve_distance_method] gave for that CRS
-    /// while the plan was built.
+    /// `region`, `on_outside`, and `max_distortion` come from the [MeasureOn::Checked]
+    /// that [resolve_distance_method] gave for that CRS while the plan was built.
     pub(crate) fn new(
         region: Bounds,
         on_outside: OnOutside,
+        max_distortion: f64,
         measuring: Measuring,
         field: &Field,
     ) -> PolarsResult<Self> {
@@ -162,6 +167,7 @@ impl CheckedMethod {
         let crs = metadata.crs()?;
         Ok(Self {
             check: RegionCheck { region, on_outside },
+            max_distortion,
             measuring,
             crs_label: metadata.crs_label().unwrap_or(crs).to_owned(),
         })
@@ -179,12 +185,12 @@ impl CheckedMethod {
     fn check_chunk_outside_error(&self, OutsideRegion { x, y }: OutsideRegion) -> PolarsError {
         let crs = &self.crs_label;
         let measuring = self.measuring;
-        let tolerance = DISTORTION_TOLERANCE * 100.0;
+        let tolerance = self.max_distortion * 100.0;
         polars_err!(
             ComputeError: "the coordinate ({x}, {y}) lies outside the region {crs} is checked against, \
             the largest rectangle within its area of use where it measures {measuring} \
             on its plane to within {tolerance}%; {INSTEAD_OF_CHECKING}. \
-            Pass `distortion=\"null\"` to make such a row null instead"
+            Pass `distortion=geo.DistortionCheck(on_distorted=\"null\")` to make such a row null instead"
         )
     }
 
@@ -325,9 +331,19 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
             let metric = geodesic_metric(&geodesic_crs(&fields)?)?;
             measure(inputs, |pair| pair.distances(&*metric, on_row_error))
         }
-        MeasureOn::Checked { region, on_outside } => {
+        MeasureOn::Checked {
+            region,
+            on_outside,
+            max_distortion,
+        } => {
             shared_crs(&fields)?;
-            let checked = CheckedMethod::new(region, on_outside, Measuring::Lengths, &fields[0])?;
+            let checked = CheckedMethod::new(
+                region,
+                on_outside,
+                max_distortion,
+                Measuring::Lengths,
+                &fields[0],
+            )?;
             measure(inputs, |pair| checked.distances(pair, on_row_error))
         }
     }

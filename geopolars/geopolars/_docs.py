@@ -226,7 +226,7 @@ When measuring on the plane of a projected CRS,
 `distortion` checks every coordinate against a rectangle in which the CRS keeps {measured} within `max_distortion`
 (0.5% by default).
 By default, a row with a coordinate outside that rectangle fails (see `on_row_error`).
-`distortion=DistortionCheck(on_distorted="null")` makes such a row null instead,
+`distortion=geo.DistortionCheck(on_distorted="null")` makes such a row null instead,
 and `distortion=None` skips the check.
 A CRS that keeps {measured} within `max_distortion` nowhere in its area of use raises while the plan is built.
 See :ref:`distortion <arg-distortion>` on the Common arguments page for how the rectangle is found,

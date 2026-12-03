@@ -58,9 +58,18 @@ fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
                 areas_with(&*metric, chunk, kind, &kwargs)
             })
         }
-        MeasureOn::Checked { region, on_outside } => {
-            let checked =
-                CheckedMethod::new(region, on_outside, Measuring::Areas, &inputs[0].field())?;
+        MeasureOn::Checked {
+            region,
+            on_outside,
+            max_distortion,
+        } => {
+            let checked = CheckedMethod::new(
+                region,
+                on_outside,
+                max_distortion,
+                Measuring::Areas,
+                &inputs[0].field(),
+            )?;
             measure(&inputs[0], |chunk, kind| {
                 checked.check_chunk(|check| {
                     checked_areas(

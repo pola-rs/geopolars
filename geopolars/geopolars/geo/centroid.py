@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING, Literal
 from polars.plugins import register_plugin_function
 
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod, Distortion, OnRowError
+from geopolars._typing import DistanceMethod, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import (
     MultiPointType,
@@ -16,6 +16,7 @@ from geopolars.datatypes import (
     PolygonType,
 )
 from geopolars.geo._dispatch import on_geometry
+from geopolars.geo._distance_method import DistortionCheck, validate_distortion
 from geopolars.geo.mean_coordinate import _mean_coordinate
 
 if TYPE_CHECKING:
@@ -34,7 +35,7 @@ def _centroid(
     weighing_method: CentroidWeighing,
     anchor: CentroidAnchor,
     distance_method: DistanceMethod,
-    distortion: Distortion,
+    distortion: DistortionCheck | None,
     on_row_error: OnRowError,
 ) -> pl.Expr:
     """The centroid of one geometry type, per row."""
@@ -64,7 +65,9 @@ def _centroid_auto_weighing_method(geometry: GeoArrowType) -> CentroidWeighing:
 
 
 def _centroid_refuse_unsupported_measuring(
-    geometry: GeoArrowType, distance_method: DistanceMethod, distortion: Distortion
+    geometry: GeoArrowType,
+    distance_method: DistanceMethod,
+    distortion: DistortionCheck | None,
 ) -> None:
     # A point is its own centroid, however it is measured.
     if isinstance(geometry, PointType) or distance_method == "planar":
@@ -88,7 +91,7 @@ def _centroid_refuse_unsupported_measuring(
             )
         else:
             reason = (
-                f'`distortion="{distortion}"` checks where the CRS of {geometry!r}'
+                f"`distortion={distortion!r}` checks where the CRS of {geometry!r}"
                 f" distorts {measuring}"
             )
             cannot = "check that"
@@ -107,7 +110,7 @@ def centroid(
     weighing_method: CentroidWeighing = "auto",
     anchor: CentroidAnchor = "length_weighted_mean",
     distance_method: DistanceMethod = "planar",
-    distortion: Distortion = "ignore",
+    distortion: DistortionCheck | None = None,
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """The centroid is the 'middle' of a geometry, represented as a weighted average of every axis.
@@ -214,7 +217,7 @@ def centroid(
     validate_one_of("weighing_method", weighing_method, CentroidWeighing)
     validate_one_of("anchor", anchor, CentroidAnchor)
     validate_one_of("distance_method", distance_method, DistanceMethod)
-    validate_one_of("distortion", distortion, Distortion)
+    validate_distortion(distortion)
     validate_one_of("on_row_error", on_row_error, OnRowError)
     return on_geometry(
         geometry,

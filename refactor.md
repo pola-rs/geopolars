@@ -24,7 +24,7 @@ Stage 1 changes only the docs, so that they can be checked before any code follo
       on_distorted: Literal["error", "null"] = "error"
   ```
 
-  - Exported as `geopolars.DistortionCheck`.
+  - Exported as `geo.DistortionCheck`, like `geo.CloseRings` and `geo.OutOfBounds`.
   - `None` replaces `"ignore"`. Strings are no longer accepted.
   - `__post_init__` raises `ValueError` for a `max_distortion` that is not finite or is not above 0,
     and for an unknown `on_distorted`.
@@ -90,14 +90,14 @@ Rust only, with no change in behaviour.
     Note that it was tried at 0.5%.
 - `geopolars/src/expr/distance.rs`: pass `DISTORTION_TOLERANCE` for now.
 
-## Stage 3: `DistortionCheck` in the API
+## Stage 3: `DistortionCheck` in the API (done)
 
 Replace the string with the dataclass, with `None` doing what `"ignore"` does now.
 The rules of `resolve_distance_method` stay the same, apart from the tolerance coming from the user.
 
 - Python:
   - Add `DistortionCheck` (see *Decisions*), and export it from `geopolars`.
-    List it in `geopolars/docs/source/reference/functions.rst`, so that it gets its own API page.
+    List it in `geopolars/docs/source/reference/geo/measurement.rst`, so that it gets its own API page.
   - `geopolars/geopolars/_typing.py`: remove the `Distortion` literal, or point it at `DistortionCheck | None`.
   - Change the signatures of `distance`, `length`, `area` and `centroid`,
     and of their namespace methods in `geopolars/geopolars/expr/geo.py`.

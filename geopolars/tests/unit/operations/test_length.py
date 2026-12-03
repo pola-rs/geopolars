@@ -13,7 +13,6 @@ from polars.testing import assert_series_equal
 
 import geopolars as gpl
 from geopolars import geo
-from geopolars._typing import Distortion
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringType,
@@ -24,6 +23,7 @@ from geopolars.datatypes import (
     PointXY,
     PolygonXY,
 )
+from geopolars.geo import DistortionCheck
 from tests.unit.conftest import (
     BNG_WKT1_TOWGS84,
     EQUATORIAL_MERCATOR_WKT2,
@@ -89,7 +89,9 @@ def _multilines(
 
 
 def _lengths(
-    df: pl.DataFrame, distance_method: Method = "auto", distortion: Distortion = "error"
+    df: pl.DataFrame,
+    distance_method: Method = "auto",
+    distortion: DistortionCheck | None = geo.DistortionCheck(),
 ) -> list:
     (name,) = df.columns
     out = df.select(
@@ -548,7 +550,7 @@ def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_are
     df = _lines([[(500_000.0, -2_000_000.0), (500_000.0, -1_900_000.0)]], crs=crs)
 
     assert _lengths(df) == _lengths(df, "geodesic")
-    assert _lengths(df) != _lengths(df, "planar", "ignore")
+    assert _lengths(df) != _lengths(df, "planar", None)
 
 
 def test_checked_measures_a_line_along_its_edges_on_the_plane() -> None:
@@ -631,7 +633,9 @@ def test_distortion_null_nulls_only_the_line_with_a_coordinate_outside_the_regio
         crs="EPSG:32631",
     )
 
-    out = df.select(geo.length("line", distortion="null"))
+    out = df.select(
+        geo.length("line", distortion=geo.DistortionCheck(on_distorted="null"))
+    )
     assert out.to_series().to_list() == [None, None, 100_000.0]
 
 
@@ -641,11 +645,6 @@ def test_checked_lets_an_infinite_coordinate_through() -> None:
     df = _lines([[(math.inf, 5_000_000.0), inside[1]], inside], crs="EPSG:32631")
 
     assert _lengths(df) == [math.inf, 100_000.0]
-
-
-def test_distortion_value_check_is_refused() -> None:
-    with pytest.raises(ValueError, match="`distortion` must be one of"):
-        geo.length("line", distortion="check")  # type: ignore[arg-type]
 
 
 def test_checked_nulls_a_multilinestring_with_one_part_outside_the_region() -> None:
@@ -696,8 +695,13 @@ def test_auto_measures_a_projected_crs_without_an_area_of_use_along_the_ellipsoi
     assert _lengths(df, "planar") == [400_000.0]
 
 
-@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
-def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) -> None:
+@pytest.mark.parametrize(
+    "distortion",
+    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
+)
+def test_planar_checks_nothing_whatever_distortion_says(
+    distortion: DistortionCheck | None,
+) -> None:
     df = _lines(_OUTSIDE_UTM_31N, crs="EPSG:32631")
 
     assert _lengths(df, "planar", distortion) == [2_000_000.0]
@@ -709,7 +713,7 @@ def test_ignoring_distortion_measures_outside_the_region_on_the_plane(
 ) -> None:
     df = _lines(_OUTSIDE_UTM_31N, crs="EPSG:32631")
 
-    assert _lengths(df, distance_method, "ignore") == [2_000_000.0]
+    assert _lengths(df, distance_method, None) == [2_000_000.0]
 
 
 @pytest.mark.parametrize("distance_method", ["auto", "planar"])
@@ -718,7 +722,7 @@ def test_ignoring_distortion_measures_web_mercator_on_the_plane(
 ) -> None:
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]], crs="EPSG:3857")
 
-    assert _lengths(df, distance_method, "ignore") == [5.0]
+    assert _lengths(df, distance_method, None) == [5.0]
 
 
 def test_auto_ignoring_distortion_still_measures_a_geographic_crs_geodesically() -> (
@@ -726,36 +730,43 @@ def test_auto_ignoring_distortion_still_measures_a_geographic_crs_geodesically()
 ):
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]], crs=WGS84)
 
-    assert _lengths(df, "auto", "ignore") == _lengths(df, "geodesic")
+    assert _lengths(df, "auto", None) == _lengths(df, "geodesic")
 
 
 def test_geodesic_ignores_distortion() -> None:
     df = _lines(_OUTSIDE_UTM_31N, crs="EPSG:32631")
 
-    assert _lengths(df, "geodesic", "error") == _lengths(df, "geodesic", "ignore")
+    assert _lengths(df, "geodesic", geo.DistortionCheck()) == _lengths(
+        df, "geodesic", None
+    )
 
 
 def test_planar_without_a_crs_ignores_distortion() -> None:
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]])
 
-    assert _lengths(df, "planar", "error") == [5.0]
+    assert _lengths(df, "planar", geo.DistortionCheck()) == [5.0]
 
 
-def test_an_unknown_distortion_is_refused() -> None:
-    with pytest.raises(ValueError, match="`distortion` must be one of"):
-        geo.length("line", distortion="warn")  # type: ignore[arg-type]
+def test_a_distortion_string_is_refused() -> None:
+    with pytest.raises(
+        TypeError, match="`distortion` must be a `DistortionCheck` or None"
+    ):
+        geo.length("line", distortion="error")  # type: ignore[arg-type]
 
 
 def test_the_namespace_forwards_distortion() -> None:
     df = _lines(_OUTSIDE_UTM_31N, crs="EPSG:32631")
 
-    out = df.select(gpl.col("line").geo.length(distortion="ignore"))
+    out = df.select(gpl.col("line").geo.length(distortion=None))
 
     assert out.to_series().to_list() == [2_000_000.0]
 
 
-@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
-def test_planar_ignores_the_crs(distortion: Distortion) -> None:
+@pytest.mark.parametrize(
+    "distortion",
+    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
+)
+def test_planar_ignores_the_crs(distortion: DistortionCheck | None) -> None:
     """The length is in degrees, measured in the space of the coordinates rather than along the ellipsoid."""
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]], crs=WGS84)
 

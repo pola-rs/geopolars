@@ -38,6 +38,13 @@ src = ["geopolars"]
 # the docs' fenced blocks hold snippet includes (`--8<--`), not Python
 extend-exclude = ["*.md"]
 
+[tool.ruff.lint.flake8-bugbear]
+# frozen, so sharing one instance as a default is safe
+extend-immutable-calls = [
+    "geopolars.geo.DistortionCheck",
+    "geopolars.geo._distance_method.DistortionCheck",
+]
+
 [tool.rumdl]
 # admonition bodies are indented, not code blocks
 flavor = "mkdocs"

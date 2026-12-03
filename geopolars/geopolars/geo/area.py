@@ -15,7 +15,6 @@ from polars.plugins import register_plugin_function
 from geopolars._docs import doc
 from geopolars._typing import (
     DistanceMethod,
-    Distortion,
     EarlyCoordCheck,
     OnOutOfBounds,
     OnRowError,
@@ -24,8 +23,10 @@ from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import MultiPolygonType, PolygonType
 from geopolars.geo._dispatch import on_geometry
 from geopolars.geo._distance_method import (
+    DistortionCheck,
     _measure_on_kwarg,
     _resolve_distance_method,
+    validate_distortion,
 )
 from geopolars.geo.fix_out_of_bounds import CrsBounds, _bounds
 
@@ -55,7 +56,7 @@ def _area(
     geometry: GeoArrowType,
     *,
     distance_method: DistanceMethod,
-    distortion: Distortion,
+    distortion: DistortionCheck | None,
     allow_non_polygons: bool,
     on_row_error: OnRowError,
     early_coord_check: EarlyCoordCheck,
@@ -98,7 +99,7 @@ def area(
     geometry: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
-    distortion: Distortion = "error",
+    distortion: DistortionCheck | None = DistortionCheck(),
     allow_non_polygons: bool = False,
     on_row_error: OnRowError = "raise",
     early_coord_check: EarlyCoordCheck = "finite",
@@ -207,7 +208,7 @@ def area(
         df.select(geo.area("parcel", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
-    validate_one_of("distortion", distortion, Distortion)
+    validate_distortion(distortion)
     validate_one_of("on_row_error", on_row_error, OnRowError)
     validate_one_of("early_coord_check", early_coord_check, EarlyCoordCheck)
     validate_one_of("on_out_of_bounds", on_out_of_bounds, OnOutOfBounds)

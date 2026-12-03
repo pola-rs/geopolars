@@ -14,8 +14,9 @@ from polars.testing import assert_series_equal
 
 import geopolars as gpl
 from geopolars import geo
-from geopolars._typing import DistanceMethod, Distortion
+from geopolars._typing import DistanceMethod
 from geopolars.datatypes import PointType, PointXY
+from geopolars.geo import DistortionCheck
 from tests.unit.conftest import EQUATORIAL_MERCATOR_WKT2, XY, Dimension
 
 WGS84 = "EPSG:4326"
@@ -44,7 +45,7 @@ def _pairs(
 def _distances(
     df: pl.DataFrame,
     distance_method: DistanceMethod = "auto",
-    distortion: Distortion = "error",
+    distortion: DistortionCheck | None = geo.DistortionCheck(),
 ) -> list[float | None]:
     return (
         df.select(
@@ -297,7 +298,9 @@ def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_are
     df = _pairs([a], [b], crs=WGS84).select(geo.to_crs(pl.all(), crs))
 
     assert _distances(df) == _distances(df, "geodesic")
-    assert _distances(df, "auto", "null") == _distances(df, "geodesic")
+    assert _distances(
+        df, "auto", geo.DistortionCheck(on_distorted="null")
+    ) == _distances(df, "geodesic")
 
 
 def test_auto_ignoring_distortion_measures_any_projected_crs_on_the_plane() -> None:
@@ -305,16 +308,21 @@ def test_auto_ignoring_distortion_measures_any_projected_crs_on_the_plane() -> N
         geo.to_crs(pl.all(), "EPSG:3857")
     )
 
-    assert _distances(mercator, "auto", "ignore") == _distances(mercator, "planar")
-    assert _distances(mercator, "auto", "ignore") != _distances(mercator, "geodesic")
+    assert _distances(mercator, "auto", None) == _distances(mercator, "planar")
+    assert _distances(mercator, "auto", None) != _distances(mercator, "geodesic")
 
 
 # On the central meridian of UTM zone 31N, and 2000 km east of it, far outside its area of use.
 _NEAR, _FAR = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
 
 
-@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
-def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) -> None:
+@pytest.mark.parametrize(
+    "distortion",
+    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
+)
+def test_planar_checks_nothing_whatever_distortion_says(
+    distortion: DistortionCheck | None,
+) -> None:
     df = _pairs([_FAR], [_NEAR], crs="EPSG:32631")
 
     assert _distances(df, "planar", distortion) == [2_000_000.0]
@@ -395,9 +403,12 @@ def test_checked_names_the_first_point_outside_the_region(
 
 
 @pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
-@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
+@pytest.mark.parametrize(
+    "distortion",
+    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
+)
 def test_checked_does_not_check_how_far_apart_the_points_lie(
-    distortion: Distortion, against_one: bool
+    distortion: DistortionCheck | None, against_one: bool
 ) -> None:
     """Both lie on the equator of World Mercator, inside its region,
     341° apart on the plane but only about 19° apart across the antimeridian.
@@ -457,7 +468,9 @@ def test_checked_nulls_every_row_when_the_single_point_lies_outside_the_region()
 def _distances_nulling_distortion(
     df: pl.DataFrame, other: str | pl.Series = "b"
 ) -> list[float | None]:
-    out = df.select(geo.distance("a", other, distortion="null"))
+    out = df.select(
+        geo.distance("a", other, distortion=geo.DistortionCheck(on_distorted="null"))
+    )
     return out.to_series().to_list()
 
 
@@ -558,8 +571,11 @@ def test_metadata_without_a_crs_is_still_planar() -> None:
     assert _distances(df) == [5.0]
 
 
-@pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
-def test_planar_ignores_the_crs(distortion: Distortion) -> None:
+@pytest.mark.parametrize(
+    "distortion",
+    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
+)
+def test_planar_ignores_the_crs(distortion: DistortionCheck | None) -> None:
     df = _pairs([(0.0, 0.0)], [(3.0, 4.0)], crs=WGS84)
 
     assert _distances(df, "planar", distortion) == [5.0]
@@ -577,9 +593,11 @@ def test_an_unknown_distance_method_is_refused() -> None:
         geo.distance("a", "b", distance_method="Geodesic")  # type: ignore[arg-type]
 
 
-def test_an_unknown_distortion_is_refused() -> None:
-    with pytest.raises(ValueError, match="`distortion` must be one of"):
-        geo.distance("a", "b", distortion="warn")  # type: ignore[arg-type]
+def test_a_distortion_string_is_refused() -> None:
+    with pytest.raises(
+        TypeError, match="`distortion` must be a `DistortionCheck` or None"
+    ):
+        geo.distance("a", "b", distortion="error")  # type: ignore[arg-type]
 
 
 def test_an_unknown_on_row_error_is_refused() -> None:

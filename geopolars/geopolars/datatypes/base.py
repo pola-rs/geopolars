@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from polars._typing import PolarsDataType
 
     from geopolars.datatypes.dimension import Dimension
+    from geopolars.geo import DistortionCheck
 
 
 class GeoArrowType(pl.datatypes.BaseExtension):
@@ -112,15 +113,20 @@ class GeoArrowType(pl.datatypes.BaseExtension):
     def _resolve_distance_method(
         self,
         distance_method: Literal["auto", "planar", "geodesic"],
-        distortion: Literal["error", "null", "ignore"],
+        distortion: DistortionCheck | None,
         measuring: Literal["lengths", "areas"],
     ) -> tuple[Literal["planar", "geodesic"], list[float] | None]:
         """Where `distance_method` measures this geometry,
         see `expr::distance::resolve_distance_method` in Rust.
         Returns `"planar"` or `"geodesic"`, and the `[xmin, ymin, xmax, ymax]` `distortion` checks against.
         """
+        check = (
+            None
+            if distortion is None
+            else (distortion.on_distorted, distortion.max_distortion)
+        )
         return _rust.resolve_distance_method(
-            self.ext_metadata(), distance_method, distortion, measuring=measuring
+            self.ext_metadata(), distance_method, check, measuring=measuring
         )
 
     def __repr__(self) -> str:

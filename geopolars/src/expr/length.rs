@@ -65,9 +65,18 @@ fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
                 lengths(chunk, kind, &*metric, ignore_nan, on_row_error)
             })
         }
-        MeasureOn::Checked { region, on_outside } => {
-            let checked =
-                CheckedMethod::new(region, on_outside, Measuring::Lengths, &inputs[0].field())?;
+        MeasureOn::Checked {
+            region,
+            on_outside,
+            max_distortion,
+        } => {
+            let checked = CheckedMethod::new(
+                region,
+                on_outside,
+                max_distortion,
+                Measuring::Lengths,
+                &inputs[0].field(),
+            )?;
             measure(&inputs[0], |chunk, kind| {
                 checked.check_chunk(|check| {
                     checked_lengths(chunk, kind, ignore_nan, on_row_error, check)

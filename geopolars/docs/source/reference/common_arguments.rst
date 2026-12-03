@@ -175,7 +175,7 @@ It has two fields:
 
 .. code-block:: python
 
-    geo.length("route", distortion=gpl.DistortionCheck(max_distortion=0.01, on_distorted="null"))
+    geo.length("route", distortion=geo.DistortionCheck(max_distortion=0.01, on_distorted="null"))
 
 A projected CRS can only be accurate in a specific region.
 If `distortion` is enabled, this region is determined at plan time.

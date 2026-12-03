@@ -126,10 +126,10 @@ fn resolve_distance_method(
     py: Python<'_>,
     metadata: Option<&str>,
     distance_method: &str,
-    distortion: &str,
+    distortion: Option<(String, f64)>,
     measuring: &str,
 ) -> PyResult<ResolvedForPython> {
-    use expr::distance::{DistanceMethod, Distortion, MeasureOn};
+    use expr::distance::{DistanceMethod, DistortionCheck, MeasureOn};
 
     let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
@@ -144,14 +144,19 @@ fn resolve_distance_method(
         }
     };
     let distortion = match distortion {
-        "error" => Distortion::Error,
-        "null" => Distortion::Null,
-        "ignore" => Distortion::Ignore,
-        _ => {
-            return Err(PyValueError::new_err(format!(
-                "`distortion` must be \"error\", \"null\" or \"ignore\", got {distortion:?}"
-            )))
-        }
+        None => None,
+        Some((on_distorted, max_distortion)) => Some(DistortionCheck {
+            max_distortion,
+            on_distorted: match on_distorted.as_str() {
+                "error" => geopolars_compute::OnOutside::Error,
+                "null" => geopolars_compute::OnOutside::Null,
+                _ => {
+                    return Err(PyValueError::new_err(format!(
+                        "`on_distorted` must be \"error\" or \"null\", got {on_distorted:?}"
+                    )))
+                }
+            },
+        }),
     };
     let measuring = match measuring {
         "lengths" => proj::Measuring::Lengths,
