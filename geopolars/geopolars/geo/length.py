@@ -77,7 +77,7 @@ def _length(
     )
 
 
-@doc(measured="lengths", tolerance="0.5%")
+@doc(measured="lengths")
 def length(
     geometry: IntoExprColumn,
     *,
@@ -93,7 +93,7 @@ def length(
     {distance_method_default}
 
     {distortion}
-    As in `distance`, `distortion` does not limit how long a segment is.
+    `distortion` does not limit how long a segment is.
     On the plane, the straight edge between two vertices that pass the check lies within the region too.
 
     A multilinestring gets the sum of the lengths of its parts.

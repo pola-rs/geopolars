@@ -93,7 +93,7 @@ def _area(
     )
 
 
-@doc(measured="areas", tolerance="0.5%")
+@doc(measured="areas")
 def area(
     geometry: IntoExprColumn,
     *,
@@ -125,7 +125,7 @@ def area(
     which makes it very fast.
     Its area is only exact in an equal-area CRS.
     In any other projected CRS (a UTM zone included), it is off by as much as the CRS distorts areas.
-    When `distance_method="auto"` measures on the plane, `distortion` keeps that within 0.5% (see below).
+    By default, `distortion` keeps that within 0.5% when measuring on the plane (see below).
     Measuring on the plane only asks PROJ about the CRS for that check, and for the bounds check of `on_out_of_bounds`.
     In a geographic CRS, the coordinates are longitude/latitude,
     so the planar area would be in square degrees.
@@ -141,7 +141,7 @@ def area(
     {distance_method_default}
 
     {distortion}
-    An equal-area CRS keeps areas everywhere, so `"auto"` measures it on the plane without a check.
+    An equal-area CRS keeps areas everywhere, so it is measured on the plane without a check.
 
     A hole is always subtracted from the exterior, whichever way their rings wind.
     A multipolygon gets the sum of the areas of its polygons.

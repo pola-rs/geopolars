@@ -72,7 +72,7 @@ def _distance(
     )
 
 
-@doc(measured="distances", tolerance="0.5%")
+@doc(measured="distances")
 def distance(
     a: IntoExprColumn,
     b: IntoExprColumn,

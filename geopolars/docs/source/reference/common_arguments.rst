@@ -133,61 +133,78 @@ see `docs/source/geo/concepts/crs.md`.
 - `distance_method="planar"` looks at the coordinate data as-is.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
   but in longitude/latitude you end up with distances in degrees.
-  When this method is used, the additional check `distortion` can be used to make sure that
+  In a projected CRS, `distortion` checks by default that
   the areas and distances calculated are accurate within this projection (see below).
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
-- `distance_method="auto"` (default) picks the one of the two above that can accurately measure distances 
-  the fastest, based on the CRS.
-  It picks `"planar"` for a geometry without a CRS,
-  and for a projected CRS that is accurate over at least half of the bounds of its area of use
-  FIXME: ^ this should not be controlled by `distortion`.
-  (see `distortion` below),
-  such as a UTM zone or a national grid.
-  It picks `"geodesic"` for any other CRS.
-  With `distortion="ignore"`, it picks `"planar"` for every projected CRS.
+- `distance_method="auto"` (default) picks one of the two above from the type of CRS alone.
+  It picks `"planar"` for a geometry without a CRS, and for any projected CRS.
+  It picks `"geodesic"` for a geographic CRS.
 
 CRSes that are not defined on longitude/latitude, such as a geocentric one, are (currently) not supported.
 `distance_method="auto"` raises on these,
-but you can explicitly measure them on the plan using `distance_method="planar"`.
+but you can explicitly measure them on the plane using `distance_method="planar"`.
+
+`distortion` does not affect which `distance_method` is chosen.
+A projected CRS that distorts too much where the data lies is therefore still measured on the plane.
+`distortion` then fails its rows, or raises while the plan is built (see below).
 
 .. _arg-distortion:
 
-`distortion: Literal["error", "null", "ignore"] = "error"`
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+`distortion: DistortionCheck | None = DistortionCheck()`
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that *measure* a distance or an area, next to `distance_method`.
 Its value controls whether planar distance- and area methods (chosen by `distance_method="planar"`,
 or by `distance_method="auto"`) check if a geometry lies in a region of the CRS
 where the distortion is large,
 leading to a large deviation from the value as it would have been measured geodesically.
-FIXME: currently no effect on `distance_method="planar"`, but should be used *anywhere* we measure planar.
 
-- `distortion="error"` (default) fails a row with a coordinate outside the rectangle described below,
-  and lets `on_row_error` handle it.
-- `distortion="null"` makes such a row null, (irrespective of `on_row_error`).
-- `distortion="ignore"` skips the check, which speeds up operation.
-  This also means that the distortion sampling does not need to happen at plan time.
+`distortion=None` skips the check, which speeds up operation.
+This also means that the distortion sampling does not need to happen at plan time.
+Passing a `DistortionCheck` enables the check.
+It has two fields:
+
+- `max_distortion: float = 0.005` is how far a measurement on the plane may deviate
+  from the value as measured on the ellipsoid before an action is triggered,
+  as a fraction (`0.005` is 0.5%).
+  A value that is not finite, or not above `0.0`, raises a `ValueError` when the `DistortionCheck` is created.
+- `on_distorted: Literal["error", "null"] = "error"` chooses what happens to a row
+  with a coordinate outside the region where the distortion is acceptable (described below).
+  The default, `"error"`, fails the row, and lets `on_row_error` handle it.
+  `"null"` makes such a row null (irrespective of `on_row_error`).
+
+.. code-block:: python
+
+    geo.length("route", distortion=gpl.DistortionCheck(max_distortion=0.01, on_distorted="null"))
 
 A projected CRS can only be accurate in a specific region.
 If `distortion` is enabled, this region is determined at plan time.
-Preference is given to a region of validity for this CRS given by PROJ,
-but if that is not available, it will be determined by finding the largest rectangle
-in which the scale PROJ gives for the CRS stays within 0.5%,
+It is the largest rectangle in which the scale PROJ gives for the CRS stays within `max_distortion`,
 and lies within the bounds of the CRS's area of use, taken onto the plane.
+A CRS written without an area of use, as in WKT1 or a PROJ string,
+will first be attempted to match to a CRS that does have a known area of use
+as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
+This can fail, for example for something like `+proj=merc +lon_0=10`.
+
+For some CRSes, no region where the distortion is acceptable can be found.
+With the check enabled, these raise an error while the plan is built:
+
+- A CRS that stays within `max_distortion` nowhere in its area of use,
+  such as Web Mercator (EPSG:3857) at 0.5%.
+  Raising this at plan time is much more useful than having it null out all your rows!
+- A CRS without an area of use.
+  You can still pass `distortion=None` to intentionally override this
+  if you know the plane is accurate enough where your data lies,
+  or alternatively explicitly measure with `distance_method="geodesic"`.
 
 Note that distortion for area and lengths can differ, which is why they are treated separately.
-A length-like measurement looks at how the CRS scales lengths.
-An area-like one looks at how it scales areas.
+As an equal-area CRS keeps areas everywhere, an area in such a CRS does not have to be checked.
 
 Non-finite values are always considered inside of the valid region (see [nulls-nan-and-empty#Bounds]).
 
-This argument has no effect with `"geodesic"`, nor on a geometry without a CRS.
-A CRS written without an area of use, as in WKT1 or a PROJ string,
-will first try to match to a CRS that does have a known area of use one
-as described under `crs_bounds="area_of_use"` in `fix_out_of_bounds`.
-This can fail, for example for something like `+proj=merc +lon_0=10`.
-In that case, `distance_method="auto"` simply goes back to `distance_method="geodesic"`.
-you can still pass `distance_method="planar"` if you know the plane is accurate enough where your data lies.
+This argument has no effect with `"geodesic"`, nor on a geometry without a CRS,
+nor on a geographic CRS that is explicitly measured with `"planar"` (giving distance in degrees). 
+A `DistortionCheck` passed in these cases is ignored.
 
 .. _arg-allow_geographic:
 

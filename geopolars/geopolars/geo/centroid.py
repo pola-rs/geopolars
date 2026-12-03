@@ -128,12 +128,8 @@ def centroid(
     (see :ref:`distance_method <arg-distance_method>` and :ref:`distortion <arg-distortion>`
     on the Common arguments page).
     Only unchecked planar measurement is supported for now,
-    which is why `"planar"` and `"ignore"` are the defaults.
+    which is why `distance_method="planar"` and `distortion=None` are the defaults.
     Any other choice raises a `NotImplementedError` where it would measure geodesically or check the coordinates.
-    With the default `distortion="ignore"`, `distance_method="auto"` measures any geometry in a projected CRS
-    unchecked on the plane.
-    With `distortion="error"` or `"null"`, it only does so for a geometry without a CRS,
-    or for a polygon in an equal-area CRS.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.
