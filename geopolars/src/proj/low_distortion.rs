@@ -208,7 +208,7 @@ fn largest_close_region(
         return Some(largest_close_region_grow(
             [x, y, x, y],
             extent.map(Some),
-            &is_close,
+            is_close,
         ));
     };
     // The grid can be far coarser than the region, such as the band of about 1300 km around the equator
@@ -225,7 +225,7 @@ fn largest_close_region(
         (i1 < last).then(|| xs[i1 + 1]),
         (j1 < last).then(|| ys[j1 + 1]),
     ];
-    Some(largest_close_region_grow(region, beyond, &is_close))
+    Some(largest_close_region_grow(region, beyond, is_close))
 }
 
 /// A point within `max_distortion`, found by sampling ever finer grids
