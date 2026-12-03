@@ -712,6 +712,18 @@ def test_checked_measures_mercator_near_the_equator_on_the_plane() -> None:
     assert _lengths(df) == _lengths(df, "planar") == [500_000.0]
 
 
+def test_checked_finds_a_region_narrower_than_its_samples() -> None:
+    """World Mercator stretches lengths by less than 0.003% only within about 49 km of the equator,
+    which lies between the samples, 857 km apart, that the region is looked for at."""
+    on_the_equator = _lines([[(0.0, 0.0), (1_000.0, 0.0)]], crs="EPSG:3395")
+    north_of_it = _lines([[(0.0, 100_000.0), (1_000.0, 100_000.0)]], crs="EPSG:3395")
+    distortion = geo.DistortionCheck(max_distortion=3e-5)
+
+    assert _lengths(on_the_equator, "auto", distortion) == [1_000.0]
+    with pytest.raises(ComputeError, match=r"\(0, 100000\) lies outside the region"):
+        _lengths(north_of_it, "auto", distortion)
+
+
 @pytest.mark.parametrize(
     "crs",
     [

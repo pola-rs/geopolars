@@ -32,6 +32,10 @@ const SAMPLES_PER_AXIS: usize = 41;
 /// How many times the gap between an edge of the region and the distorted sample beyond it is halved.
 const REFINE_STEPS: usize = 20;
 
+/// How many times the grid zooms in on its least distorted sample when no sample is close,
+/// each time about 20 times finer.
+const ZOOM_STEPS: usize = 5;
+
 /// What the plane has to keep close to the ellipsoid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Measuring {
@@ -117,7 +121,7 @@ fn low_distortion_region_uncached(
         // PROJ logs a point it fails on to stderr.
         // That is only noise here, as such a point already counts as distorting.
         proj_log_level(ctx.0, PJ_LOG_LEVEL_PJ_LOG_NONE);
-        let is_close = |x: f64, y: f64| {
+        let distortion_at = |x: f64, y: f64| {
             let lonlat = proj_trans(
                 from_lonlat.0,
                 PJ_DIRECTION_PJ_INV,
@@ -127,7 +131,7 @@ fn low_distortion_region_uncached(
             );
             let [lon, lat, ..] = lonlat.v;
             if !(lon.is_finite() && lat.is_finite()) {
-                return false;
+                return f64::INFINITY;
             }
             let lp = PJ_LP {
                 lam: lon.to_radians() - prime_meridian,
@@ -136,9 +140,9 @@ fn low_distortion_region_uncached(
             let factors = proj_factors(horizontal.crs().0, PJ_COORD { lp });
             // PROJ gives all zeros for a point it fails on, which no point it can measure has.
             if factors.areal_scale == 0.0 {
-                return false;
+                return f64::INFINITY;
             }
-            let error = match measuring {
+            match measuring {
                 // The Tissot semi-axes are the largest and smallest scale at this point,
                 // so a short length in any direction is off by at most this much.
                 Measuring::Lengths => f64::max(
@@ -146,13 +150,10 @@ fn low_distortion_region_uncached(
                     1.0 - factors.tissot_semiminor,
                 ),
                 Measuring::Areas => (factors.areal_scale - 1.0).abs(),
-            };
-            error <= max_distortion
+            }
         };
-        Ok(match largest_close_region(extent, is_close) {
-            Some(region) => Region::Within { region },
-            None => Region::Distorted,
-        })
+        let region = largest_close_region(extent, distortion_at, max_distortion);
+        Ok(region.map_or(Region::Distorted, |region| Region::Within { region }))
     }
 }
 
@@ -178,25 +179,42 @@ unsafe fn low_distortion_region_uncached_prime_meridian_radians(
     Ok(longitude * to_radians)
 }
 
-/// The largest rectangle within `extent` in which `is_close` holds at every sample,
+/// The largest rectangle within `extent` in which `distortion_at` stays within `max_distortion` at every sample,
 /// as `[xmin, ymin, xmax, ymax]`.
-/// `None` if it holds at no sample.
-fn largest_close_region(extent: [f64; 4], is_close: impl Fn(f64, f64) -> bool) -> Option<[f64; 4]> {
+/// `None` if it does so at no sample, not even after zooming in on the least distorted one.
+fn largest_close_region(
+    extent: [f64; 4],
+    distortion_at: impl Fn(f64, f64) -> f64,
+    max_distortion: f64,
+) -> Option<[f64; 4]> {
+    let is_close = |x, y| distortion_at(x, y) <= max_distortion;
     let [xmin, ymin, xmax, ymax] = extent;
     let xs = samples_between(xmin, xmax);
     let ys = samples_between(ymin, ymax);
-    let close: Vec<Vec<bool>> = xs
+    let distortions = distortions_on_grid(&xs, &ys, &distortion_at);
+    let close: Vec<Vec<bool>> = distortions
         .iter()
-        .map(|&x| ys.iter().map(|&y| is_close(x, y)).collect())
+        .map(|column| column.iter().map(|&d| d <= max_distortion).collect())
         .collect();
-    let [i0, j0, i1, j1] = largest_close_region_in_samples(&close)?;
+    let Some([i0, j0, i1, j1]) = largest_close_region_in_samples(&close) else {
+        // A region narrower than the grid can lie between the samples,
+        // such as the band of World Mercator within 0.003% of the equator, 49 km either side of it.
+        // The region then grows from a close point near the least distorted sample out towards the edges of `extent`.
+        let (x, y) =
+            largest_close_region_seed(xs, ys, distortions, &distortion_at, max_distortion)?;
+        return Some(largest_close_region_grow(
+            [x, y, x, y],
+            extent.map(Some),
+            &is_close,
+        ));
+    };
     // The grid can be far coarser than the region, such as the band of about 1300 km around the equator
     // of World Mercator between samples 850 km apart.
     // Each edge with a sample beyond it is therefore moved outwards by bisection towards that sample,
     // as far as `is_close` holds at every sample along the moved edge.
     // The strip the edge sweeps is not sampled.
     // The edges are moved one after another, so a later edge spans the new position of an earlier one.
-    let mut region = [xs[i0], ys[j0], xs[i1], ys[j1]];
+    let region = [xs[i0], ys[j0], xs[i1], ys[j1]];
     let last = SAMPLES_PER_AXIS - 1;
     let beyond = [
         (i0 > 0).then(|| xs[i0 - 1]),
@@ -204,23 +222,91 @@ fn largest_close_region(extent: [f64; 4], is_close: impl Fn(f64, f64) -> bool) -
         (i1 < last).then(|| xs[i1 + 1]),
         (j1 < last).then(|| ys[j1 + 1]),
     ];
-    for (edge, beyond) in beyond.into_iter().enumerate() {
-        if let Some(mut distorted) = beyond {
-            let mut close = region[edge];
-            for _ in 0..REFINE_STEPS {
-                let middle = (close + distorted) / 2.0;
-                let mut moved = region;
-                moved[edge] = middle;
-                if largest_close_region_is_edge_close(&moved, edge, &is_close) {
-                    close = middle;
-                } else {
-                    distorted = middle;
-                }
-            }
-            region[edge] = close;
+    Some(largest_close_region_grow(region, beyond, &is_close))
+}
+
+/// A point within `max_distortion`, found by sampling ever finer grids
+/// over the cells around the least distorted sample of the grid `xs` by `ys`.
+fn largest_close_region_seed(
+    mut xs: Vec<f64>,
+    mut ys: Vec<f64>,
+    mut distortions: Vec<Vec<f64>>,
+    distortion_at: impl Fn(f64, f64) -> f64,
+    max_distortion: f64,
+) -> Option<(f64, f64)> {
+    let last = SAMPLES_PER_AXIS - 1;
+    for _ in 0..ZOOM_STEPS {
+        let (i, j) = least_distorted_sample(&distortions);
+        xs = samples_between(xs[i.saturating_sub(1)], xs[(i + 1).min(last)]);
+        ys = samples_between(ys[j.saturating_sub(1)], ys[(j + 1).min(last)]);
+        distortions = distortions_on_grid(&xs, &ys, &distortion_at);
+        let (i, j) = least_distorted_sample(&distortions);
+        if distortions[i][j] <= max_distortion {
+            return Some((xs[i], ys[j]));
         }
     }
-    Some(region)
+    None
+}
+
+/// The index `(i, j)` of the least distorted sample, counting a NaN as distorted.
+fn least_distorted_sample(distortions: &[Vec<f64>]) -> (usize, usize) {
+    let distortion = |(i, j): (usize, usize)| {
+        let distortion = distortions[i][j];
+        if distortion.is_nan() {
+            f64::INFINITY
+        } else {
+            distortion
+        }
+    };
+    (0..distortions.len())
+        .flat_map(|i| (0..distortions[i].len()).map(move |j| (i, j)))
+        .min_by(|&a, &b| distortion(a).total_cmp(&distortion(b)))
+        .expect("a grid has samples")
+}
+
+fn distortions_on_grid(
+    xs: &[f64],
+    ys: &[f64],
+    distortion_at: impl Fn(f64, f64) -> f64,
+) -> Vec<Vec<f64>> {
+    xs.iter()
+        .map(|&x| ys.iter().map(|&y| distortion_at(x, y)).collect())
+        .collect()
+}
+
+/// Moves each edge of `region` outwards towards its value in `beyond`,
+/// as far as `is_close` holds at every sample along the moved edge.
+/// An edge that is close all the way to `beyond` ends on it.
+fn largest_close_region_grow(
+    mut region: [f64; 4],
+    beyond: [Option<f64>; 4],
+    is_close: impl Fn(f64, f64) -> bool,
+) -> [f64; 4] {
+    for (edge, beyond) in beyond.into_iter().enumerate() {
+        let Some(mut distorted) = beyond else {
+            continue;
+        };
+        let is_close_moved_to = |position: f64| {
+            let mut moved = region;
+            moved[edge] = position;
+            largest_close_region_is_edge_close(&moved, edge, &is_close)
+        };
+        if is_close_moved_to(distorted) {
+            region[edge] = distorted;
+            continue;
+        }
+        let mut close = region[edge];
+        for _ in 0..REFINE_STEPS {
+            let middle = (close + distorted) / 2.0;
+            if is_close_moved_to(middle) {
+                close = middle;
+            } else {
+                distorted = middle;
+            }
+        }
+        region[edge] = close;
+    }
+    region
 }
 
 /// Whether `is_close` holds along edge `edge` of `region`, which indexes `[xmin, ymin, xmax, ymax]`.
@@ -294,26 +380,26 @@ mod tests {
     #[test]
     fn the_region_is_the_largest_close_rectangle() {
         // Close within the disc of radius 1 around the origin.
-        let within_disc = |x: f64, y: f64| x * x + y * y <= 1.0;
+        let squared_radius = |x: f64, y: f64| x * x + y * y;
 
         let [xmin, ymin, xmax, ymax] =
-            largest_close_region([-2.0, -2.0, 2.0, 2.0], within_disc).unwrap();
+            largest_close_region([-2.0, -2.0, 2.0, 2.0], squared_radius, 1.0).unwrap();
 
         // The largest square of samples, 0.1 apart, reaches 0.7 out, and refining only grows it.
         for bound in [-xmin, -ymin, xmax, ymax] {
             assert!(bound >= 0.7 - 1e-9, "{bound}");
         }
         for (x, y) in [(xmin, ymin), (xmin, ymax), (xmax, ymin), (xmax, ymax)] {
-            assert!(within_disc(x, y), "({x}, {y})");
+            assert!(squared_radius(x, y) <= 1.0, "({x}, {y})");
         }
     }
 
     #[test]
     fn a_band_is_refined_beyond_the_samples() {
         // Close only within 0.1 of y=0, far less than the 1.0 between two samples.
-        let band = |_x: f64, y: f64| y.abs() <= 0.1;
+        let from_the_band = |_x: f64, y: f64| y.abs();
 
-        let region = largest_close_region([-20.0, -20.0, 20.0, 20.0], band).unwrap();
+        let region = largest_close_region([-20.0, -20.0, 20.0, 20.0], from_the_band, 0.1).unwrap();
 
         assert_eq!([region[0], region[2]], [-20.0, 20.0]);
         assert!((region[1] + 0.1).abs() < 1e-4, "{region:?}");
@@ -321,10 +407,23 @@ mod tests {
     }
 
     #[test]
-    fn a_region_need_not_hold_the_centre() {
-        let right_half = |x: f64, _y: f64| x >= 0.5;
+    fn a_band_between_the_samples_is_still_found() {
+        // Close only within 0.01 of y=0.3, which lies between the samples at y=0 and y=1.
+        let from_the_band = |_x: f64, y: f64| (y - 0.3).abs();
 
-        let region = largest_close_region([-1.0, -1.0, 1.0, 1.0], right_half).unwrap();
+        let region = largest_close_region([-20.0, -20.0, 20.0, 20.0], from_the_band, 0.01).unwrap();
+
+        assert_eq!([region[0], region[2]], [-20.0, 20.0]);
+        assert!((region[1] - 0.29).abs() < 1e-4, "{region:?}");
+        assert!((region[3] - 0.31).abs() < 1e-4, "{region:?}");
+    }
+
+    #[test]
+    fn a_region_need_not_hold_the_centre() {
+        let left_of_the_right_half = |x: f64, _y: f64| 0.5 - x;
+
+        let region =
+            largest_close_region([-1.0, -1.0, 1.0, 1.0], left_of_the_right_half, 0.0).unwrap();
 
         assert!((region[0] - 0.5).abs() < 1e-4, "{region:?}");
         assert_eq!(&region[1..], &[-1.0, 1.0, 1.0]);
@@ -333,7 +432,7 @@ mod tests {
     #[test]
     fn there_is_no_region_where_nothing_is_close() {
         assert_eq!(
-            largest_close_region([-1.0, -1.0, 1.0, 1.0], |_, _| false),
+            largest_close_region([-1.0, -1.0, 1.0, 1.0], |_, _| 1.0, 0.0),
             None
         );
     }
