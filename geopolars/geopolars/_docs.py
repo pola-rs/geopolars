@@ -215,8 +215,22 @@ so you might not get the same results.""",
     "crs_without_ellipsoid": """\
 A CRS that is not defined on longitude/latitude,
 such as a geocentric one or a local engineering grid, has no ellipsoid to measure along,
-so `"geodesic"` and `"auto"` refuse it while the plan is built.
-Ask for `"planar"` to measure it on its `x` and `y` anyway.""",
+so it is refused while the plan is built.
+Pass `distance_method="planar"` to measure it on its `x` and `y` anyway.""",
+    "distance_method_default": """\
+The default, `distance_method="auto"`, measures on the plane for a geometry without a CRS or with a projected CRS,
+and geodesically for a geographic CRS.
+See :ref:`distance_method <arg-distance_method>` on the Common arguments page.""",
+    "distortion": """\
+When measuring on the plane of a projected CRS,
+`distortion` checks every coordinate against a rectangle in which the CRS keeps {measured} within `max_distortion`
+(0.5% by default).
+By default, a row with a coordinate outside that rectangle fails (see `on_row_error`).
+`distortion=geo.DistortionCheck(on_distorted="null")` makes such a row null instead,
+and `distortion=None` skips the check.
+A CRS that keeps {measured} within `max_distortion` nowhere in its area of use raises while the plan is built.
+See :ref:`distortion <arg-distortion>` on the Common arguments page for how the rectangle is found,
+and for the other CRSes that raise.""",
     "early_coord_check": """\
 This expression can check for NaNs and nested empty points early.
 See :ref:`early_coord_check <arg-early_coord_check>` on the Common arguments page.""",

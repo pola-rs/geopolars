@@ -2,6 +2,9 @@ use polars::prelude::PolarsError;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3_polars::PolarsAllocator;
+use serde::de::value::StrDeserializer;
+use serde::de::{self, IntoDeserializer};
+use serde::Deserialize;
 
 mod cache;
 mod common_arguments;
@@ -115,34 +118,45 @@ fn crs_bounds(
         .map_err(|e| polars_exception(py, e))
 }
 
-/// See `GeoArrowType._is_projected`.
+/// See `GeoArrowType._resolve_distance_method`.
+/// Returns the `measure_on` and `distortion_region` kwargs of the measuring kernels.
 #[pyfunction]
-#[pyo3(signature = (metadata))]
-fn is_projected(py: Python<'_>, metadata: Option<&str>) -> PyResult<bool> {
+#[pyo3(signature = (metadata, distance_method, max_distortion, *, measuring))]
+fn resolve_distance_method(
+    py: Python<'_>,
+    metadata: Option<&str>,
+    distance_method: &str,
+    max_distortion: Option<f64>,
+    measuring: &str,
+) -> PyResult<(&'static str, Option<[f64; 4]>)> {
+    use expr::distance::{DistanceMethod, MeasureOn};
+
     let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    if !metadata.declares_crs() {
-        return Ok(false);
-    }
-    metadata
-        .crs()
-        .and_then(proj::is_projected)
-        .map_err(|e| polars_exception(py, e))
+    let method = parse_arg(
+        "distance_method",
+        distance_method,
+        DistanceMethod::deserialize,
+    )?;
+    let measuring = parse_arg("measuring", measuring, proj::Measuring::deserialize)?;
+    let (on, region) =
+        expr::distance::resolve_distance_method(method, max_distortion, &metadata, measuring)
+            .map_err(|e| polars_exception(py, e))?;
+    let on = match on {
+        MeasureOn::Planar => "planar",
+        MeasureOn::Geodesic => "geodesic",
+    };
+    Ok((on, region))
 }
 
-/// See `GeoArrowType._is_equal_area`.
-#[pyfunction]
-#[pyo3(signature = (metadata))]
-fn is_equal_area(py: Python<'_>, metadata: Option<&str>) -> PyResult<bool> {
-    let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
-        .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    if !metadata.declares_crs() {
-        return Ok(false);
-    }
-    metadata
-        .crs()
-        .and_then(proj::is_equal_area)
-        .map_err(|e| polars_exception(py, e))
+/// Parses the string argument `name` of a pyfunction with `parse`,
+/// the serde mapping a kernel's kwargs take it with.
+fn parse_arg<'a, T>(
+    name: &str,
+    value: &'a str,
+    parse: impl FnOnce(StrDeserializer<'a, de::value::Error>) -> Result<T, de::value::Error>,
+) -> PyResult<T> {
+    parse(value.into_deserializer()).map_err(|e| PyValueError::new_err(format!("`{name}`: {e}")))
 }
 
 /// `err` as the matching exception of the host `polars` package,
@@ -173,8 +187,7 @@ fn geopolars(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(with_crs, m)?)?;
     m.add_function(wrap_pyfunction!(with_projjson_crs, m)?)?;
     m.add_function(wrap_pyfunction!(longitude_turn, m)?)?;
-    m.add_function(wrap_pyfunction!(is_projected, m)?)?;
-    m.add_function(wrap_pyfunction!(is_equal_area, m)?)?;
+    m.add_function(wrap_pyfunction!(resolve_distance_method, m)?)?;
     m.add_function(wrap_pyfunction!(crs_bounds, m)?)?;
     geoarrow::register().map_err(|e| {
         pyo3::exceptions::PyRuntimeError::new_err(format!(

@@ -62,19 +62,12 @@ A CRS is either *geographic* or *projected*.
 
 The difference matters when you measure distances between two points.
 Because the earth is (approximately) an ellipsoid,
-a degree east is generally not as long as a degree north.
-How far away that is depends on your location!
+the distance that a degree east spans up north is generally not the same as one near the equator.
+In addition, the distance that a degree north spans is also not necessarily the
+same as one that goes east!
 Because of this, measuring degrees as if they lie on a plane gives numbers that mean very little.
-A geometry in a geographic CRS is therefore measured *geodesically* by default,
-along the ellipsoid of its CRS, which gives metres.
-A geometry in a projected CRS, or without one, is measured on the plane,
-in whatever unit its coordinates have.
-That is close for a CRS made for measuring, such as a UTM zone or a national grid,
-but not for Web Mercator (EPSG:3857), which stretches distances away from the equator.
-It's probably better to pass `distance_method="geodesic"` there!
-`area` decides differently.
-It measures on the plane only without a CRS, or in an equal-area CRS, whose plane keeps areas.
-In every other CRS, it measures along the ellipsoid.
+If we want distances that we can use like metres, we have to measure them *geodesically*,
+along the ellipsoid.
 
 For example, these are the *planar* (in degrees) and *geodesic* (in metres, on the ellipsoid) distances
 between Amsterdam and Utrecht:
@@ -90,10 +83,31 @@ Amsterdam and Utrecht are 34 kilometres apart, or 0.35 degrees planar.
 Doing the same for these two cities that are very far north shows that this ratio changes.
 TODO: Give an example comparing the distance in degrees and km somewhere very far up north.
 
+Measuring geodesically is arguably much more useful in most cases, but also much more expensive.
+Fortunately, there is a solution that meets somewhere halfway:
+A **projected** CRS uses distances as its units directly rather than degrees,
+allowing you to measure distances by simply comparing coordinates.
+Mapping an ellipsoid to a plane incurs some distortion though,
+so measuring on its plane is always somewhat off.
+
 In some cases, the planar area is still useful.
 Measuring on the plane is also much cheaper than measuring along the ellipsoid.
 That is why operations like `area`, `length`,
 and `distance` allow you to choose which distance metric to use.
+
+See `distance_method` and `distortion` under *Common arguments* in the API reference
+for details on how to specify which method is used where for distance and area calculation methods.
+
+Some projected CRSes, such as a UTM zone or a national grid,
+are designed to keep distances on their plane close to those on the ellipsoid,
+at least within the area they are meant for.
+Other projected CRSes keep distances close in only a small part of the area they are meant for,
+or nowhere at all.
+For one, Web Mercator (EPSG:3857) stretches distances north-south by 0.67% even on the equator!
+Be careful with the projection you choose if you want to calculate areas and distances with planar methods!
+With `distortion`, `length` and `distance` check that the CRS keeps distances within a tolerance where the data lies.
+`area` checks how much the CRS stretches areas instead,
+as a CRS that keeps distances doesn't necessarily keep areas.
 
 ## Combining columns
 

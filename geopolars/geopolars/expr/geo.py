@@ -13,6 +13,7 @@ from geopolars.geo import (
     wkb,
     wkt,
 )
+from geopolars.geo._distance_method import DistortionCheck
 from geopolars.geo.construct import linestring, point, polygon
 
 if TYPE_CHECKING:
@@ -297,6 +298,7 @@ class ExprGeoNameSpace:
         weighing_method: CentroidWeighing = "auto",
         anchor: CentroidAnchor = "length_weighted_mean",
         distance_method: DistanceMethod = "planar",
+        distortion: DistortionCheck | None = None,
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.geo.centroid import centroid
@@ -306,6 +308,7 @@ class ExprGeoNameSpace:
             weighing_method=weighing_method,
             anchor=anchor,
             distance_method=distance_method,
+            distortion=distortion,
             on_row_error=on_row_error,
         )
 
@@ -858,31 +861,44 @@ class ExprGeoNameSpace:
         other: IntoExprColumn,
         *,
         distance_method: DistanceMethod = "auto",
+        distortion: DistortionCheck | None = DistortionCheck(),
+        on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.geo.distance import distance
 
-        return distance(self._expr, other, distance_method=distance_method)
+        return distance(
+            self._expr,
+            other,
+            distance_method=distance_method,
+            distortion=distortion,
+            on_row_error=on_row_error,
+        )
 
     def length(
         self,
         *,
         distance_method: DistanceMethod = "auto",
+        distortion: DistortionCheck | None = DistortionCheck(),
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
+        on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.geo.length import length
 
         return length(
             self._expr,
             distance_method=distance_method,
+            distortion=distortion,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
+            on_row_error=on_row_error,
         )
 
     def area(
         self,
         *,
         distance_method: DistanceMethod = "auto",
+        distortion: DistortionCheck | None = DistortionCheck(),
         allow_non_polygons: bool = False,
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite",
@@ -894,6 +910,7 @@ class ExprGeoNameSpace:
         return area(
             self._expr,
             distance_method=distance_method,
+            distortion=distortion,
             allow_non_polygons=allow_non_polygons,
             on_row_error=on_row_error,
             early_coord_check=early_coord_check,

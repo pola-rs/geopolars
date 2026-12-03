@@ -136,5 +136,6 @@ This is useful for:
 
 - early exits (e.g. for counting coordinates,
   'return row count if counting points (native), or use my kernel x otherwise' ).
-- switching kernels based on geometry or metadata (e.g. `area` with `distance_method="auto"`
-  measures planar in an equal-area CRS, and geodesic in any other)
+- switching kernels based on geometry or metadata.
+  e.g. `area`, picks either a planar kernel, a planar kernel that checks every coordinate,
+  or a geodesic kernel from the CRS (see `distance_method` under *Common arguments*).

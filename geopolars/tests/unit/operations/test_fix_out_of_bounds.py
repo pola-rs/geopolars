@@ -20,9 +20,19 @@ from geopolars.datatypes import (
     PointXY,
     PolygonXY,
 )
+from tests.unit.conftest import BNG_WKT1_TOWGS84, LAEA_EUROPE_WKT1_GDAL
 
 WGS84 = "EPSG:4326"
 UTM31N = "EPSG:32631"
+# UTM zone 31N as ESRI writes it in WKT1, which has no area of use.
+UTM31N_WKT1_ESRI = (
+    'PROJCS["WGS_1984_UTM_Zone_31N",GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",'
+    'SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],'
+    'UNIT["Degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],'
+    'PARAMETER["False_Easting",500000.0],PARAMETER["False_Northing",0.0],'
+    'PARAMETER["Central_Meridian",3.0],PARAMETER["Scale_Factor",0.9996],'
+    'PARAMETER["Latitude_Of_Origin",0.0],UNIT["Meter",1.0]]'
+)
 # NTF (Paris): latitude first, in grads.
 NTF_PARIS = "EPSG:4807"
 
@@ -109,17 +119,23 @@ def test_a_point_outside_is_fixed(action: str, fixed: Coord | None) -> None:
     ]
 
 
-def test_a_nan_beside_a_number_is_dropped_but_not_clamped() -> None:
-    line = _A + _line((NAN, 0)) + _B
+@pytest.mark.parametrize("action", ["drop", "clamp"])
+@pytest.mark.parametrize("value", [NAN, INF, -INF])
+def test_a_non_finite_value_beside_a_number_is_not_outside(
+    value: float, action: str
+) -> None:
+    """`filter_coordinates` finds such a value instead."""
+    line = _A + _line((value, 0)) + _B
 
-    assert _fix(LineStringXY(crs=WGS84), line) == [_A + _B]
-    assert _fix(LineStringXY(crs=WGS84), line, action="clamp") == [_nan_as_str(line)]
+    out = _fix(LineStringXY(crs=WGS84), line, action=action)
+
+    assert out == [_nan_as_str(line)]
 
 
-def test_an_infinity_is_clamped_onto_the_bound() -> None:
-    out = _fix(PointXY(crs=WGS84), *_line((INF, -INF)), action="clamp")
+def test_a_finite_value_beside_an_infinity_is_still_clamped() -> None:
+    out = _fix(PointXY(crs=WGS84), *_line((INF, -100)), action="clamp")
 
-    assert out == _line((180, -90))
+    assert out == _line((INF, -90))
 
 
 def test_a_multipoint_can_lose_all_of_its_points() -> None:
@@ -217,6 +233,64 @@ def test_the_area_of_use_narrows_a_geographic_crs() -> None:
     out = _fix(PointXY(crs="EPSG:4258"), *points, crs_bounds="area_of_use")
 
     assert out == [points[0], _EMPTY]
+
+
+def test_a_compound_crs_takes_the_area_of_use_of_its_horizontal_part() -> None:
+    """PROJ knows no area of use for ETRS89 with EGM96 heights as a whole."""
+    points = _line((5, 52), (-100, 40))
+
+    out = _fix(PointXY(crs="EPSG:4258+5773"), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
+def test_a_crs_without_an_area_of_use_takes_the_one_it_is_identified_as() -> None:
+    """PROJ identifies this UTM zone 31N as EPSG:32631, which runs from 0°E to 6°E."""
+    points = _line((500_000, 5_000_000), (2_000_000, 5_000_000))
+
+    out = _fix(PointXY(crs=UTM31N_WKT1_ESRI), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
+def test_a_crs_without_an_area_of_use_takes_the_one_of_the_code_it_carries() -> None:
+    """PROJ cannot identify GDAL's WKT1 of LAEA Europe with any confidence,
+    so its area of use comes from the `AUTHORITY["EPSG","3035"]` it carries."""
+    points = _line((4_321_000, 3_210_000), (-10_000_000, -10_000_000))
+
+    out = _fix(PointXY(crs=LAEA_EUROPE_WKT1_GDAL), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
+def test_a_bound_crs_takes_the_area_of_use_of_the_crs_it_wraps() -> None:
+    """A `TOWGS84` makes PROJ read the British National Grid as a bound CRS,
+    whose area of use is that of EPSG:27700, up to about 2°E."""
+    points = _line((400_000, 300_000), (2_000_000, 300_000))
+
+    out = _fix(PointXY(crs=BNG_WKT1_TOWGS84), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
+# Lambert-93 as a PROJ string, which PROJ finds equivalent to both EPSG:2154 and IGNF:LAMB93.
+LAMBERT_93_PROJ = (
+    "+proj=lcc +lat_0=46.5 +lon_0=3 +lat_1=49 +lat_2=44 +x_0=700000 +y_0=6600000"
+    " +ellps=GRS80 +units=m +type=crs"
+)
+
+
+def test_an_identified_crs_takes_the_area_of_use_of_its_epsg_match() -> None:
+    """9°W lies within EPSG:2154, which runs from 9.86°W, but west of IGNF:LAMB93, from 5.5°W."""
+    lonlat = pl.DataFrame({"x": [-9.0], "y": [46.0]}).select(
+        geo.point("x", "y", crs=WGS84).alias("g")
+    )
+    projected = lonlat.select(geo.to_crs("g", "EPSG:2154"))
+    (point,) = projected.select(pl.col("g").ext.storage())["g"].to_list()
+
+    out = _fix(PointXY(crs=LAMBERT_93_PROJ), point, crs_bounds="area_of_use")
+
+    assert out == [point]
 
 
 def test_the_bounds_are_in_the_unit_of_each_axis() -> None:

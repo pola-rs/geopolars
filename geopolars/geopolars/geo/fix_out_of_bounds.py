@@ -112,13 +112,21 @@ def fix_out_of_bounds(
       so that data in the 0 to 360 convention fits as well.
     - `"area_of_use"`: as `"crs"`, and `x` and `y` also have to lie inside the area
       PROJ says the CRS is meant for (UTM zone 31N covers 0 to 6 degrees east, for one).
-      Data just past it is common and often fine.
-      An area of use that crosses the antimeridian only bounds the latitude.
+      Only the latitude is bounded for an area of use that crosses the antimeridian.
+      Data just past the area of use is common and often fine,
+      so the default `action="drop"` may remove more than you want.
+      A compound CRS without an area of use takes the one of its horizontal part.
+      A CRS can also be written without one, as in WKT1, a PROJ string, or PROJJSON without `usages`.
+      It then takes the area of use of the database CRS whose code it carries.
+      Without a code, it takes that of the database CRS PROJ finds equivalent to it,
+      preferring an EPSG one among those PROJ finds equally close.
     - `"area_of_use_wrapped_longitude"`: as `"area_of_use"`, with longitude as in `"crs_wrapped_longitude"`.
 
     `x` is always the longitude and `y` the latitude, as GeoArrow stores them,
     whatever axis order the CRS declares (EPSG:4326 declares latitude first).
-    Only `x` and `y` are looked at, but the empty point never lies outside the bounds.
+    Only finite values of `x` and `y` are looked at,
+    so neither a NaN or infinite value nor the empty point ever lies outside the bounds.
+    `filter_coordinates` finds those instead.
     {empty_point}
 
     {selected_coordinate_actions}
@@ -127,7 +135,7 @@ def fix_out_of_bounds(
     With `action="clamp"`, `x` and `y` are moved onto the nearest bound, and `short_lines` is ignored.
     A ring's ends move alike, so a closed ring stays closed.
     Clamping can leave the same vertex twice in a row (see `remove_repeats_in_succession`).
-    A NaN in `x` or `y` stays NaN (see `filter_coordinates`).
+    A NaN or infinite `x` or `y` stays as it is.
 
     {short_lines}
 

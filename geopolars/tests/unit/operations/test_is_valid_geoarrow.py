@@ -344,10 +344,12 @@ def test_rejects_an_unknown_crs_bounds() -> None:
         geo.OutOfBounds(crs_bounds="everywhere")  # type: ignore[arg-type]
 
 
-def test_the_bounds_do_not_need_the_finite_check() -> None:
-    out = _within_crs(PointXY(crs=WGS84), {"x": INF, "y": 0.0}, crs_bounds="crs")
+def test_the_bounds_leave_an_infinity_to_the_finite_check() -> None:
+    point = {"x": INF, "y": 0.0}
+    out_of_bounds = geo.OutOfBounds(crs_bounds="crs")
 
-    assert out == [False]
+    assert _within_crs(PointXY(crs=WGS84), point, crs_bounds="crs") == [True]
+    assert _is_finite(PointXY(crs=WGS84), point, out_of_bounds=out_of_bounds) == [False]
 
 
 def test_without_the_coordinate_checks_the_rings_still_count() -> None:

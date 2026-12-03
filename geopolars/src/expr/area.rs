@@ -8,14 +8,18 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::distance::{geodesic_metric_of, DistanceMethod};
+use super::distance::{distortion_check, geodesic_metric_of, DistortionCheck, MeasureOn};
 use crate::common_arguments::{EarlyCoordCheckDef, OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{describe, per_chunk};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AreaKwargs {
-    distance_method: DistanceMethod,
+    measure_on: MeasureOn,
+    /// The `DistortionCheck` the Python side passed as `distortion`.
+    distortion: Option<DistortionCheck>,
+    /// The region `distortion` checks against, looked up at plan time.
+    distortion_region: Option<Bounds>,
     #[serde(with = "OnRowErrorDef")]
     on_row_error: OnRowError,
     #[serde(with = "EarlyCoordCheckDef")]
@@ -34,30 +38,35 @@ fn area_dtype(field: &Field) -> PolarsResult<Field> {
 }
 
 fn kernel_output_type_area(input_fields: &[Field], kwargs: AreaKwargs) -> PolarsResult<Field> {
-    if let DistanceMethod::Geodesic = kwargs.distance_method {
-        // Builds the metric, so that a CRS PROJ cannot measure in fails while the plan is built.
-        geodesic_metric_of(&input_fields[0])?;
+    match kwargs.measure_on {
+        MeasureOn::Geodesic => {
+            // Builds the metric, so that a CRS PROJ cannot measure in fails while the plan is built.
+            geodesic_metric_of(&input_fields[0])?;
+        }
+        MeasureOn::Planar => {}
     }
     area_dtype(&input_fields[0])
 }
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_area)]
 fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
-    match kwargs.distance_method {
-        DistanceMethod::Planar => area_with_metric(&Planar, &inputs[0], &kwargs),
-        DistanceMethod::Geodesic => {
+    match kwargs.measure_on {
+        MeasureOn::Planar => measure(&Planar, &inputs[0], &kwargs),
+        MeasureOn::Geodesic => {
             let metric = geodesic_metric_of(&inputs[0].field())?;
-            area_with_metric(&*metric, &inputs[0], &kwargs)
+            measure(&*metric, &inputs[0], &kwargs)
         }
     }
 }
 
-fn area_with_metric(
+/// The area of every geometry in `geometries`, a chunk at a time.
+fn measure(
     metric: &impl AreaMetric<Error: Into<GeoComputeError>>,
     geometries: &Series,
     kwargs: &AreaKwargs,
 ) -> PolarsResult<Series> {
     let kind = PolygonKind::new("area", describe(geometries.dtype())?.kind)?;
+    let region_check = distortion_check(kwargs.distortion, kwargs.distortion_region);
     per_chunk(geometries, &DataType::Float64, |chunk| {
         Ok(areas(
             chunk,
@@ -67,6 +76,7 @@ fn area_with_metric(
             kwargs.early_coord_check,
             kwargs.bounds,
             kwargs.on_out_of_bounds,
+            region_check,
         )?
         .boxed())
     })

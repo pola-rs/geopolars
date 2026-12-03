@@ -4,6 +4,7 @@ use std::fmt;
 use geopolars_views::MIN_RING_VERTICES;
 use proj::ProjError;
 
+use crate::utils::percentage;
 use crate::OnRowError;
 
 /// An error from one of the kernels of this crate.
@@ -48,6 +49,13 @@ pub enum GeoComputeError {
     OutOfBounds {
         position: (f64, f64),
         bounds: [f64; 4],
+    },
+    /// A coordinate at `position` outside `region`, the `[xmin, ymin, xmax, ymax]`
+    /// where the CRS distorts by at most `max_distortion`.
+    OutsideRegion {
+        position: (f64, f64),
+        region: [f64; 4],
+        max_distortion: f64,
     },
     /// A geometry with vertices but without the length or area its centroid is weighted by,
     /// or with one that rounds to 0 as an `f64`.
@@ -158,6 +166,19 @@ impl fmt::Display for GeoComputeError {
                 x from {xmin} to {xmax} and y from {ymin} to {ymax}; \
                 set `on_out_of_bounds` to \"null\" or \"ignore\" not to raise"
             ),
+            Self::OutsideRegion {
+                position: (x, y),
+                region: [xmin, ymin, xmax, ymax],
+                max_distortion,
+            } => write!(
+                f,
+                "({x}, {y}) lies outside the region where the CRS distorts by at most {tolerance}%, \
+                x from {xmin} to {xmax} and y from {ymin} to {ymax}; \
+                pass `on_distorted=\"null\"` to its `geo.DistortionCheck` to make such a row null, \
+                `distortion=None` not to check, \
+                or `distance_method=\"geodesic\"` to measure along the ellipsoid",
+                tolerance = percentage(*max_distortion)
+            ),
             Self::CentroidWithoutWeight {
                 weighed_by,
                 suggest_3d,
@@ -207,6 +228,7 @@ impl std::error::Error for GeoComputeError {
             | Self::Split { .. }
             | Self::HoleInEmptyExterior
             | Self::OutOfBounds { .. }
+            | Self::OutsideRegion { .. }
             | Self::CentroidWithoutWeight { .. }
             | Self::HolesExceedExterior => None,
             #[cfg(feature = "geos")]

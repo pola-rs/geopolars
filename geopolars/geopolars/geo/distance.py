@@ -1,22 +1,27 @@
 """How far apart two points are, on the plane or along the ellipsoid of their CRS.
 
-Which of the two is picked by default, and why,
-is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+Which of the two is picked by default
+is described under `distance_method` in `geopolars/docs/source/reference/common_arguments.rst`.
 """
 
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import polars as pl
 from polars.plugins import register_plugin_function
 
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod
+from geopolars._typing import DistanceMethod, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import PointType
-from geopolars.geo._dispatch import on_geometry_pair
+from geopolars.geo._dispatch import ensure_same_crs, on_geometry_pair
+from geopolars.geo._distance_method import (
+    DistortionCheck,
+    _measuring_kwargs,
+    validate_distortion,
+)
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
@@ -27,15 +32,6 @@ if TYPE_CHECKING:
 # with flag to also interpolate between points / line?
 
 
-def _auto_distance_method(dtype: GeoArrowType) -> Literal["planar", "geodesic"]:
-    """Planar only without a CRS or in a projected one.
-    Any other CRS, such as a geocentric one, goes geodesic, which refuses it if it has no ellipsoid.
-    """
-    if not dtype._declares_crs() or dtype._is_projected():
-        return "planar"
-    return "geodesic"
-
-
 def _distance(
     a: pl.Expr,
     a_dtype: GeoArrowType,
@@ -43,6 +39,8 @@ def _distance(
     b_dtype: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    distortion: DistortionCheck | None,
+    on_row_error: OnRowError,
 ) -> pl.Expr:
     # TODO: for other shapes, calculate centroid, and take distance on that.
     if not (isinstance(a_dtype, PointType) and isinstance(b_dtype, PointType)):
@@ -52,69 +50,79 @@ def _distance(
         )
         raise TypeError(msg)
 
-    # Asking one side is enough, as the kernel refuses points that do not share a CRS.
-    crs_side = a_dtype if a_dtype._declares_crs() else b_dtype
-    if distance_method == "auto":
-        distance_method = _auto_distance_method(crs_side)
-    elif distance_method == "geodesic" and not crs_side._declares_crs():
+    # Before resolving the method, which would otherwise only look at the CRS of `a`.
+    ensure_same_crs(a_dtype, b_dtype, described_as="points")
+    if distance_method == "geodesic" and not a_dtype._declares_crs():
         msg = "a geodesic distance needs a CRS to measure on, but neither point declares one"
         raise TypeError(msg)
+    measuring = _measuring_kwargs(a_dtype, distance_method, distortion, "lengths")
 
-    # Whether both declare the same CRS, and whether PROJ can use it,
-    # is for the kernel to check while resolving the schema.
+    # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
     # The kernel counts the height itself, when both points carry one.
     return register_plugin_function(
         plugin_path=LIB,
         args=[a, b],
         function_name="distance",
-        kwargs={"distance_method": distance_method},
+        kwargs={
+            **measuring,
+            "on_row_error": on_row_error,
+        },
         is_elementwise=True,
     )
 
 
-@doc()
+@doc(measured="distances")
 def distance(
     a: IntoExprColumn,
     b: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
+    distortion: DistortionCheck | None = DistortionCheck(),
+    on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
+    Either side may be a single point, which is then measured to every point on the other side.
 
-    =================  =========================  ================
-    `distance_method`  measured                   in
-    =================  =========================  ================
-    `"planar"`         Pythagorean                coordinate units
-    `"geodesic"`       along the CRS's ellipsoid  CRS units
-    =================  =========================  ================
+    =================  ========================================  ========================
+    `distance_method`  measured                                  in
+    =================  ========================================  ========================
+    `"planar"`         Pythagorean                               coordinate units
+    `"geodesic"`       along the CRS's ellipsoid                 CRS units, m for degrees
+    `"auto"`           either of the above (see below)           as the one it picks
+    =================  ========================================  ========================
 
-    The default, `distance_method="auto"`, measures points in a projected CRS, or without one, `"planar"`,
-    and points in any other CRS `"geodesic"`.
+    {distance_method_default}
+
+    {distortion}
+
     {crs_without_ellipsoid}
-    Planar is close to geodesic in a projected CRS made for measuring, such as a UTM zone,
-    but Web Mercator (EPSG:3857) stretches distances by 1/cos(latitude):
-    pass `"geodesic"` for such a CRS.
-    With any method, points in different CRSs, or a CRS on only one of them, are refused:
-    reproject one onto the other with `to_crs` first.
-    **Planar** ignores the CRS: for longitude/latitude it comes out in degrees,
+
+    **Planar** gives degrees for longitude/latitude,
     which are not the same length east-west as north-south.
     **Geodesic** takes the points to the longitude/latitude the CRS is defined on
-    (for a projected CRS, the one it projects from; no datum is shifted)
-    and measures along the geodesic between them, on that CRS's own ellipsoid.
-    The result is in the unit of the CRS's `x` and `y` (such as US survey feet for EPSG:2263),
-    or in metres when those are degrees.
+    (for a projected CRS, the one it projects from, without shifting the datum).
+    It then measures along the geodesic between them on that CRS's own ellipsoid
+    (for EPSG:2263, in US survey feet).
     Points without a CRS have no ellipsoid, so `"geodesic"` refuses them.
 
-    When both points have a `z`, the difference in height counts too:
-    the distance is `sqrt(d² + Δz²)`, with `d` the distance above.
-    With `"geodesic"`, `z` is taken to be in the same unit as the result,
-    and the geodesic is measured at the surface of the ellipsoid
+    {same_crs_pair}
+    Bring one onto the CRS of the other with `to_crs`, or declare a missing one with `set_crs`.
+
+    When both points have a `z`, the difference in height counts too.
+    The distance is then `sqrt(d^2 + dz^2)`, with `d` the distance above and `dz` the difference in height.
+    With `"geodesic"`, `z` is taken to be in the same unit as the result.
+    The geodesic itself is measured at the surface of the ellipsoid
     (a few parts per million short at aircraft heights).
-    If only one of the points has a `z`, there is no height difference to count,
-    and they are measured as if neither had one.
+    A `z` on only one of the points is ignored, as there is no height difference to count.
     `m` is always ignored.
+
     An empty point gives a NaN distance.
-    Either side may be a single point, in which case its distance to all the other points is measured.
+    Measured on the plane, a point with an infinite `x` or `y` gives an infinite or NaN distance,
+    which `distortion` does not catch.
+
+    {on_row_error}
+    A geodesic row fails when PROJ cannot take one of its points to longitude/latitude.
+    When the single point fails, every row does.
 
     .. code-block:: python
 
@@ -122,4 +130,15 @@ def distance(
         df.select(geo.distance("home", "work", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
-    return on_geometry_pair(a, b, partial(_distance, distance_method=distance_method))
+    validate_distortion(distortion)
+    validate_one_of("on_row_error", on_row_error, OnRowError)
+    return on_geometry_pair(
+        a,
+        b,
+        partial(
+            _distance,
+            distance_method=distance_method,
+            distortion=distortion,
+            on_row_error=on_row_error,
+        ),
+    )

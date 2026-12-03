@@ -4,7 +4,7 @@ Mirrors `Geo` in `src/geoarrow/geo.rs`.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, Literal
 
 import polars as pl
 
@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from polars._typing import PolarsDataType
 
     from geopolars.datatypes.dimension import Dimension
+    from geopolars.geo import DistortionCheck
 
 
 class GeoArrowType(pl.datatypes.BaseExtension):
@@ -109,18 +110,22 @@ class GeoArrowType(pl.datatypes.BaseExtension):
             within_area_of_use=within_area_of_use,
         )
 
-    def _is_projected(self) -> bool:
-        """Whether the CRS is projected, so that `x` and `y` lie on a plane.
-        `False` without a CRS. Evaluated using PROJ, in Rust.
+    def _resolve_distance_method(
+        self,
+        distance_method: Literal["auto", "planar", "geodesic"],
+        distortion: DistortionCheck | None,
+        measuring: Literal["lengths", "areas"],
+    ) -> tuple[Literal["planar", "geodesic"], list[float] | None]:
+        """Where `distance_method` measures this geometry,
+        see `expr::distance::resolve_distance_method` in Rust.
+        Returns the `measure_on` and `distortion_region` kwargs of the measuring kernels:
+        `"planar"` or `"geodesic"`, and the `[xmin, ymin, xmax, ymax]` `distortion` checks against,
+        or `None` when nothing is checked.
         """
-        return _rust.is_projected(self.ext_metadata())
-
-    def _is_equal_area(self) -> bool:
-        """Whether the CRS is projected with an equal-area projection.
-        `False` without a CRS, or with one that is not projected.
-        Evaluated using PROJ, in Rust.
-        """
-        return _rust.is_equal_area(self.ext_metadata())
+        max_distortion = None if distortion is None else distortion.max_distortion
+        return _rust.resolve_distance_method(
+            self.ext_metadata(), distance_method, max_distortion, measuring=measuring
+        )
 
     def __repr__(self) -> str:
         # `PointXY`, or `PointXY({"crs":"EPSG:4326"})` with metadata

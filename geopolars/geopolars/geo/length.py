@@ -1,7 +1,7 @@
 """How long a linestring is, on the plane or along the ellipsoid of its CRS.
 
 Which of the two is picked by default
-is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+is described under `distance_method` in `geopolars/docs/source/reference/common_arguments.rst`.
 """
 
 from __future__ import annotations
@@ -12,11 +12,16 @@ from typing import TYPE_CHECKING
 import polars as pl
 from polars.plugins import register_plugin_function
 
-from geopolars._typing import DistanceMethod
+from geopolars._docs import doc
+from geopolars._typing import DistanceMethod, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.geo._dispatch import on_geometry
-from geopolars.geo.distance import _auto_distance_method
+from geopolars.geo._distance_method import (
+    DistortionCheck,
+    _measuring_kwargs,
+    validate_distortion,
+)
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
@@ -45,51 +50,62 @@ def _length(
     geometry: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    distortion: DistortionCheck | None,
     allow_non_lines: bool,
     ignore_nan: bool,
+    on_row_error: OnRowError,
 ) -> pl.Expr:
-    if distance_method == "auto":
-        distance_method = _auto_distance_method(geometry)
-    elif distance_method == "geodesic" and not geometry._declares_crs():
+    if distance_method == "geodesic" and not geometry._declares_crs():
         msg = "a geodesic length needs a CRS to measure on, but the geometry declares none"
         raise TypeError(msg)
     zero = _has_no_length(column, geometry, allow_non_lines=allow_non_lines)
     if zero is not None:
         return zero
+    measuring = _measuring_kwargs(geometry, distance_method, distortion, "lengths")
     # Whether PROJ can use the CRS is for the kernel to check.
     return register_plugin_function(
         plugin_path=LIB,
         args=[column],
         function_name="length",
-        kwargs={"distance_method": distance_method, "ignore_nan": ignore_nan},
+        kwargs={
+            **measuring,
+            "ignore_nan": ignore_nan,
+            "on_row_error": on_row_error,
+        },
         is_elementwise=True,
     )
 
 
+@doc(measured="lengths")
 def length(
     geometry: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
+    distortion: DistortionCheck | None = DistortionCheck(),
     allow_non_lines: bool = False,
     ignore_nan: bool = False,
+    on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
-    For details on `distance_method`, see the description in `distance`.
+    Every segment is measured with the formula `distance` uses for two points.
+
+    {distance_method_default}
+
+    {distortion}
+    `distortion` does not limit how long a segment is.
+    On the plane, the straight edge between two vertices that pass the check lies within the region too.
+    (see :ref:`distortion <arg-distortion>` on the Common arguments page).
 
     A multilinestring gets the sum of the lengths of its parts.
     For a line with a `z`, every segment counts its difference in height too
     (with `"geodesic"`, taken to be in the unit of the result).
     `m` is ignored.
 
-    A vertex with a NaN in `x` or `y` (or `z`, for a line with a `z`) makes the length NaN,
-    unless `ignore_nan` is set: then it is skipped, and the line runs on to the next vertex.
-
-    An empty linestring, or one of a single vertex, has a length of `0.0`.
-    A null geometry has no length.
-    Every other geometry (points, polygons and their multi forms)
-    is refused while the plan is built,
-    unless `allow_non_lines` is set: then each of them gets `0.0`
-    (and a null stays null).
+    A vertex with a NaN in `x` or `y` (or `z`, for a line with a `z`) makes the length NaN.
+    With `ignore_nan=True`, it is skipped instead, and the line runs on to the next vertex.
+    Measured on the plane, a vertex with an infinite `x` or `y` makes it infinite or NaN,
+    as `distortion` never counts an infinite value as outside the region.
+    It still checks the other value of the vertex.
 
     =======================  ============
     in                       out
@@ -102,18 +118,28 @@ def length(
     `MultiPolygonXY[ZM]`     refused
     =======================  ============
 
+    A geometry this table refuses is refused while the plan is built.
+    `allow_non_lines=True` gives it `0.0` instead.
+
+    {on_row_error}
+    A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
+
     .. code-block:: python
 
         df.select(geo.length("route"))
         df.select(geo.length("route", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
+    validate_distortion(distortion)
+    validate_one_of("on_row_error", on_row_error, OnRowError)
     return on_geometry(
         geometry,
         partial(
             _length,
             distance_method=distance_method,
+            distortion=distortion,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
+            on_row_error=on_row_error,
         ),
     )

@@ -2,6 +2,7 @@
 Everything in the 'geo' namespace forwards to here.
 """
 
+from geopolars.geo._distance_method import DistortionCheck
 from geopolars.geo.add_holes import add_holes
 from geopolars.geo.add_parts import add_parts
 from geopolars.geo.affine import (
@@ -92,6 +93,7 @@ from geopolars.geo.wrap_longitude import wrap_longitude
 
 __all__ = [
     "CloseRings",
+    "DistortionCheck",
     "NonFinite",
     "OutOfBounds",
     "add_holes",

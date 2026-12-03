@@ -49,7 +49,9 @@ pub use centroid::{
     CentroidAnchor, CentroidWeighing,
 };
 pub(crate) use coordinate_selection::which_are_not_selected;
-pub use coordinate_selection::{selected_coords, Bounds, CoordinateSelection, NonFinite};
+pub use coordinate_selection::{
+    selected_coords, Bounds, BoundsCheck, CheckedAgainst, CoordinateSelection, NonFinite,
+};
 pub use count_coordinates::{
     line_string_coordinate_counts, multi_line_string_coordinate_counts,
     multi_point_coordinate_counts, multi_polygon_coordinate_counts, point_coordinate_counts,

@@ -1,5 +1,5 @@
-"""How far apart two points are: on the plane without a CRS or in a projected one,
-along the ellipsoid in any other."""
+"""How far apart two points are, measured on the plane without a CRS or in a projected one,
+and along the ellipsoid in a geographic one."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import math
 from typing import Literal
 
 import polars as pl
+import pyarrow as pa
 import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
@@ -15,7 +16,8 @@ import geopolars as gpl
 from geopolars import geo
 from geopolars._typing import DistanceMethod
 from geopolars.datatypes import PointType, PointXY
-from tests.unit.conftest import XY, Dimension
+from geopolars.geo import DistortionCheck
+from tests.unit.conftest import EQUATORIAL_MERCATOR_WKT2, XY, Dimension
 
 WGS84 = "EPSG:4326"
 
@@ -41,10 +43,16 @@ def _pairs(
 
 
 def _distances(
-    df: pl.DataFrame, distance_method: DistanceMethod = "auto"
+    df: pl.DataFrame,
+    distance_method: DistanceMethod = "auto",
+    distortion: DistortionCheck | None = geo.DistortionCheck(),
 ) -> list[float | None]:
     return (
-        df.select(geo.distance("a", "b", distance_method=distance_method))
+        df.select(
+            geo.distance(
+                "a", "b", distance_method=distance_method, distortion=distortion
+            )
+        )
         .to_series()
         .to_list()
     )
@@ -116,6 +124,24 @@ def test_without_a_crs_z_is_pythagoras_in_space() -> None:
     df = _heights((0.0, 0.0, 0.0), (3.0, 4.0, 12.0), crs=None)
 
     assert _distances(df) == [13.0]
+
+
+@pytest.mark.parametrize(
+    ("crs", "distance_method"),
+    [(None, "planar"), ("EPSG:32631", "auto")],
+    ids=["planar", "auto"],
+)
+def test_the_height_of_every_row_counts_when_measured_all_at_once(
+    crs: str | None, distance_method: DistanceMethod
+) -> None:
+    """Each row its own height, so that a row taking another's would show."""
+    first = _heights(
+        (500_000.0, 5_000_000.0, 0.0), (503_000.0, 5_004_000.0, 12_000.0), crs
+    )
+    second = _heights((500_000.0, 5_000_000.0, 7.0), (500_000.0, 5_000_000.0, 7.0), crs)
+    df = pl.concat([first, second], rechunk=True)
+
+    assert _distances(df, distance_method) == [13_000.0, 0.0]
 
 
 def test_with_a_crs_straight_up_is_the_difference_in_height() -> None:
@@ -232,7 +258,7 @@ def test_a_projected_crs_is_measured_on_its_own_ellipsoid() -> None:
     assert got == pytest.approx(expected, abs=1e-3)
 
 
-def test_auto_measures_a_projected_crs_on_the_plane() -> None:
+def test_checked_measures_a_crs_made_for_measuring_on_the_plane() -> None:
     amsterdam, utrecht = (4.9041, 52.3676), (5.1214, 52.0907)
     rd = _pairs([amsterdam], [utrecht], crs="EPSG:4289").select(
         geo.to_crs(pl.all(), "EPSG:28992")
@@ -240,6 +266,353 @@ def test_auto_measures_a_projected_crs_on_the_plane() -> None:
 
     assert _distances(rd) == _distances(rd, "planar")
     assert _distances(rd) != _distances(rd, "geodesic")
+
+
+_NULLING = geo.DistortionCheck(on_distorted="null")
+
+
+@pytest.mark.parametrize(
+    ("crs", "a", "b"),
+    [
+        # Planar, these would be 1.6 times too far apart at 52°N.
+        ("EPSG:3395", (4.9041, 52.3676), (5.1214, 52.0907)),
+        # Accurate only in a ring around 71°S.
+        ("EPSG:3031", (90.0, -71.0), (90.5, -71.0)),
+        # Accurate only near its two standard parallels.
+        ("EPSG:5070", (-100.0, 40.0), (-99.5, 40.0)),
+        # Accurate only near its central meridian and the equator.
+        ("ESRI:54008", (0.0, 0.0), (0.01, 0.0)),
+        # Equal-area, so `area` measures it on the plane unchecked, but distances only near its centre.
+        ("EPSG:3035", (10.0, 52.0), (10.5, 52.0)),
+    ],
+    ids=["world-mercator", "polar", "conus-albers", "sinusoidal", "laea-europe"],
+)
+def test_auto_measures_a_crs_that_keeps_little_of_its_area_of_use_accurate_like_planar(
+    crs: str, a: tuple[float, float], b: tuple[float, float]
+) -> None:
+    df = _pairs([a], [b], crs=WGS84).select(geo.to_crs(pl.all(), crs))
+
+    assert _distances(df, "auto", _NULLING) == _distances(df, "planar", _NULLING)
+
+
+@pytest.mark.parametrize("distance_method", ["auto", "planar"])
+@pytest.mark.parametrize("distortion", [geo.DistortionCheck(), _NULLING])
+def test_a_crs_accurate_nowhere_is_refused_while_the_plan_is_built(
+    distance_method: DistanceMethod, distortion: DistortionCheck
+) -> None:
+    """Web Mercator stretches distances by 0.67% even on the equator."""
+    df = _pairs([(0.0, 0.0)], [(1.0, 0.0)], crs=WGS84).select(
+        geo.to_crs(pl.all(), "EPSG:3857")
+    )
+
+    with pytest.raises(ComputeError, match="to within 0.5% nowhere in its area of use"):
+        _distances(df, distance_method, distortion)
+
+
+def test_a_larger_max_distortion_lets_web_mercator_through_near_the_equator() -> None:
+    df = _pairs([(0.0, 0.0)], [(1.0, 0.0)], crs=WGS84).select(
+        geo.to_crs(pl.all(), "EPSG:3857")
+    )
+    widened = geo.DistortionCheck(max_distortion=0.01)
+
+    assert _distances(df, "auto", widened) == _distances(df, "planar", None)
+
+
+def test_auto_without_a_check_measures_any_projected_crs_on_the_plane() -> None:
+    mercator = _pairs([(4.9041, 52.3676)], [(5.1214, 52.0907)], crs=WGS84).select(
+        geo.to_crs(pl.all(), "EPSG:3857")
+    )
+
+    assert _distances(mercator, "auto", None) == _distances(mercator, "planar", None)
+    assert _distances(mercator, "auto", None) != _distances(mercator, "geodesic")
+
+
+# On the central meridian of UTM zone 31N, and 2000 km east of it, far outside its area of use.
+_NEAR, _FAR = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+
+
+def test_planar_checks_like_auto() -> None:
+    df = _pairs([_FAR], [_NEAR], crs="EPSG:32631")
+
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _distances(df, "planar")
+    assert _distances(df, "planar", _NULLING) == [None]
+    assert _distances(df, "planar", None) == [2_000_000.0]
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+@pytest.mark.parametrize("with_null", [False, True], ids=["all-valid", "with-a-null"])
+def test_checked_refuses_a_point_outside_the_region(
+    against_one: bool, with_null: bool
+) -> None:
+    """A null row cannot fail.
+    Against one point, the far one is among the many."""
+    near, far = _NEAR, _FAR
+    a = [far, None] if with_null else [far]
+    df = _pairs(a, [near] * len(a), crs="EPSG:32631")
+    other = df["b"].head(1) if against_one else "b"
+
+    with pytest.raises(
+        ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
+    ):
+        df.select(geo.distance("a", other))
+
+
+def test_checked_checks_the_single_point_too() -> None:
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)] * 2,
+        [(2_500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        crs="EPSG:32631",
+    )
+    far = df["b"].head(1)
+
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        df.select(geo.distance("a", far))
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+def test_checked_does_not_check_a_null_point(against_one: bool) -> None:
+    """The null point keeps an x of 0 underneath, which lies far west of UTM zone 31N."""
+    x = pa.array([0.0, 500_000.0])
+    y = pa.array([5_000_000.0, 5_000_000.0])
+    null_first = pa.array([True, False])
+    storage = pa.StructArray.from_arrays([x, y], names=["x", "y"], mask=null_first)
+    df = _pairs([None] * 2, [(500_000.0, 5_100_000.0)] * 2, crs="EPSG:32631")
+    df = df.with_columns(pl.Series("a", storage).ext.to(PointXY(crs="EPSG:32631")))
+    other = df["b"].head(1) if against_one else "b"
+
+    # The check is done on the null slot too, so it must really hold the 0.
+    x_field = df["a"].ext.storage().to_arrow().field("x")
+    x_slots = pa.Array.from_buffers(
+        pa.float64(), len(x_field), [None, x_field.buffers()[1]], offset=x_field.offset
+    )
+    assert x_slots.to_pylist() == [0.0, 500_000.0]
+    assert df.select(geo.distance("a", other)).to_series().to_list() == [
+        None,
+        100_000.0,
+    ]
+
+
+@pytest.mark.parametrize(
+    ("a", "b", "named"),
+    [
+        (
+            [(500_000.0, 5_000_000.0), (500_000.0, 5_000_000.0), (2_600_000.0, 5e6)],
+            [(500_000.0, 5_100_000.0), (2_500_000.0, 5e6), (500_000.0, 5_000_000.0)],
+            r"\(2500000, 5000000\)",
+        ),
+        ([(2_600_000.0, 5e6)], [(2_500_000.0, 5e6)], r"\(2600000, 5000000\)"),
+    ],
+    ids=["first-row", "first-point"],
+)
+def test_checked_names_the_first_point_outside_the_region(
+    a: list[tuple[float, float]], b: list[tuple[float, float]], named: str
+) -> None:
+    df = _pairs(a, b, crs="EPSG:32631")
+
+    with pytest.raises(ComputeError, match=f"{named} lies outside the region"):
+        _distances(df)
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+@pytest.mark.parametrize(
+    "distortion",
+    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
+)
+def test_checked_does_not_check_how_far_apart_the_points_lie(
+    distortion: DistortionCheck | None, against_one: bool
+) -> None:
+    """Both lie on the equator of World Mercator, inside its region,
+    341° apart on the plane but only about 19° apart across the antimeridian.
+    The distance is the straight line between them on the plane all the same."""
+    df = _pairs(
+        [(-19_000_000.0, 0.0)], [(19_000_000.0, 0.0)], crs=EQUATORIAL_MERCATOR_WKT2
+    )
+    other = df["b"].head(1) if against_one else "b"
+
+    out = df.select(geo.distance("a", other, distortion=distortion))
+
+    assert out.to_series().to_list() == [38_000_000.0]
+    assert _distances(df, "geodesic") < [3_000_000.0]
+
+
+@pytest.mark.parametrize("max_distortion", [0.001, 0.005, 0.02])
+@pytest.mark.parametrize(
+    "crs",
+    [
+        "EPSG:32631",
+        "EPSG:28992",
+        "EPSG:27700",
+        "EPSG:2154",
+        "EPSG:3460",
+        "EPSG:2193",
+        "EPSG:3006",
+    ],
+    ids=["utm-31n", "rd-new", "bng", "lambert-93", "fiji", "nztm", "sweref99"],
+)
+def test_checked_keeps_points_far_apart_in_the_region_within_max_distortion(
+    crs: str, max_distortion: float
+) -> None:
+    """Measures both diagonals and both middle lines of the region.
+    The module doc of `src/proj/low_distortion.rs` explains why they stay within `max_distortion`."""
+    check = geo.DistortionCheck(max_distortion=max_distortion)
+    _, region = PointXY(crs=crs)._resolve_distance_method("planar", check, "lengths")
+    assert region is not None
+    xmin, ymin, xmax, ymax = region
+    xmid, ymid = (xmin + xmax) / 2, (ymin + ymax) / 2
+    df = _pairs(
+        [(xmin, ymin), (xmin, ymax), (xmin, ymid), (xmid, ymin)],
+        [(xmax, ymax), (xmax, ymin), (xmax, ymid), (xmid, ymax)],
+        crs=crs,
+    )
+
+    planar = _distances(df, "planar", check)
+    geodesic = _distances(df, "geodesic")
+    for on_plane, on_ellipsoid in zip(planar, geodesic, strict=True):
+        assert abs(on_plane / on_ellipsoid - 1) <= max_distortion
+
+
+def test_checked_measures_points_far_apart_in_a_utm_zone_on_the_plane() -> None:
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)], [(500_000.0, 5_400_000.0)], crs="EPSG:32631"
+    )
+
+    assert _distances(df) == _distances(df, "planar") == [400_000.0]
+
+
+def _distances_or_null(
+    df: pl.DataFrame, other: str | pl.Series = "b"
+) -> list[float | None]:
+    out = df.select(geo.distance("a", other, on_row_error="null"))
+    return out.to_series().to_list()
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+@pytest.mark.parametrize("with_null", [False, True], ids=["all-valid", "with-a-null"])
+def test_checked_nulls_only_the_row_with_a_point_outside_the_region(
+    against_one: bool, with_null: bool
+) -> None:
+    near, far = _NEAR, _FAR
+    a = [far, (500_000.0, 5_100_000.0), *([None] if with_null else [])]
+    df = _pairs(a, [near] * len(a), crs="EPSG:32631")
+    other = df["b"].head(1) if against_one else "b"
+
+    expected = [None, 100_000.0, *([None] if with_null else [])]
+    assert _distances_or_null(df, other) == expected
+
+
+def test_checked_nulls_every_row_when_the_single_point_lies_outside_the_region() -> (
+    None
+):
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)] * 2,
+        [(2_500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        crs="EPSG:32631",
+    )
+
+    assert _distances_or_null(df, df["b"].head(1)) == [None, None]
+
+
+def _distances_nulling_distortion(
+    df: pl.DataFrame, other: str | pl.Series = "b"
+) -> list[float | None]:
+    out = df.select(
+        geo.distance("a", other, distortion=geo.DistortionCheck(on_distorted="null"))
+    )
+    return out.to_series().to_list()
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+@pytest.mark.parametrize("with_null", [False, True], ids=["all-valid", "with-a-null"])
+def test_distortion_null_nulls_only_the_row_with_a_point_outside_the_region(
+    against_one: bool, with_null: bool
+) -> None:
+    near, far = _NEAR, _FAR
+    a = [far, (500_000.0, 5_100_000.0), *([None] if with_null else [])]
+    df = _pairs(a, [near] * len(a), crs="EPSG:32631")
+    other = df["b"].head(1) if against_one else "b"
+
+    expected = [None, 100_000.0, *([None] if with_null else [])]
+    assert _distances_nulling_distortion(df, other) == expected
+
+
+def test_distortion_null_nulls_every_row_when_the_single_point_lies_outside_the_region() -> (
+    None
+):
+    df = _pairs(
+        [(500_000.0, 5_000_000.0)] * 2,
+        [(2_500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        crs="EPSG:32631",
+    )
+
+    assert _distances_nulling_distortion(df, df["b"].head(1)) == [None, None]
+
+
+def test_checked_measures_a_chunk_without_a_point_outside_the_region_as_usual() -> None:
+    near, far = _NEAR, _FAR
+    clean = _pairs([(500_000.0, 5_100_000.0)], [near], crs="EPSG:32631")
+    outside = _pairs([far, (500_000.0, 5_200_000.0)], [near] * 2, crs="EPSG:32631")
+    df = pl.concat([clean, outside], rechunk=False)
+
+    assert df.n_chunks() == 2
+    assert _distances_or_null(df) == [100_000.0, None, 200_000.0]
+
+
+@pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])
+def test_checked_lets_an_infinite_point_through(against_one: bool) -> None:
+    """As a NaN, an infinite coordinate is not outside the region, so it comes out in the distance."""
+    near = (500_000.0, 5_000_000.0)
+    df = _pairs(
+        [(math.inf, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        [near] * 2,
+        crs="EPSG:32631",
+    )
+    other = df["b"].head(1) if against_one else "b"
+
+    out = df.select(geo.distance("a", other))
+
+    assert out.to_series().to_list() == [math.inf, 100_000.0]
+
+
+def test_checked_lets_an_infinite_single_point_through() -> None:
+    df = _pairs(
+        [(500_000.0, 5_000_000.0), (500_000.0, 5_100_000.0)],
+        [(math.inf, 5_000_000.0), (500_000.0, 5_000_000.0)],
+        crs="EPSG:32631",
+    )
+
+    out = df.select(geo.distance("a", df["b"].head(1)))
+
+    assert out.to_series().to_list() == [math.inf, math.inf]
+
+
+@pytest.mark.parametrize(
+    ("one", "expected"),
+    [
+        ((math.nan, 5_000_000.0), [None, math.nan]),
+        ((math.nan, 20_000_000.0), [None, None]),
+    ],
+    ids=["y-inside", "y-outside"],
+)
+def test_checked_still_checks_around_a_single_point_with_a_nan(
+    one: tuple[float, float], expected: list[float | None]
+) -> None:
+    """The NaN makes every distance NaN, but the y of the single point can still lie outside the region,
+    as can every point it is measured against."""
+    df = _pairs([_FAR, _NEAR], [one, _NEAR], crs="EPSG:32631")
+
+    out = _distances_or_null(df, df["b"].head(1))
+
+    assert_series_equal(
+        pl.Series(out, dtype=pl.Float64), pl.Series(expected, dtype=pl.Float64)
+    )
+
+
+def test_checked_lets_an_empty_point_through() -> None:
+    df = _pairs([(math.nan, math.nan)], [(500_000.0, 5_000_000.0)], crs="EPSG:32631")
+
+    (got,) = _distances(df)
+    assert math.isnan(got)
 
 
 def test_the_ellipsoid_is_the_one_the_crs_declares() -> None:
@@ -275,16 +648,14 @@ def test_metadata_without_a_crs_is_still_planar() -> None:
     assert _distances(df) == [5.0]
 
 
-def test_planar_ignores_the_crs() -> None:
+@pytest.mark.parametrize(
+    "distortion",
+    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
+)
+def test_planar_ignores_the_crs(distortion: DistortionCheck | None) -> None:
     df = _pairs([(0.0, 0.0)], [(3.0, 4.0)], crs=WGS84)
 
-    out = (
-        df.select(geo.distance("a", "b", distance_method="planar"))
-        .to_series()
-        .to_list()
-    )
-
-    assert out == [5.0]
+    assert _distances(df, "planar", distortion) == [5.0]
 
 
 def test_geodesic_without_a_crs_is_refused() -> None:
@@ -299,11 +670,55 @@ def test_an_unknown_distance_method_is_refused() -> None:
         geo.distance("a", "b", distance_method="Geodesic")  # type: ignore[arg-type]
 
 
+def test_a_distortion_string_is_refused() -> None:
+    with pytest.raises(
+        TypeError, match="`distortion` must be a `DistortionCheck` or None"
+    ):
+        geo.distance("a", "b", distortion="error")  # type: ignore[arg-type]
+
+
+def test_an_unknown_on_row_error_is_refused() -> None:
+    with pytest.raises(ValueError, match="`on_row_error` must be one of"):
+        geo.distance("a", "b", on_row_error="ignore")  # type: ignore[arg-type]
+
+
 def test_points_in_different_crss_are_refused_while_resolving_the_schema() -> None:
     a = _pairs([NEW_YORK], [LONDON], crs=WGS84)
     lf = a.lazy().select(geo.distance("a", geo.to_crs("b", "EPSG:3857")))
 
-    with pytest.raises(ComputeError, match="different CRSs"):
+    with pytest.raises(ValueError, match="the points declare different CRSs"):
+        lf.collect_schema()
+
+
+@pytest.mark.parametrize("crs", [WGS84, "EPSG:3857"], ids=["geographic", "distorted"])
+@pytest.mark.parametrize("distance_method", ["auto", "geodesic"])
+def test_points_in_different_crss_are_refused_before_their_crs_is_judged(
+    crs: str, distance_method: DistanceMethod
+) -> None:
+    """Whichever CRS `a` has, the mismatch is what is reported."""
+    lf = pl.LazyFrame(
+        {
+            "a": _pairs([(0.0, 0.0)], [(1.0, 1.0)], crs=crs)["a"],
+            "b": _pairs([(0.0, 0.0)], [(1.0, 1.0)], crs="EPSG:32631")["b"],
+        }
+    ).select(geo.distance("a", "b", distance_method=distance_method))
+
+    with pytest.raises(ValueError, match="the points declare different CRSs"):
+        lf.collect_schema()
+
+
+@pytest.mark.parametrize("distance_method", ["auto", "geodesic"])
+def test_a_crs_on_only_the_second_point_is_refused(
+    distance_method: DistanceMethod,
+) -> None:
+    lf = pl.LazyFrame(
+        {
+            "a": _pairs([(0.0, 0.0)], [(1.0, 1.0)])["a"],
+            "b": _pairs([(0.0, 0.0)], [(1.0, 1.0)], crs="EPSG:3857")["b"],
+        }
+    ).select(geo.distance("a", "b", distance_method=distance_method))
+
+    with pytest.raises(ValueError, match="only one of the points declares a CRS"):
         lf.collect_schema()
 
 
@@ -315,7 +730,7 @@ def test_a_crs_on_only_one_point_is_refused_while_resolving_the_schema() -> None
         }
     ).select(geo.distance("a", "b"))
 
-    with pytest.raises(ComputeError, match="only one of the"):
+    with pytest.raises(ValueError, match="only one of the points declares a CRS"):
         lf.collect_schema()
 
 
@@ -371,3 +786,14 @@ def test_the_namespace_matches_the_function(
         df.select(gpl.col("a").geo.distance("b", distance_method=method)).to_series(),
         df.select(geo.distance("a", "b", distance_method=method)).to_series(),
     )
+
+
+def test_the_namespace_passes_on_row_error_on() -> None:
+    """The first point lies far outside the region of UTM zone 31N."""
+    df = _pairs(
+        [(2_500_000.0, 5_000_000.0)], [(500_000.0, 5_000_000.0)], crs="EPSG:32631"
+    )
+
+    out = df.select(gpl.col("a").geo.distance("b", on_row_error="null"))
+
+    assert out.to_series().to_list() == [None]

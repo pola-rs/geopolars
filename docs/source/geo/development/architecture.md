@@ -92,8 +92,8 @@ expr (namespaces) →  geo (functional) →  datatypes.
 ```
 
 On the Rust side, `src/expr/` mirrors `geo/` module by module (`area.rs`, `affine.rs`, `crs.rs`, ...),
-and `src/geoarrow/` is the shared glue: dtypes, and lining up the chunks of two geometry columns.
-`src/proj.rs` asks PROJ about a CRS.
+and `src/geoarrow/` holds the shared glue (dtypes, and lining up the chunks of two geometry columns).
+CRS operations using PROJ are located in `src/proj/`.
 Picking the kernel for each kind of geometry happens in `geopolars-core`.
 The kernels that are dispatched to live in `geopolars-compute`,
 and read the Arrow storage through the views of `geopolars-views`.

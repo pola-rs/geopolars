@@ -1,13 +1,13 @@
 """The area a geometry encloses, on the plane or along the ellipsoid of its CRS.
 
 Which of the two is picked by default
-is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+is described under `distance_method` in `geopolars/docs/source/reference/common_arguments.rst`.
 """
 
 from __future__ import annotations
 
 from functools import partial
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 import polars as pl
 from polars.plugins import register_plugin_function
@@ -22,6 +22,11 @@ from geopolars._typing import (
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import MultiPolygonType, PolygonType
 from geopolars.geo._dispatch import on_geometry
+from geopolars.geo._distance_method import (
+    DistortionCheck,
+    _measuring_kwargs,
+    validate_distortion,
+)
 from geopolars.geo.fix_out_of_bounds import CrsBounds, _bounds
 
 if TYPE_CHECKING:
@@ -50,24 +55,26 @@ def _area(
     geometry: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    distortion: DistortionCheck | None,
     allow_non_polygons: bool,
     on_row_error: OnRowError,
     early_coord_check: EarlyCoordCheck,
     on_out_of_bounds: OnOutOfBounds,
     crs_bounds: CrsBounds,
 ) -> pl.Expr:
-    if distance_method == "auto":
-        distance_method = _area_auto_method(geometry)
-    elif distance_method == "geodesic" and not geometry._declares_crs():
+    if distance_method == "geodesic" and not geometry._declares_crs():
         msg = (
             "a geodesic area needs a CRS to measure on, but the geometry declares none"
         )
         raise TypeError(msg)
-    if on_out_of_bounds == "auto":
-        on_out_of_bounds = "ignore" if distance_method == "planar" else "error"
     zero = _encloses_nothing(column, geometry, allow_non_polygons=allow_non_polygons)
     if zero is not None:
         return zero
+    measuring = _measuring_kwargs(geometry, distance_method, distortion, "areas")
+    if on_out_of_bounds == "auto":
+        on_out_of_bounds = (
+            "error" if measuring["measure_on"] == "geodesic" else "ignore"
+        )
     # PROJ is only asked for the bounds when they are checked.
     bounds = None if on_out_of_bounds == "ignore" else _bounds(geometry, crs_bounds)
     # Whether PROJ can measure in the CRS is for the kernel to check, while the plan is built.
@@ -76,7 +83,7 @@ def _area(
         args=[column],
         function_name="area",
         kwargs={
-            "distance_method": distance_method,
+            **measuring,
             "on_row_error": on_row_error,
             "early_coord_check": early_coord_check,
             "bounds": bounds,
@@ -86,17 +93,12 @@ def _area(
     )
 
 
-def _area_auto_method(geometry: GeoArrowType) -> Literal["planar", "geodesic"]:
-    if not geometry._declares_crs() or geometry._is_equal_area():
-        return "planar"
-    return "geodesic"
-
-
-@doc()
+@doc(measured="areas")
 def area(
     geometry: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
+    distortion: DistortionCheck | None = DistortionCheck(),
     allow_non_polygons: bool = False,
     on_row_error: OnRowError = "raise",
     early_coord_check: EarlyCoordCheck = "finite",
@@ -110,41 +112,36 @@ def area(
     {requires_ogc_validity}  {unexpected_results}
     {validity_table_end}
 
-    ===================  =========================  ==========================
-    `distance_method`    measured                   in
-    ===================  =========================  ==========================
-    `"auto"`             depends on CRS             -
-    `"planar"`           shoelace formula           coordinate units²
-    `"geodesic"`         along the CRS's ellipsoid  CRS units², m² for degrees
-    ===================  =========================  ==========================
+    ===================  ========================================  ==========================
+    `distance_method`    measured                                  in
+    ===================  ========================================  ==========================
+    `"planar"`           shoelace formula                          coordinate units²
+    `"geodesic"`         along the CRS's ellipsoid                 CRS units², m² for degrees
+    `"auto"`             either of the above (see below)           as the one it picks
+    ===================  ========================================  ==========================
 
 
-    **Planar** measures the area straight from the coordinates.
-    Does not need to do any projection, which makes it very fast.
-    It does not need to check the CRS at all, unless `on_out_of_bounds` asks for bounds checking.
-    This does mean its area is only right in an equal-area CRS.
-    In any other projected CRS (a UTM zone included),
-    the error depends on the projection area distortion.
+    **Planar** measures the area straight from the coordinates, without any projection,
+    which makes it very fast.
+    Its area is only exact in an equal-area CRS.
+    In any other projected CRS (a UTM zone included), it is off by as much as the CRS distorts areas.
+    By default, `distortion` checks that every vertex lies where the CRS distorts areas by at most 0.5% (see below).
+    Measuring on the plane only asks PROJ about the CRS for that check, and for the bounds check of `on_out_of_bounds`.
     In a geographic CRS, the coordinates are longitude/latitude,
-    which means that the planar area gives a value in square degrees.
-    For most use cases, this is probably not what you want.
+    so the planar area would be in square degrees.
+    As that is rarely what you want, `distance_method="auto"` measures such a CRS geodesically.
 
     **Geodesic** takes the CRS into consideration.
-    It measures every ring as the region its geodesic edges enclose on the CRS's own ellipsoid.
-    The result is in the unit of the CRS's `x` and `y` squared
-    (such as square US survey feet for EPSG:2263),
-    or in square metres when those are degrees.
-
-    `"geodesic"` refuses a geometry without a CRS.
+    It measures every ring as the region its geodesic edges enclose on the CRS's own ellipsoid
+    (for EPSG:2263, in square US survey feet).
+    It refuses a geometry without a CRS.
 
     {crs_without_ellipsoid}
 
-    The default, `distance_method="auto"`, attempts to get the meaningful value in the cheapest way possible.
-    If the geometry has no CRS, or an equal-area one, it will use the `"planar"` method.
-    Geometry in any other CRS is measured using `"geodesic"` (including a projected one such as a UTM zone).
-    Note that this differs from `"auto"` in `distance`, which measures every projected CRS on its plane.
-    This is because distance preservation does not necessarily imply area preservation.
+    {distance_method_default}
 
+    {distortion}
+    An equal-area CRS keeps areas everywhere, so it is measured on the plane without a check.
 
     A hole is always subtracted from the exterior, whichever way their rings wind.
     A multipolygon gets the sum of the areas of its polygons.
@@ -153,11 +150,6 @@ def area(
     A 3D polygon therefore gets the area of its footprint
     (its shadow on the x/y plane), not the area of its surface in 3D.
     A tilted 3D polygon gets less than its true area, and a vertical one gets `0.0`.
-
-    An empty polygon encloses nothing, so it gets `0.0`.
-    Every other geometry (points, linestrings, and their multi forms)
-    is refused while the plan is built.
-    `allow_non_polygons=True` gives each of them `0.0` instead.
 
     =======================  ============
     in                       out
@@ -170,29 +162,25 @@ def area(
     `MultiPolygonXY[ZM]`     `f64`
     =======================  ============
 
+    A geometry this table refuses is refused while the plan is built.
+    `allow_non_polygons=True` gives it `0.0` instead.
 
-    A closed ring of fewer than 4 vertices cannot span a surface,
-    so it encloses nothing and gets `0.0`.
-
-    A NaN or infinite coordinate never gives a finite area.
-    This takes precedence over the length of the ring.
-    (One edge case: with `early_coord_check="off"` and `on_out_of_bounds="ignore"`,
-    PROJ can take an infinite coordinate to a finite longitude/latitude when measuring geodesic,
-    such as `y=-inf` in Web Mercator to the south pole, which then gives a finite area.)
+    A closed ring of fewer than 4 vertices cannot span a surface, so it gets `0.0`.
+    A NaN or infinite coordinate never gives a finite area, however short its ring.
+    There is one exception, with `early_coord_check="off"` and `"geodesic"`.
+    PROJ can then take an infinite coordinate to a finite longitude/latitude,
+    such as `y=-inf` in Web Mercator to the south pole, which gives a finite area.
+    `on_out_of_bounds` does not catch it either.
     An empty point in a ring is a NaN coordinate too, so it gives NaN.
     Use `.fill_nan(None)` on the area to make these null instead,
     or `null_out_invalid_ogc` on the polygons before measuring them.
 
-
     A polygon that is not valid by OGC can lead to unexpected behaviour such as negative areas.
-    Examples where this happens are:
-    polygons with an empty exterior and a non-empty hole,
-    polygons with holes that are larger than their exterior,
-    or polygons with duplicate holes.
+    This happens, for example, for a polygon with an empty exterior and a non-empty hole,
+    one with a hole larger than its exterior, or one with duplicate holes.
     In a multipolygon, a negative value is summed normally.
-
     Parts where the winding order changes inside of a ring (such as in a self-intersecting bow-tie)
-    way cancel rather than add.
+    may cancel rather than add.
 
     This operation always uses the smallest area that can be enclosed by the polygon.
     A polygon that covers more than half the ellipsoid is not supported,
@@ -202,13 +190,14 @@ def area(
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
-    By default, it also fails when it holds a coordinate outside the bounds of its CRS (see below).
+    By default, a geodesic row also fails when it holds a coordinate outside the bounds of its CRS (see below).
 
     {early_coord_check}
     Only `"geodesic"` runs the check, as the planar formula costs no more than the check does.
     A geodesic row that fails it gets NaN, without being measured.
-    Measured planar, a NaN or infinite coordinate is simply propagated arithmetically.
-    With a bounds check (see below), an infinite coordinate then counts as out of bounds instead.
+    Measured planar, a NaN or infinite `x` or `y` is simply propagated arithmetically,
+    as neither `distortion` nor `on_out_of_bounds` counts such a value as outside.
+    They still check the other value of the coordinate.
 
     {on_out_of_bounds}
 
@@ -218,6 +207,7 @@ def area(
         df.select(geo.area("parcel", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
+    validate_distortion(distortion)
     validate_one_of("on_row_error", on_row_error, OnRowError)
     validate_one_of("early_coord_check", early_coord_check, EarlyCoordCheck)
     validate_one_of("on_out_of_bounds", on_out_of_bounds, OnOutOfBounds)
@@ -227,6 +217,7 @@ def area(
         partial(
             _area,
             distance_method=distance_method,
+            distortion=distortion,
             allow_non_polygons=allow_non_polygons,
             on_row_error=on_row_error,
             early_coord_check=early_coord_check,

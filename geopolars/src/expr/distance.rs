@@ -1,27 +1,29 @@
 //! How far apart two points are.
 //! Implements the Python `distance`.
-//! Also holds the [`geodesic_metric`] cache, which `area` and `length` measure with too.
+//! Also holds the [`geodesic_metric`] cache, [MeasureOn] and [distortion_check], which `area` and `length` measure with too.
 
-use std::fmt::Display;
 use std::rc::Rc;
 
-use geopolars_compute::native::DistanceMetric;
-use geopolars_compute::proj::Transformation;
-use geopolars_compute::{GeodesicMetric, Planar};
+use geopolars_compute::native::{Bounds, BoundsCheck, DistanceMetric};
+use geopolars_compute::utils::percentage;
+use geopolars_compute::{GeoComputeError, GeodesicMetric, OnOutside, OnRowError, Planar};
 use geopolars_core::{distances_to_one, pairwise_distances};
 use geopolars_views::Kind;
 use polars::prelude::*;
+use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::cache::ThreadCache;
+use crate::common_arguments::{OnOutsideDef, OnRowErrorDef};
+use crate::geoarrow::crs::ExtensionMetadata;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
-use crate::proj::GeodeticCrs;
+use crate::proj::{build_geodesic_metric, is_projected, low_distortion_region, Measuring, Region};
 
 thread_local! {
-    /// Per thread, because a [`Transformation`] can't be shared between threads.
+    /// Per thread, because a [`Transformation`](geopolars_compute::proj::Transformation) can't be shared between threads.
     static METRICS: ThreadCache<String, GeodesicMetric> = ThreadCache::default();
 }
 
@@ -29,7 +31,7 @@ thread_local! {
 ///
 /// `crs` is anything PROJ accepts, as [`ExtensionMetadata::crs`](crate::geoarrow::crs::ExtensionMetadata::crs) gives it.
 pub fn geodesic_metric(crs: &str) -> PolarsResult<Rc<GeodesicMetric>> {
-    METRICS.with(|metrics| metrics.get_or_build(crs, || build(crs)))
+    METRICS.with(|metrics| metrics.get_or_build(crs, || build_geodesic_metric(crs)))
 }
 
 /// The [`geodesic_metric`] for the CRS a geometry `field` declares.
@@ -43,34 +45,122 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
     geodesic_metric(geo.metadata.crs()?)
 }
 
-fn build(crs: &str) -> PolarsResult<GeodesicMetric> {
-    let geodetic = GeodeticCrs::of(crs)?;
-    let to_lonlat = Transformation::new(crs, &geodetic.definition).map_err(
-        |e| polars_err!(ComputeError: "cannot measure along the ellipsoid in {crs}: {e}"),
-    )?;
-    Ok(GeodesicMetric::new(
-        to_lonlat,
-        geodetic.semi_major,
-        geodetic.flattening,
-    ))
-}
-
-/// The `distance_method` of the Python `distance`, `length`, and `area`,
-/// with `"auto"` resolved on the Python side.
-#[derive(Debug, Clone, Copy, Deserialize)]
+/// The `distance_method` of the Python `distance`, `length`, `area`, and `centroid`,
+/// which [resolve_distance_method] turns into a [MeasureOn] while the plan is built.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub(crate) enum DistanceMethod {
+    /// See [resolve_distance_method].
+    Auto,
+    /// On the plane, whatever the CRS.
+    Planar,
+    Geodesic,
+}
+
+/// The `distortion` of the Python `distance`, `length`, `area`, and `centroid`.
+/// Mirrors the Python `DistortionCheck`.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct DistortionCheck {
+    pub(crate) max_distortion: f64,
+    #[serde(with = "OnOutsideDef")]
+    pub(crate) on_distorted: OnOutside,
+}
+
+/// Where a kernel measures, as [resolve_distance_method] resolved `distance_method` for it.
+/// The kernels take it as their `measure_on` kwarg.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum MeasureOn {
     /// See [`Planar`].
     Planar,
     /// See [`GeodesicMetric`].
     Geodesic,
 }
 
+/// Resolves where `method` measures a geometry with `metadata`,
+/// and the region a [DistortionCheck] with `max_distortion` checks the coordinates against there.
+/// The region is `None` where nothing is checked.
+/// It implements `distance_method` and `distortion` as the Common arguments page describes them.
+pub(crate) fn resolve_distance_method(
+    method: DistanceMethod,
+    max_distortion: Option<f64>,
+    metadata: &ExtensionMetadata,
+    measuring: Measuring,
+) -> PolarsResult<(MeasureOn, Option<Bounds>)> {
+    if !metadata.declares_crs() {
+        return Ok(match method {
+            DistanceMethod::Geodesic => (MeasureOn::Geodesic, None),
+            DistanceMethod::Auto | DistanceMethod::Planar => (MeasureOn::Planar, None),
+        });
+    }
+    let on_plane = match method {
+        DistanceMethod::Geodesic => false,
+        DistanceMethod::Planar => true,
+        // A CRS that is not on longitude/latitude, such as a geocentric one,
+        // goes geodesic too, which refuses it while the plan is built.
+        DistanceMethod::Auto => is_projected(metadata.crs()?)?,
+    };
+    if !on_plane {
+        return Ok((MeasureOn::Geodesic, None));
+    }
+    let Some(max_distortion) = max_distortion else {
+        return Ok((MeasureOn::Planar, None));
+    };
+    let crs = metadata.crs()?;
+    // PROJ cannot take longitude/latitude into some CRSes, such as EPSG:3145,
+    // which only the plane can measure then.
+    let region = low_distortion_region(crs, measuring, max_distortion).map_err(|e| {
+        polars_err!(
+            ComputeError: "{e}, so `distortion` cannot find where {crs} measures {measuring} \
+            on its plane to check against; pass `distortion=None` to measure on the plane unchecked"
+        )
+    })?;
+    let tolerance = percentage(max_distortion);
+    match region {
+        // A geographic CRS measured on its plane is in degrees, so there is no distortion to check.
+        Region::NotProjected | Region::Unbounded => Ok((MeasureOn::Planar, None)),
+        Region::Within { region } => Ok((MeasureOn::Planar, Some(region))),
+        Region::NoAreaOfUse => polars_bail!(
+            ComputeError: "{crs} has no area of use, so `distortion` has nothing to check {measuring} \
+            on its plane against; pass `distortion=None` to measure on the plane unchecked, \
+            or `distance_method=\"geodesic\"` to measure along the ellipsoid"
+        ),
+        Region::Distorted => polars_bail!(
+            ComputeError: "{crs} measures {measuring} on its plane to within {tolerance}% \
+            nowhere in its area of use; pass a larger `max_distortion` to \
+            `geo.DistortionCheck`, `distortion=None` to measure on the plane unchecked, \
+            or `distance_method=\"geodesic\"` to measure along the ellipsoid"
+        ),
+    }
+}
+
+/// The check a kernel measuring on the plane runs for `distortion`,
+/// against the `region` [resolve_distance_method] found for it.
+/// `None` if it runs none.
+pub(crate) fn distortion_check(
+    distortion: Option<DistortionCheck>,
+    region: Option<Bounds>,
+) -> Option<BoundsCheck> {
+    let (check, region) = distortion.zip(region)?;
+    Some(BoundsCheck::low_distortion(
+        region,
+        check.on_distorted,
+        check.max_distortion,
+    ))
+}
+
 /// The keyword arguments of the Python `distance`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct DistanceKwargs {
-    pub(crate) distance_method: DistanceMethod,
+    pub(crate) measure_on: MeasureOn,
+    /// The `DistortionCheck` the Python side passed as `distortion`.
+    pub(crate) distortion: Option<DistortionCheck>,
+    /// The region `distortion` checks against, looked up at plan time.
+    pub(crate) distortion_region: Option<Bounds>,
+    #[serde(with = "OnRowErrorDef")]
+    pub(crate) on_row_error: OnRowError,
     // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
     // Should be false by default (which raises plan-time error)
 }
@@ -115,11 +205,11 @@ fn kernel_output_type_distance(
     input_fields: &[Field],
     kwargs: DistanceKwargs,
 ) -> PolarsResult<Field> {
-    match kwargs.distance_method {
-        DistanceMethod::Planar => {
+    match kwargs.measure_on {
+        MeasureOn::Planar => {
             shared_crs(input_fields)?;
         }
-        DistanceMethod::Geodesic => {
+        MeasureOn::Geodesic => {
             // So a CRS PROJ cannot measure in fails while the plan is built.
             geodesic_metric(&geodesic_crs(input_fields)?)?;
         }
@@ -130,20 +220,47 @@ fn kernel_output_type_distance(
     ))
 }
 
+/// Two chunks of points to measure the distances between, see [Pairing].
+enum ChunkPair<'a> {
+    Pairwise(&'a dyn Array, &'a dyn Array),
+    ToOne {
+        one: &'a dyn Array,
+        many: &'a dyn Array,
+    },
+}
+
+impl ChunkPair<'_> {
+    fn distances(
+        &self,
+        metric: &impl DistanceMetric<Error: Into<GeoComputeError>>,
+        on_row_error: OnRowError,
+        check: Option<BoundsCheck>,
+    ) -> PolarsResult<PrimitiveArray<f64>> {
+        match *self {
+            ChunkPair::Pairwise(a, b) => pairwise_distances(a, b, metric, on_row_error, check),
+            ChunkPair::ToOne { one, many } => {
+                distances_to_one(one, many, metric, on_row_error, check)
+            }
+        }
+    }
+}
+
+/// Measures the distance between the points of `inputs[0]` and `inputs[1]`,
+/// a pair of chunks at a time.
 fn measure(
-    metric: &impl DistanceMetric<Error: Display>,
     inputs: &[Series],
+    distances: impl Fn(ChunkPair<'_>) -> PolarsResult<PrimitiveArray<f64>>,
 ) -> PolarsResult<Series> {
     let pairs = aligned_pairs(&inputs[0], &inputs[1])?;
     let name = inputs[0].name().clone();
     pairs_per_chunk(name, pairs, &DataType::Float64, |a, b, pairing| {
-        let distances = match pairing {
-            Pairing::Pairwise => pairwise_distances(a, b, metric),
+        let pair = match pairing {
+            Pairing::Pairwise => ChunkPair::Pairwise(a, b),
             // Distance goes both ways, so it does not matter which side `one` came from.
-            Pairing::OneAgainstMany => distances_to_one(a, b, metric),
-            Pairing::ManyAgainstOne => distances_to_one(b, a, metric),
+            Pairing::OneAgainstMany => ChunkPair::ToOne { one: a, many: b },
+            Pairing::ManyAgainstOne => ChunkPair::ToOne { one: b, many: a },
         };
-        Ok(distances?.boxed())
+        Ok(distances(pair)?.boxed())
     })
 }
 
@@ -153,12 +270,17 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
         inputs[0].field().into_owned(),
         inputs[1].field().into_owned(),
     ];
-    match kwargs.distance_method {
-        DistanceMethod::Planar => {
+    let on_row_error = kwargs.on_row_error;
+    match kwargs.measure_on {
+        MeasureOn::Planar => {
             shared_crs(&fields)?;
-            measure(&Planar, inputs)
+            let check = distortion_check(kwargs.distortion, kwargs.distortion_region);
+            measure(inputs, |pair| pair.distances(&Planar, on_row_error, check))
         }
-        DistanceMethod::Geodesic => measure(&*geodesic_metric(&geodesic_crs(&fields)?)?, inputs),
+        MeasureOn::Geodesic => {
+            let metric = geodesic_metric(&geodesic_crs(&fields)?)?;
+            measure(inputs, |pair| pair.distances(&*metric, on_row_error, None))
+        }
     }
 }
 

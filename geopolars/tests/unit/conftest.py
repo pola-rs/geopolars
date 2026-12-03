@@ -44,6 +44,53 @@ from geopolars.datatypes import (
 #: a vertex frame into the nested coordinate columns the constructors take.
 COORDS = pl.col("x", "y", "z", "m")
 
+# LAEA Europe (EPSG:3035) as GDAL writes it, which PROJ only identifies by its `AUTHORITY`.
+LAEA_EUROPE_WKT1_GDAL = (
+    'PROJCS["ETRS89-extended / LAEA Europe",GEOGCS["ETRS89",'
+    'DATUM["European_Terrestrial_Reference_System_1989",'
+    'SPHEROID["GRS 1980",6378137,298.257222101,AUTHORITY["EPSG","7019"]],'
+    'AUTHORITY["EPSG","6258"]],PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
+    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4258"]],'
+    'PROJECTION["Lambert_Azimuthal_Equal_Area"],PARAMETER["latitude_of_center",52],'
+    'PARAMETER["longitude_of_center",10],PARAMETER["false_easting",4321000],'
+    'PARAMETER["false_northing",3210000],UNIT["metre",1,AUTHORITY["EPSG","9001"]],'
+    'AUTHORITY["EPSG","3035"]]'
+)
+
+# World Mercator (EPSG:3395) with its area of use narrowed to 6°S to 6°N (from 80°S to 84°N).
+# It keeps most of that within the default `max_distortion`,
+# so a `DistortionCheck` lets coordinates through all the way round the world.
+EQUATORIAL_MERCATOR_WKT2 = (
+    'PROJCRS["World Mercator between 6°S and 6°N",'
+    'BASEGEOGCRS["WGS 84",DATUM["World Geodetic System 1984",'
+    'ELLIPSOID["WGS 84",6378137,298.257223563]],'
+    'PRIMEM["Greenwich",0],ANGLEUNIT["degree",0.0174532925199433]],'
+    'CONVERSION["World Mercator",METHOD["Mercator (variant A)",ID["EPSG",9804]],'
+    'PARAMETER["Latitude of natural origin",0,ANGLEUNIT["degree",0.0174532925199433]],'
+    'PARAMETER["Longitude of natural origin",0,ANGLEUNIT["degree",0.0174532925199433]],'
+    'PARAMETER["Scale factor at natural origin",1,SCALEUNIT["unity",1]],'
+    'PARAMETER["False easting",0,LENGTHUNIT["metre",1]],'
+    'PARAMETER["False northing",0,LENGTHUNIT["metre",1]]],'
+    'CS[Cartesian,2],AXIS["easting (E)",east,LENGTHUNIT["metre",1]],'
+    'AXIS["northing (N)",north,LENGTHUNIT["metre",1]],'
+    'USAGE[SCOPE["Testing."],AREA["Between 6°S and 6°N."],BBOX[-6,-180,6,180]]]'
+)
+
+# British National Grid (EPSG:27700) as GDAL 2 writes it.
+# Its `TOWGS84` makes PROJ read it as a bound CRS around the projected one.
+BNG_WKT1_TOWGS84 = (
+    'PROJCS["OSGB 1936 / British National Grid",GEOGCS["OSGB 1936",DATUM["OSGB_1936",'
+    'SPHEROID["Airy 1830",6377563.396,299.3249646,AUTHORITY["EPSG","7001"]],'
+    'TOWGS84[446.448,-125.157,542.06,0.15,0.247,0.842,-20.489],AUTHORITY["EPSG","6277"]],'
+    'PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
+    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4277"]],'
+    'PROJECTION["Transverse_Mercator"],PARAMETER["latitude_of_origin",49],'
+    'PARAMETER["central_meridian",-2],PARAMETER["scale_factor",0.9996012717],'
+    'PARAMETER["false_easting",400000],PARAMETER["false_northing",-100000],'
+    'UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Easting",EAST],AXIS["Northing",NORTH],'
+    'AUTHORITY["EPSG","27700"]]'
+)
+
 
 class Dimension(NamedTuple):
     """One supported dimension: its dtypes and the coordinates it carries.
