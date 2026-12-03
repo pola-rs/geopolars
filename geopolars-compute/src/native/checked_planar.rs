@@ -18,6 +18,11 @@ use super::distance::{planar_against_one_values, planar_pairwise_values};
 use super::Bounds;
 use crate::{GeoComputeError, GeoComputeResult, OnOutside, OnRowError};
 
+// TODO: move the check into its own trait that extends `DistanceMetric`,
+// so that `pairwise`, `against_one`, and the length kernels run it through their metric,
+// rather than through `checked_pairwise`, `checked_against_one`, and a `RegionCheck` argument.
+// `AreaMetric` does not extend `DistanceMetric`, so the area kernels need the same on their own trait.
+
 /// The region a measurement on the plane is checked against,
 /// and what becomes of a row with a coordinate outside it.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -36,8 +41,8 @@ impl RegionCheck {
     }
 }
 
-/// What a row gets instead of being measured, if one of its vertices,
-/// which lie within `vertices` of `coords`, is outside the region of `check`.
+/// What a row gets instead of its measurement when one of its vertices (`coords[vertices]`)
+/// lies outside the region of `check`.
 /// Never fails a row if `CHECK_REGION=false`, so that the check compiles away.
 #[inline(always)]
 pub(super) fn failed_region_check<const CHECK_REGION: bool>(
@@ -56,8 +61,6 @@ pub(super) fn failed_region_check<const CHECK_REGION: bool>(
 
 /// [pairwise](super::pairwise) with [Planar](crate::Planar), failing every row with a point outside the region of `check`.
 /// A row that fails goes where [RegionCheck::on_failed_row] says, and [OnRowError::Raise] returns the first point outside.
-///
-/// `a` and `b` must have the same length.
 pub fn checked_pairwise<const Z: bool>(
     a: &PointArray,
     b: &PointArray,
@@ -96,8 +99,8 @@ pub fn checked_against_one<const Z: bool>(
     on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, OutsideRegion> {
     let (region, on_row_error) = (check.region, check.on_failed_row(on_row_error));
-    // Unlike `against_one`, this has no early exit for a NaN in `one`:
-    // the other value of `one`, and every point of `many`, still has to be checked.
+    // Unlike `against_one`, this has no early exit for a NaN in `one`,
+    // as the other value of `one` and every point of `many` still have to be checked.
     // The NaN makes every distance NaN all the same.
     if is_outside(&region, one[0], one[1]) {
         return match on_row_error {
@@ -154,7 +157,7 @@ pub struct OutsideRegion {
 }
 
 impl OutsideRegion {
-    /// `measured`, with the [GeoComputeError::OutsideRegion] a row failed on as the inner error,
+    /// Splits the [GeoComputeError::OutsideRegion] a row failed on off from the other errors of `measured`,
     /// so that the caller can say which region it lies outside.
     pub fn split_from<T>(
         measured: GeoComputeResult<T>,

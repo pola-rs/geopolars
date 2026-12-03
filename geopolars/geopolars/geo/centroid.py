@@ -207,7 +207,8 @@ def centroid(
     A point is its own centroid, whatever the `distance_method`.
     A multipoint gets the mean of its points as its centroid (see `mean_coordinate`),
     whatever the `weighing_method` and `anchor`.
-    `distortion` treats it as `length` would treat a linestring.
+    `distance_method` and `distortion` still pick how it would be measured, as `length` would for a linestring,
+    and raise the same `NotImplementedError` where that is not supported.
 
     .. code-block:: python
 

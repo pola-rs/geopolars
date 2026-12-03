@@ -244,7 +244,7 @@ pub fn specifies_z(crs: &str) -> PolarsResult<bool> {
 }
 
 /// Whether `crs` is projected, so that its `x` and `y` lie on a plane.
-/// `false` for one in longitude/latitude, or one that is not on longitude/latitude at all, such as a geocentric one.
+/// A compound or bound CRS counts as projected when its horizontal part is.
 ///
 /// `crs` is anything PROJ accepts.
 pub fn is_projected(crs: &str) -> PolarsResult<bool> {
@@ -274,7 +274,6 @@ const EQUAL_AREA_METHODS: &[&str] = &[
 
 /// Whether `crs` is projected with an equal-area projection,
 /// so that areas on its plane are areas on the ellipsoid.
-/// `false` for a CRS that is not projected, such as one in longitude/latitude.
 ///
 /// `crs` is anything PROJ accepts.
 pub fn is_equal_area(crs: &str) -> PolarsResult<bool> {

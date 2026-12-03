@@ -1,4 +1,4 @@
-"""How far apart two points are: on the plane without a CRS,
+"""How far apart two points are, measured on the plane without a CRS
 or where a projected CRS keeps distances, and along the ellipsoid elsewhere."""
 
 from __future__ import annotations
@@ -309,12 +309,13 @@ def test_auto_ignoring_distortion_measures_any_projected_crs_on_the_plane() -> N
     assert _distances(mercator, "auto", "ignore") != _distances(mercator, "geodesic")
 
 
+# On the central meridian of UTM zone 31N, and 2000 km east of it, far outside its area of use.
+_NEAR, _FAR = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+
+
 @pytest.mark.parametrize("distortion", ["error", "null", "ignore"])
 def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) -> None:
-    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
-    df = _pairs(
-        [(2_500_000.0, 5_000_000.0)], [(500_000.0, 5_000_000.0)], crs="EPSG:32631"
-    )
+    df = _pairs([_FAR], [_NEAR], crs="EPSG:32631")
 
     assert _distances(df, "planar", distortion) == [2_000_000.0]
 
@@ -324,10 +325,9 @@ def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) 
 def test_checked_refuses_a_point_outside_the_region(
     against_one: bool, with_null: bool
 ) -> None:
-    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use.
-    A null row is measured and checked too, but cannot fail.
+    """A null row is measured and checked too, but cannot fail.
     Against one point, the far one is among the many."""
-    near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+    near, far = _NEAR, _FAR
     a = [far, None] if with_null else [far]
     df = _pairs(a, [near] * len(a), crs="EPSG:32631")
     other = df["b"].head(1) if against_one else "b"
@@ -433,7 +433,7 @@ def _distances_or_null(
 def test_checked_nulls_only_the_row_with_a_point_outside_the_region(
     against_one: bool, with_null: bool
 ) -> None:
-    near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+    near, far = _NEAR, _FAR
     a = [far, (500_000.0, 5_100_000.0), *([None] if with_null else [])]
     df = _pairs(a, [near] * len(a), crs="EPSG:32631")
     other = df["b"].head(1) if against_one else "b"
@@ -466,7 +466,7 @@ def _distances_nulling_distortion(
 def test_distortion_null_nulls_only_the_row_with_a_point_outside_the_region(
     against_one: bool, with_null: bool
 ) -> None:
-    near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+    near, far = _NEAR, _FAR
     a = [far, (500_000.0, 5_100_000.0), *([None] if with_null else [])]
     df = _pairs(a, [near] * len(a), crs="EPSG:32631")
     other = df["b"].head(1) if against_one else "b"
@@ -488,7 +488,7 @@ def test_distortion_null_nulls_every_row_when_the_single_point_lies_outside_the_
 
 
 def test_checked_measures_a_chunk_without_a_point_outside_the_region_as_usual() -> None:
-    near, far = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
+    near, far = _NEAR, _FAR
     clean = _pairs([(500_000.0, 5_100_000.0)], [near], crs="EPSG:32631")
     outside = _pairs([far, (500_000.0, 5_200_000.0)], [near] * 2, crs="EPSG:32631")
     df = pl.concat([clean, outside], rechunk=False)

@@ -98,7 +98,9 @@ def distance(
     It does not check how far apart the two points lie.
     On the plane, their distance is the straight line between them,
     even where the geodesic strays from it, such as between two points on either side of the antimeridian.
+
     {crs_without_ellipsoid}
+
     **Planar** measures straight from the coordinates.
     For longitude/latitude, it therefore comes out in degrees,
     which are not the same length east-west as north-south.
@@ -119,6 +121,7 @@ def distance(
     If only one of the points has a `z`, there is no height difference to count,
     and they are measured as if neither had one.
     `m` is always ignored.
+
     An empty point gives a NaN distance.
     Measured on the plane, a point with an infinite `x` or `y` gives an infinite or NaN one,
     as `distortion` never counts an infinite value as outside the region.

@@ -36,7 +36,7 @@ pub fn areas(
 }
 
 /// [areas] on the plane, failing every row with a vertex outside the region of `check`.
-/// The inner error is the vertex the first row failed on, if that raises.
+/// With [OnRowError::Raise], the inner error is the vertex the first row failed on.
 pub fn checked_areas(
     chunk: &dyn Array,
     kind: PolygonKind,

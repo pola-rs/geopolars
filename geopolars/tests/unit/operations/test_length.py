@@ -562,11 +562,12 @@ def test_checked_measures_a_line_along_its_edges_on_the_plane() -> None:
     assert _lengths(df) == _lengths(df, "planar") == [38_000_000.0]
 
 
+# 2000 km east of the central meridian of UTM zone 31N, far outside its area of use.
+_OUTSIDE_UTM_31N = [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]]
+
+
 def test_checked_names_the_first_coordinate_outside_the_region() -> None:
-    """Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use."""
-    df = _lines(
-        [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]], crs="EPSG:32631"
-    )
+    df = _lines(_OUTSIDE_UTM_31N, crs="EPSG:32631")
 
     with pytest.raises(
         ComputeError, match=r"\(2500000, 5000000\) lies outside the region"
@@ -693,12 +694,6 @@ def test_auto_measures_a_projected_crs_without_an_area_of_use_along_the_ellipsoi
 
     assert _lengths(df) == _lengths(df, "geodesic")
     assert _lengths(df, "planar") == [400_000.0]
-
-
-# `distortion`
-
-# Over 2000 km east of the central meridian of UTM zone 31N, far outside its area of use.
-_OUTSIDE_UTM_31N = [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]]
 
 
 @pytest.mark.parametrize("distortion", ["error", "null", "ignore"])

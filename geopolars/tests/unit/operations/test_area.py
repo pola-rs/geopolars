@@ -1,4 +1,4 @@
-"""The area a geometry encloses: on the plane without a CRS or where a projected CRS keeps areas,
+"""The area a geometry encloses, measured on the plane without a CRS or where a projected CRS keeps areas,
 and along the ellipsoid elsewhere."""
 
 from __future__ import annotations

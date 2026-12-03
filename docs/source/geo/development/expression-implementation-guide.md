@@ -136,7 +136,6 @@ This is useful for:
 
 - early exits (e.g. for counting coordinates,
   'return row count if counting points (native), or use my kernel x otherwise' ).
-- switching kernels based on geometry or metadata (e.g. `area` with the default `distance_method="auto"`
-  and `distortion="error"` measures planar in an equal-area CRS,
-  planar with a check on every coordinate in a projected one that keeps most of its area of use accurate,
-  and geodesic in any other)
+- switching kernels based on geometry or metadata.
+  `area`, for one, picks a planar kernel, a planar kernel that checks every coordinate,
+  or a geodesic kernel from the CRS (see `distance_method` under *Common arguments*).

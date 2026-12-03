@@ -51,9 +51,8 @@ pub trait DistanceMetric: BaseMetric {
     /// How long the segment `ab` is.
     fn segment<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64;
     /// The distance between the points on every row of `a` and `b` at once, straight from their coordinates.
-    /// It cannot fail a row.
-    /// A metric whose [vertex](Self::vertex) can fail therefore returns `None`.
-    /// [pairwise] then goes row by row instead.
+    /// As it cannot fail a row, a metric whose [vertex](Self::vertex) can fail returns `None`,
+    /// so that [pairwise] goes row by row instead.
     ///
     /// Only called where no point has to be skipped,
     /// as with [MEASURES_NULL_SLOTS](Self::MEASURES_NULL_SLOTS) or when every point is valid.
@@ -129,7 +128,7 @@ pub(super) fn planar_pairwise_values<const Z: bool, const CHECK: bool>(
     let mut values = vec![0.0; n];
     let mut outside = vec![false; if CHECK { n } else { 0 }];
     // Zipped rather than indexed, so that the loop has no bounds checks to stop it from vectorising.
-    // Only z, if `Z=true`, and `outside`, if `CHECK=true`, are indexed, and they are as long as `values`.
+    // Only z and `outside` are indexed, and both are as long as `values` when they are used.
     let rows = values
         .iter_mut()
         .zip(a.x())

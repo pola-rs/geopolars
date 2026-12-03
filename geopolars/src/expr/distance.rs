@@ -88,7 +88,7 @@ pub(crate) enum MeasureOn {
 
 /// Resolves where `method` measures a geometry with `metadata`, and whether it checks the coordinates there.
 /// It implements `distance_method` and `distortion` as the Common arguments page describes them,
-/// with [MIN_ACCURATE_SHARE] as the share of the bounds of its area of use a CRS must keep accurate for `"auto"`.
+/// with the threshold of `"auto"` set by [MIN_ACCURATE_SHARE].
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
     distortion: Distortion,
@@ -173,7 +173,19 @@ impl CheckedMethod {
         &self,
         measure: impl FnOnce(RegionCheck) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>>,
     ) -> PolarsResult<PrimitiveArray<f64>> {
-        measure(self.check)?.map_err(|outside| self.outside_error(outside))
+        measure(self.check)?.map_err(|outside| self.check_chunk_outside_error(outside))
+    }
+
+    fn check_chunk_outside_error(&self, OutsideRegion { x, y }: OutsideRegion) -> PolarsError {
+        let crs = &self.crs_label;
+        let measuring = self.measuring;
+        let tolerance = DISTORTION_TOLERANCE * 100.0;
+        polars_err!(
+            ComputeError: "the coordinate ({x}, {y}) lies outside the region {crs} is checked against, \
+            the largest rectangle within its area of use where it measures {measuring} \
+            on its plane to within {tolerance}%; {INSTEAD_OF_CHECKING}. \
+            Pass `distortion=\"null\"` to make such a row null instead"
+        )
     }
 
     fn distances(
@@ -187,18 +199,6 @@ impl CheckedMethod {
                 checked_distances_to_one(one, many, on_row_error, check)
             }
         })
-    }
-
-    fn outside_error(&self, OutsideRegion { x, y }: OutsideRegion) -> PolarsError {
-        let crs = &self.crs_label;
-        let measuring = self.measuring;
-        let tolerance = DISTORTION_TOLERANCE * 100.0;
-        polars_err!(
-            ComputeError: "the coordinate ({x}, {y}) lies outside the region {crs} is checked against, \
-            the largest rectangle within its area of use where it measures {measuring} \
-            on its plane to within {tolerance}%; {INSTEAD_OF_CHECKING}. \
-            Pass `distortion=\"null\"` to make such a row null instead"
-        )
     }
 }
 

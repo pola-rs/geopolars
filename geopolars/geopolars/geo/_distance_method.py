@@ -21,9 +21,7 @@ def _resolve_distance_method(
     distortion: Distortion,
     measuring: Measuring,
 ) -> tuple[MeasureOn, Bounds | None]:
-    """Where the kernel measures `geometry`, and the region it checks against, if it checks.
-    Decided in Rust.
-    """
+    """See `GeoArrowType._resolve_distance_method`."""
     return geometry._resolve_distance_method(distance_method, distortion, measuring)
 
 

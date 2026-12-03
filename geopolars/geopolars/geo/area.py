@@ -164,8 +164,8 @@ def area(
 
     A geometry this table refuses is refused while the plan is built.
     `allow_non_polygons=True` gives it `0.0` instead.
-    A closed ring of fewer than 4 vertices cannot span a surface, so it gets `0.0`.
 
+    A closed ring of fewer than 4 vertices cannot span a surface, so it gets `0.0`.
     A NaN or infinite coordinate never gives a finite area, however short its ring.
     There is one exception, with `early_coord_check="off"` and `"geodesic"`.
     PROJ can then take an infinite coordinate to a finite longitude/latitude,

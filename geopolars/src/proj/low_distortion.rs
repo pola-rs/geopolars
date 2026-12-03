@@ -3,10 +3,9 @@
 //! and where `distortion="error"` and `"null"` let a measurement on the plane through.
 //!
 //! How far apart the points of a distance lie is not checked, see `distortion` on the Common arguments page.
-//! The CRSes tried there were UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93, Swiss LV95, Gauss-Krüger, and Fiji.
+//! What that page says about it was tried on UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93,
+//! Swiss LV95, Gauss-Krüger, and Fiji.
 //! The worst is Fiji (EPSG:3460), where two points across the region measure 0.501% off.
-//! Only a region that runs all the way round the world, such as that of World Mercator narrowed to the equator,
-//! would need that check.
 
 use std::ffi::CString;
 use std::fmt;
@@ -29,9 +28,7 @@ pub const DISTORTION_TOLERANCE: f64 = 0.005;
 /// The share of the bounds of its area of use that a CRS must measure within [DISTORTION_TOLERANCE]
 /// for `distance_method="auto"` to measure on its plane, see [Region::Within].
 /// CRSes made for measuring keep far more (NZTM, the lowest, 0.83 for areas),
-/// and the rest far less (CONUS Albers, the highest, 0.30 for lengths).
-/// The rest includes polar CRSes and conic ones that span a continent,
-/// which only keep a band along the parallels within the tolerance.
+/// and the others far less (CONUS Albers, the highest, 0.30 for lengths).
 pub const MIN_ACCURATE_SHARE: f64 = 0.5;
 
 const SAMPLES_PER_AXIS: usize = 41;
@@ -221,7 +218,7 @@ fn largest_close_region(
                 let middle = (close + distorted) / 2.0;
                 let mut moved = region;
                 moved[edge] = middle;
-                if is_edge_close(&moved, edge, &is_close) {
+                if largest_close_region_is_edge_close(&moved, edge, &is_close) {
                     close = middle;
                 } else {
                     distorted = middle;
@@ -233,15 +230,12 @@ fn largest_close_region(
     Some((region, accurate_share))
 }
 
-fn samples_between(from: f64, to: f64) -> Vec<f64> {
-    let steps = (SAMPLES_PER_AXIS - 1) as f64;
-    (0..SAMPLES_PER_AXIS)
-        .map(|i| from + (to - from) * i as f64 / steps)
-        .collect()
-}
-
 /// Whether `is_close` holds along edge `edge` of `region`, which indexes `[xmin, ymin, xmax, ymax]`.
-fn is_edge_close(region: &[f64; 4], edge: usize, is_close: impl Fn(f64, f64) -> bool) -> bool {
+fn largest_close_region_is_edge_close(
+    region: &[f64; 4],
+    edge: usize,
+    is_close: impl Fn(f64, f64) -> bool,
+) -> bool {
     let [xmin, ymin, xmax, ymax] = *region;
     if edge.is_multiple_of(2) {
         samples_between(ymin, ymax)
@@ -252,6 +246,13 @@ fn is_edge_close(region: &[f64; 4], edge: usize, is_close: impl Fn(f64, f64) -> 
             .into_iter()
             .all(|x| is_close(x, region[edge]))
     }
+}
+
+fn samples_between(from: f64, to: f64) -> Vec<f64> {
+    let steps = (SAMPLES_PER_AXIS - 1) as f64;
+    (0..SAMPLES_PER_AXIS)
+        .map(|i| from + (to - from) * i as f64 / steps)
+        .collect()
 }
 
 /// [largest_close_region] on the grid `close[i][j]`, as `[i0, j0, i1, j1]`, ends included.
@@ -290,7 +291,7 @@ mod tests {
 
     use super::*;
 
-    fn region(crs: &str, measuring: Measuring) -> [f64; 4] {
+    fn within_region_of(crs: &str, measuring: Measuring) -> [f64; 4] {
         match low_distortion_region(crs, measuring).unwrap() {
             Region::Within { region, .. } => region,
             other => panic!("{crs}: {other:?}"),
@@ -309,7 +310,7 @@ mod tests {
         for bound in [-xmin, -ymin, xmax, ymax] {
             assert!(bound >= 0.7 - 1e-9, "{bound}");
         }
-        // Yet every corner stays within the disc.
+        // Every corner still stays within the disc.
         for (x, y) in [(xmin, ymin), (xmin, ymax), (xmax, ymin), (xmax, ymax)] {
             assert!(within_disc(x, y), "({x}, {y})");
         }
@@ -357,7 +358,7 @@ mod tests {
 
     #[test]
     fn a_utm_zone_keeps_lengths_in_all_of_its_area_of_use() {
-        let [xmin, ymin, xmax, ymax] = region("EPSG:32631", Measuring::Lengths);
+        let [xmin, ymin, xmax, ymax] = within_region_of("EPSG:32631", Measuring::Lengths);
 
         // From 0°E to 6°E, and from the equator to 84°N.
         assert!(xmin < 300_000.0 && xmax > 700_000.0, "{xmin}, {xmax}");
@@ -367,7 +368,7 @@ mod tests {
     #[test]
     fn mercator_keeps_lengths_only_near_the_equator() {
         // World Mercator, whose area of use runs from 80°S to 84°N.
-        let [xmin, ymin, xmax, ymax] = region("EPSG:3395", Measuring::Lengths);
+        let [xmin, ymin, xmax, ymax] = within_region_of("EPSG:3395", Measuring::Lengths);
 
         // The whole width of the world.
         assert!(

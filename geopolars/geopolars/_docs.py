@@ -219,7 +219,7 @@ so it is refused while the plan is built.
 Pass `distance_method="planar"` to measure it on its `x` and `y` anyway.""",
     "distance_method_default": """\
 The default, `distance_method="auto"`, measures a projected CRS on the plane
-when the CRS keeps {measured} within {tolerance} over at least half of the bounds of its area of use,
+when the CRS keeps {measured} within {tolerance} over at least half of the rectangle that bounds its area of use,
 as a UTM zone or a national grid does.
 See :ref:`distance_method <arg-distance_method>` on the Common arguments page
 for how it measures any other CRS, or a geometry without one.""",
