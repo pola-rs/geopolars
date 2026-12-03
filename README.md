@@ -48,18 +48,22 @@ To learn more, read the [user guide](https://github.com/pola-rs/geopolars/tree/m
 ### Reading GeoParquet
 
 GeoParquet keeps the encoding and the CRS of its geometry columns in the metadata of the file,
-which `from_geoparquet` reads.
+which Polars reads when `POLARS_GEOPARQUET_READ` is set.
 The CRS here is longitude/latitude, so `area` measures on the ellipsoid, in square metres:
 
 ```python
+import os
+
 import polars as pl
 
 import geopolars as gpl
 from geopolars import MultiPolygonXY, geo
 
+# Polars' GeoParquet support is still experimental, and must be switched on.
+os.environ["POLARS_GEOPARQUET_READ"] = "1"
+
 countries = (
     pl.scan_parquet("countries.parquet")
-    .pipe(gpl.from_geoparquet, "countries.parquet")
     .select("name", geometry=geo.from_wkb("geometry", MultiPolygonXY))
     .with_columns(area_km2=geo.area("geometry") / 1e6)
     .sort("area_km2", descending=True)
@@ -70,15 +74,19 @@ countries = (
 ### From longitude/latitude to GeoParquet
 
 Build points from plain coordinate columns, reproject them,
-and write a file that other GeoParquet readers (such as GeoPandas and GDAL) understand:
+and write a file that other GeoParquet readers (such as GeoPandas and GDAL) understand.
+`POLARS_GEOPARQUET_WRITE` makes Polars write the metadata they need:
 
 ```python
+os.environ["POLARS_GEOPARQUET_WRITE"] = "1.1"
+
 cities = pl.scan_csv("cities.csv").select(
     "city",
     # EPSG:28992 is the Dutch national grid, in metres.
     geometry=geo.to_crs(geo.point("lon", "lat", crs="EPSG:4326"), "EPSG:28992"),
 )
-cities.sink_parquet("cities.parquet", metadata=gpl.geoparquet_metadata(cities))
+# GeoParquet needs the CRS as PROJJSON, rather than as a code.
+cities.with_columns(geo.crs_to_projjson("geometry")).sink_parquet("cities.parquet")
 ```
 
 Every operation is also in the `.geo` namespace:
