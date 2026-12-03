@@ -137,6 +137,8 @@ def centroid(
     Only unchecked planar measurement is supported for now,
     which is why `distance_method="planar"` and `distortion=None` are the defaults.
     Any other choice raises a `NotImplementedError` where it would measure geodesically or check the coordinates.
+    Where the CRS cannot be checked at all, a `DistortionCheck` raises a `ComputeError` instead.
+    :ref:`distortion <arg-distortion>` lists which CRSes those are.
 
     `weighing_method` determines which axes are considered in the weighing process.
     It only has an effect if the data has a `z` dimension.
@@ -211,7 +213,7 @@ def centroid(
     A multipoint gets the mean of its points as its centroid (see `mean_coordinate`),
     whatever the `weighing_method` and `anchor`.
     `distance_method` and `distortion` still resolve it as they would a linestring.
-    It therefore raises the same `NotImplementedError` as a linestring where that is not supported.
+    It therefore raises the same errors as a linestring where that is not supported.
 
     .. code-block:: python
 
