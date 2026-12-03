@@ -464,6 +464,17 @@ def test_planar_checks_no_bounds_unless_asked() -> None:
         _areas(partial(area, on_out_of_bounds="error"), past)
 
 
+def test_planar_without_a_check_does_not_read_an_opaque_srid() -> None:
+    srid = PolygonXY.ext_from_params(
+        PolygonXY._extension_name, _XY_RINGS, '{"crs":"1234","crs_type":"srid"}'
+    )
+    df = pl.DataFrame({"rings": [[_SQUARE]]}, schema={"rings": _XY_RINGS}).select(
+        pl.col("rings").ext.to(srid).alias("polygon")
+    )
+
+    assert _areas(_area_by("planar", distortion=None), df) == [16.0]
+
+
 def test_a_projected_crs_only_has_bounds_from_its_area_of_use() -> None:
     """UTM zone 31N is meant for 0 to 6 degrees east, far west of x=1e8."""
     near = _shifted(_SQUARE, 500_000.0, 1_000_000.0)

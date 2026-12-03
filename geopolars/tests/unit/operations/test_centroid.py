@@ -1242,6 +1242,21 @@ def _centroid_by(
     )
 
 
+@pytest.mark.parametrize("kind", ["line", "polygon"])
+def test_planar_does_not_read_an_opaque_srid(kind: str) -> None:
+    """`rotate_about_centroid` and the other operations about the centroid measure it so too."""
+    bare = _sample_in_crs(kind, None)
+    (name,) = bare.columns
+    storage = bare[name].ext.storage()
+    dtype = bare.schema[name]
+    srid = type(dtype).ext_from_params(
+        dtype._extension_name, storage.dtype, '{"crs":"1234","crs_type":"srid"}'
+    )
+    df = pl.DataFrame(storage.ext.to(srid))
+
+    assert _centroid_by(df, "planar") == _centroid_by(bare, "planar")
+
+
 def test_planar_is_the_default_even_in_a_geographic_crs() -> None:
     df = _polygons([_L], crs=_WGS84)
 

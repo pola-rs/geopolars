@@ -784,6 +784,16 @@ def test_planar_without_a_crs_ignores_distortion() -> None:
     assert _lengths(df, "planar", geo.DistortionCheck()) == [5.0]
 
 
+def test_planar_without_a_check_does_not_read_an_opaque_srid() -> None:
+    srid = LineStringXY.ext_from_params(
+        LineStringXY._extension_name, pl.List(_XY), '{"crs":"1234","crs_type":"srid"}'
+    )
+    storage = pl.Series("line", [_rows([(0.0, 0.0), (3.0, 4.0)])], dtype=pl.List(_XY))
+    df = pl.DataFrame(storage.ext.to(srid))
+
+    assert _lengths(df, "planar", None) == [5.0]
+
+
 def test_a_distortion_string_is_refused() -> None:
     with pytest.raises(
         TypeError, match="`distortion` must be a `DistortionCheck` or None"

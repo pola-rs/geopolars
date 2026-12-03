@@ -97,13 +97,12 @@ pub(crate) fn resolve_distance_method(
             DistanceMethod::Auto | DistanceMethod::Planar => MeasureOn::Planar,
         });
     }
-    let crs = metadata.crs()?;
     let on_plane = match method {
         DistanceMethod::Geodesic => false,
         DistanceMethod::Planar => true,
         // A CRS that is not on longitude/latitude, such as a geocentric one,
         // goes geodesic too, which refuses it while the plan is built.
-        DistanceMethod::Auto => is_projected(crs)?,
+        DistanceMethod::Auto => is_projected(metadata.crs()?)?,
     };
     if !on_plane {
         return Ok(MeasureOn::Geodesic);
@@ -111,6 +110,7 @@ pub(crate) fn resolve_distance_method(
     let Some(check) = distortion else {
         return Ok(MeasureOn::Planar);
     };
+    let crs = metadata.crs()?;
     // PROJ cannot take longitude/latitude into some CRSes, such as EPSG:3145,
     // which only the plane can measure then.
     let region = low_distortion_region(crs, measuring, check.max_distortion).map_err(|e| {
