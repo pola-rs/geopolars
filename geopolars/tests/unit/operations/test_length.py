@@ -326,7 +326,7 @@ def test_a_crs_not_on_longitude_latitude_is_refused_while_resolving_the_schema(
 def test_a_crs_not_on_longitude_latitude_is_measured_on_the_plane_when_asked() -> None:
     df = _lines([[(0.0, 0.0), (3.0, 4.0)]], crs="EPSG:4978")
 
-    assert _lengths(df, "planar", "ignore") == [5.0]
+    assert _lengths(df, "planar") == [5.0]
 
 
 Method = Literal["auto", "planar", "geodesic"]

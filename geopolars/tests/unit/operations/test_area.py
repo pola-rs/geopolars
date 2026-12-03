@@ -410,9 +410,7 @@ _PAST_A_FULL_TURN = _shifted(_DEGREE_SQUARE, 400.0)
 def test_a_row_outside_the_bounds_of_its_crs_goes_to_on_row_error(
     distance_method: DistanceMethod,
 ) -> None:
-    area = partial(
-        _area_by(distance_method, distortion="ignore"), on_out_of_bounds="error"
-    )
+    area = partial(_area_by(distance_method), on_out_of_bounds="error")
     df = _polygons([[_DEGREE_SQUARE], [_PAST_A_FULL_TURN]], crs=WGS84)
     (inside,) = _areas(area, _rings([_DEGREE_SQUARE], crs=WGS84))
 
@@ -426,7 +424,7 @@ def test_a_row_outside_the_bounds_of_its_crs_goes_to_on_row_error(
 def test_on_out_of_bounds_null_nulls_the_row_whatever_on_row_error_says(
     distance_method: DistanceMethod,
 ) -> None:
-    area = _area_by(distance_method, distortion="ignore")
+    area = _area_by(distance_method)
     df = _polygons([[_DEGREE_SQUARE], [_PAST_A_FULL_TURN]], crs=WGS84)
     (inside,) = _areas(area, _rings([_DEGREE_SQUARE], crs=WGS84))
 
@@ -437,14 +435,12 @@ def test_on_out_of_bounds_null_nulls_the_row_whatever_on_row_error_says(
 def test_on_out_of_bounds_ignore_measures_the_row() -> None:
     df = _rings([_PAST_A_FULL_TURN], crs=WGS84)
 
-    assert _areas(
-        partial(_area_by("planar", distortion="ignore"), on_out_of_bounds="ignore"), df
-    ) == [1.0]
+    assert _areas(partial(_area_by("planar"), on_out_of_bounds="ignore"), df) == [1.0]
 
 
 def test_by_default_longitudes_up_to_a_full_turn_are_within_the_bounds() -> None:
     df = _rings([_EAST_OF_THE_ANTIMERIDIAN], crs=WGS84)
-    area = partial(_area_by("planar", distortion="ignore"), on_out_of_bounds="error")
+    area = partial(_area_by("planar"), on_out_of_bounds="error")
 
     assert _areas(area, df) == [1.0]
     assert _areas(partial(area, crs_bounds="crs", on_out_of_bounds="null"), df) == [
@@ -456,7 +452,7 @@ def test_planar_checks_no_bounds_unless_asked() -> None:
     """Without the bounds check, it does not ask PROJ about the CRS either."""
     unknown = _relabelled([_SQUARE], crs="EPSG:999999")
     past = _rings([_PAST_A_FULL_TURN], crs=WGS84)
-    area = _area_by("planar", distortion="ignore")
+    area = _area_by("planar")
 
     assert _areas(area, unknown) == [16.0]
     assert _areas(area, past) == [1.0]
@@ -469,7 +465,7 @@ def test_a_projected_crs_only_has_bounds_from_its_area_of_use() -> None:
     near = _shifted(_SQUARE, 500_000.0, 1_000_000.0)
     far = _shifted(_SQUARE, 1e8, 1_000_000.0)
     df = _polygons([[near], [far]], crs="EPSG:32631")
-    area = _area_by("planar", distortion="ignore")
+    area = _area_by("planar")
 
     assert _areas(area, df) == [16.0, 16.0]
     got = _areas(partial(area, crs_bounds="area_of_use", on_out_of_bounds="null"), df)
@@ -479,9 +475,7 @@ def test_a_projected_crs_only_has_bounds_from_its_area_of_use() -> None:
 @pytest.mark.parametrize("distance_method", ["planar", "geodesic"])
 def test_a_nan_is_not_outside_the_bounds(distance_method: DistanceMethod) -> None:
     """NaN passes the bounds, and the measurement gives NaN by itself."""
-    area = partial(
-        _area_by(distance_method, distortion="ignore"), early_coord_check="off"
-    )
+    area = partial(_area_by(distance_method), early_coord_check="off")
     for vertex in ({"x": math.nan, "y": math.nan}, {"x": math.nan, "y": 0.5}):
         broken = [_DEGREE_SQUARE[0], vertex, *_DEGREE_SQUARE[1:]]
         (got,) = _areas(area, _relabelled([broken], crs=WGS84))
@@ -533,9 +527,7 @@ def test_a_multipolygon_with_a_polygon_outside_the_bounds_is_out_of_bounds(
     df = _multipolygons(
         [[[_DEGREE_SQUARE]], [[_DEGREE_SQUARE], [_PAST_A_FULL_TURN]]], crs=WGS84
     )
-    area = partial(
-        _area_by(distance_method, distortion="ignore"), on_out_of_bounds="error"
-    )
+    area = partial(_area_by(distance_method), on_out_of_bounds="error")
     (inside,) = _areas(area, _rings([_DEGREE_SQUARE], crs=WGS84))
 
     with pytest.raises(ComputeError, match="lies outside the bounds"):
@@ -748,11 +740,11 @@ def test_a_multipolygon_gives_an_f64_named_after_the_geometry(
     )
 
 
-def test_unchecked_planar_ignores_the_crs() -> None:
+def test_planar_ignores_the_crs() -> None:
     """Square degrees: the plane the coordinates lie in, not the ellipsoid."""
     df = _rings([_DEGREE_SQUARE], crs=WGS84)
 
-    assert _areas(_area_by("planar", distortion="ignore"), df) == [1.0]
+    assert _areas(_area_by("planar"), df) == [1.0]
 
 
 def test_geodesic_refuses_a_geometry_without_a_crs_at_plan_time() -> None:
@@ -843,7 +835,8 @@ def test_checked_checks_a_ring_too_short_to_enclose_anything() -> None:
 
 
 def test_checked_nulls_a_short_ring_whatever_else_is_in_its_chunk() -> None:
-    """The ring used to only be checked when another polygon in the chunk failed."""
+    """A ring too short to enclose anything is checked like any other,
+    whether or not another polygon in its chunk fails."""
     area = partial(geo.area, on_row_error="null")
     alone = _relabelled([_short_ring_outside()], crs=_UTM_31N)
     square = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
@@ -940,8 +933,7 @@ def test_checked_suggests_distortion_null() -> None:
 @pytest.mark.parametrize("axis", ["x", "y"])
 @pytest.mark.parametrize("vertex", range(13))
 def test_checked_checks_every_vertex_of_a_ring(axis: str, vertex: int) -> None:
-    """A ring long enough to fill the partial sums, with one vertex outside the region,
-    so that every vertex is checked wherever it falls among them."""
+    """A ring with one vertex outside the region, at every position in the ring."""
     circle = [
         {
             "x": 500_000.0 + 100.0 * math.cos(2 * math.pi * i / 12),

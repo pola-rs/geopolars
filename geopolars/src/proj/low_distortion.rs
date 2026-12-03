@@ -305,9 +305,13 @@ mod tests {
         let ([xmin, ymin, xmax, ymax], _) =
             largest_close_region([-2.0, -2.0, 2.0, 2.0], within_disc).unwrap();
 
-        // A square inscribed in the disc reaches about 0.707 out.
+        // The largest square of samples, 0.1 apart, reaches 0.7 out, and refining only grows it.
         for bound in [-xmin, -ymin, xmax, ymax] {
-            assert!((0.6..=0.75).contains(&bound), "{bound}");
+            assert!(bound >= 0.7 - 1e-9, "{bound}");
+        }
+        // Yet every corner stays within the disc.
+        for (x, y) in [(xmin, ymin), (xmin, ymax), (xmax, ymin), (xmax, ymax)] {
+            assert!(within_disc(x, y), "({x}, {y})");
         }
     }
 

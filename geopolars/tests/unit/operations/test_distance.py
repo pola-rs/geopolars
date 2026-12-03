@@ -654,7 +654,7 @@ def test_a_crs_not_on_longitude_latitude_is_refused_while_resolving_the_schema(
 def test_a_crs_not_on_longitude_latitude_is_measured_on_the_plane_when_asked() -> None:
     df = _pairs([(0.0, 0.0)], [(3.0, 4.0)], crs="EPSG:4978")
 
-    assert _distances(df, "planar", "ignore") == [5.0]
+    assert _distances(df, "planar") == [5.0]
 
 
 def test_only_points_are_measured(line_coords: pl.DataFrame) -> None:
@@ -688,12 +688,8 @@ def test_the_namespace_matches_the_function(
     df = _pairs([NEW_YORK, (0.0, 0.0)], [LONDON, (3.0, 4.0)], crs=crs)
 
     assert_series_equal(
-        df.select(
-            gpl.col("a").geo.distance("b", distance_method=method, distortion="ignore")
-        ).to_series(),
-        df.select(
-            geo.distance("a", "b", distance_method=method, distortion="ignore")
-        ).to_series(),
+        df.select(gpl.col("a").geo.distance("b", distance_method=method)).to_series(),
+        df.select(geo.distance("a", "b", distance_method=method)).to_series(),
     )
 
 
