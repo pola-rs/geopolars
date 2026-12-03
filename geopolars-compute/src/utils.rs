@@ -441,3 +441,9 @@ fn concatenate_parts_onto_geometry_kept_runs(
         Some(start..stop)
     })
 }
+
+/// `fraction` in percent, rounded so that `0.007` reads `0.7` rather than `0.7000000000000001`.
+/// For error messages, here and in the plugin.
+pub fn percentage(fraction: f64) -> f64 {
+    (fraction * 100.0 * 1e9).round() / 1e9
+}

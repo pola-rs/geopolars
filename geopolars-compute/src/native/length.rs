@@ -16,8 +16,8 @@
 use geopolars_views::{LineStringArray, List, MultiLineStringArray, ScalarLineString};
 use polars_arrow::array::PrimitiveArray;
 
-use super::checked_planar::failed_region_check;
-use super::{DistanceMetric, RegionCheck};
+use super::coordinate_selection::failed_bounds_check;
+use super::{BoundsCheck, DistanceMetric};
 use crate::per_row::{per_row, per_row_or_null};
 use crate::{GeoComputeError, GeoComputeResult, GeodesicMetric, OnOutside, OnRowError, Planar};
 
@@ -57,7 +57,7 @@ pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M>(
     metric: &M,
     array: &LineStringArray,
     on_row_error: OnRowError,
-    region_check: Option<RegionCheck>,
+    region_check: Option<BoundsCheck>,
 ) -> GeoComputeResult<PrimitiveArray<f64>>
 where
     M: LengthMetric<Error: Into<GeoComputeError>>,
@@ -65,11 +65,15 @@ where
     with_const_flags!(
         CHECK_REGION = region_check.is_some();
         lengths_per_row(&array.rows, on_row_error, region_check, |i| {
-            let vertices = array.row_vertices(i);
-            if let Some(instead) =
-                failed_region_check::<CHECK_REGION>(region_check.as_ref(), &array.coords, vertices)
-            {
-                return instead;
+            // Sliced only with a check, so that a row without one costs nothing extra.
+            if CHECK_REGION {
+                let vertices = array.row_vertices(i);
+                let (x, y) = (&array.coords.x()[vertices.clone()], &array.coords.y()[vertices]);
+                if let Some(instead) =
+                    failed_bounds_check::<CHECK_REGION>(region_check.as_ref(), x, y)
+                {
+                    return instead;
+                }
             }
             let length = line_length::<Z, IGNORE_NAN, _>(metric, &array.get(i));
             Ok(Some(length.map_err(Into::into)?))
@@ -82,7 +86,7 @@ pub fn multi_line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M>(
     metric: &M,
     array: &MultiLineStringArray,
     on_row_error: OnRowError,
-    region_check: Option<RegionCheck>,
+    region_check: Option<BoundsCheck>,
 ) -> GeoComputeResult<PrimitiveArray<f64>>
 where
     M: LengthMetric<Error: Into<GeoComputeError>>,
@@ -90,11 +94,15 @@ where
     with_const_flags!(
         CHECK_REGION = region_check.is_some();
         lengths_per_row(&array.rows, on_row_error, region_check, |i| {
-            let vertices = array.row_vertices(i);
-            if let Some(instead) =
-                failed_region_check::<CHECK_REGION>(region_check.as_ref(), &array.coords, vertices)
-            {
-                return instead;
+            // Sliced only with a check, so that a row without one costs nothing extra.
+            if CHECK_REGION {
+                let vertices = array.row_vertices(i);
+                let (x, y) = (&array.coords.x()[vertices.clone()], &array.coords.y()[vertices]);
+                if let Some(instead) =
+                    failed_bounds_check::<CHECK_REGION>(region_check.as_ref(), x, y)
+                {
+                    return instead;
+                }
             }
             let length: Result<f64, M::Error> = array
                 .get(i)
@@ -110,7 +118,7 @@ where
 fn lengths_per_row(
     rows: &List,
     on_row_error: OnRowError,
-    region_check: Option<RegionCheck>,
+    region_check: Option<BoundsCheck>,
     measure: impl Fn(usize) -> GeoComputeResult<Option<f64>>,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
     let can_null = on_row_error == OnRowError::Null

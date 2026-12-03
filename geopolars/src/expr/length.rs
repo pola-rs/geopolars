@@ -1,17 +1,16 @@
 //! How long a linestring is.
 //! Implements the Python `length`.
 
-use geopolars_compute::{OnRowError, Planar};
-use geopolars_core::{checked_lengths, lengths, LineKind};
+use geopolars_compute::native::LengthMetric;
+use geopolars_compute::{GeoComputeError, OnRowError, Planar};
+use geopolars_core::{lengths, LineKind};
 use polars::prelude::*;
-use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::distance::{geodesic_metric_of, CheckedMethod, MeasureOn};
+use super::distance::{geodesic_metric_of, MeasureOn};
 use crate::common_arguments::OnRowErrorDef;
 use crate::geoarrow::{describe, per_chunk};
-use crate::proj::Measuring;
 
 /// The keyword arguments of the Python `length`.
 #[derive(Debug, Deserialize)]
@@ -43,45 +42,32 @@ fn kernel_output_type_length(input_fields: &[Field], kwargs: LengthKwargs) -> Po
 
 /// The length of every geometry in `geometries`, a chunk at a time.
 fn measure(
+    metric: &impl LengthMetric<Error: Into<GeoComputeError>>,
     geometries: &Series,
-    lengths_of: impl Fn(&dyn Array, LineKind) -> PolarsResult<PrimitiveArray<f64>>,
+    kwargs: &LengthKwargs,
 ) -> PolarsResult<Series> {
     let kind = LineKind::new("length", describe(geometries.dtype())?.kind)?;
+    let region_check = kwargs.measure_on.region_check();
     per_chunk(geometries, &DataType::Float64, |chunk| {
-        Ok(lengths_of(chunk, kind)?.boxed())
+        let measured = lengths(
+            chunk,
+            kind,
+            metric,
+            kwargs.ignore_nan,
+            kwargs.on_row_error,
+            region_check,
+        )?;
+        Ok(measured.boxed())
     })
 }
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_length)]
 fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
-    let (ignore_nan, on_row_error) = (kwargs.ignore_nan, kwargs.on_row_error);
     match kwargs.measure_on {
-        MeasureOn::Planar => measure(&inputs[0], |chunk, kind| {
-            lengths(chunk, kind, &Planar, ignore_nan, on_row_error)
-        }),
+        MeasureOn::Planar | MeasureOn::Checked { .. } => measure(&Planar, &inputs[0], &kwargs),
         MeasureOn::Geodesic => {
             let metric = geodesic_metric_of(&inputs[0].field())?;
-            measure(&inputs[0], |chunk, kind| {
-                lengths(chunk, kind, &*metric, ignore_nan, on_row_error)
-            })
-        }
-        MeasureOn::Checked {
-            region,
-            on_outside,
-            max_distortion,
-        } => {
-            let checked = CheckedMethod::new(
-                region,
-                on_outside,
-                max_distortion,
-                Measuring::Lengths,
-                &inputs[0].field(),
-            )?;
-            measure(&inputs[0], |chunk, kind| {
-                checked.check_chunk(|check| {
-                    checked_lengths(chunk, kind, ignore_nan, on_row_error, check)
-                })
-            })
+            measure(&*metric, &inputs[0], &kwargs)
         }
     }
 }

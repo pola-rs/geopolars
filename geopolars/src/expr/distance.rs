@@ -1,15 +1,13 @@
 //! How far apart two points are.
 //! Implements the Python `distance`.
-//! Also holds the [`geodesic_metric`] cache and [CheckedMethod], which `area` and `length` measure with too.
+//! Also holds the [`geodesic_metric`] cache and [MeasureOn], which `area` and `length` measure with too.
 
-use std::fmt::Display;
 use std::rc::Rc;
 
-use geopolars_compute::native::{Bounds, DistanceMetric, OutsideRegion, RegionCheck};
-use geopolars_compute::{GeodesicMetric, OnOutside, OnRowError, Planar};
-use geopolars_core::{
-    checked_distances_to_one, checked_pairwise_distances, distances_to_one, pairwise_distances,
-};
+use geopolars_compute::native::{Bounds, BoundsCheck, DistanceMetric};
+use geopolars_compute::utils::percentage;
+use geopolars_compute::{GeoComputeError, GeodesicMetric, OnOutside, OnRowError, Planar};
+use geopolars_core::{distances_to_one, pairwise_distances};
 use geopolars_views::Kind;
 use polars::prelude::*;
 use polars_arrow::array::{Array, PrimitiveArray};
@@ -74,7 +72,8 @@ pub(crate) enum MeasureOn {
     Planar,
     /// See [`GeodesicMetric`].
     Geodesic,
-    /// On the plane, checking every coordinate against `region`, see [CheckedMethod].
+    /// On the plane, checking every coordinate against `region`,
+    /// the one [low_distortion_region] found for the CRS while the plan was built.
     Checked {
         region: Bounds,
         #[serde(with = "OnOutsideDef")]
@@ -142,77 +141,21 @@ pub(crate) fn resolve_distance_method(
     }
 }
 
-/// `fraction` in percent, rounded so that `0.007` reads `0.7` rather than `0.7000000000000001`.
-fn percentage(fraction: f64) -> f64 {
-    (fraction * 100.0 * 1e9).round() / 1e9
-}
-
-const INSTEAD_OF_CHECKING: &str =
-    "pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
-    or `distortion=None` to measure on the plane anyway";
-
-/// Measures on the plane of a projected CRS, checking the coordinates against a `DistortionCheck`.
-/// A row fails if a coordinate lies outside the region [low_distortion_region] finds within the area of use of the CRS.
-pub(crate) struct CheckedMethod {
-    check: RegionCheck,
-    max_distortion: f64,
-    measuring: Measuring,
-    crs_label: String,
-}
-
-impl CheckedMethod {
-    /// Prepares the check for a geometry column `field` with a CRS.
-    /// `region`, `on_outside`, and `max_distortion` come from the [MeasureOn::Checked]
-    /// that [resolve_distance_method] gave for that CRS while the plan was built.
-    pub(crate) fn new(
-        region: Bounds,
-        on_outside: OnOutside,
-        max_distortion: f64,
-        measuring: Measuring,
-        field: &Field,
-    ) -> PolarsResult<Self> {
-        let metadata = describe(field.dtype())?.metadata;
-        let crs = metadata.crs()?;
-        Ok(Self {
-            check: RegionCheck { region, on_outside },
-            max_distortion,
-            measuring,
-            crs_label: metadata.crs_label().unwrap_or(crs).to_owned(),
-        })
-    }
-
-    /// Measures one chunk with `measure`, which fails the rows outside the region of the [RegionCheck] it gets.
-    /// When that raises, the error names the CRS.
-    pub(crate) fn check_chunk(
-        &self,
-        measure: impl FnOnce(RegionCheck) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>>,
-    ) -> PolarsResult<PrimitiveArray<f64>> {
-        measure(self.check)?.map_err(|outside| self.check_chunk_outside_error(outside))
-    }
-
-    fn check_chunk_outside_error(&self, OutsideRegion { x, y }: OutsideRegion) -> PolarsError {
-        let crs = &self.crs_label;
-        let measuring = self.measuring;
-        let tolerance = percentage(self.max_distortion);
-        polars_err!(
-            ComputeError: "the coordinate ({x}, {y}) lies outside the region {crs} is checked against, \
-            the rectangle within its area of use where it measures {measuring} \
-            on its plane to within {tolerance}%; {INSTEAD_OF_CHECKING}. \
-            Pass `on_distorted=\"null\"` to its `geo.DistortionCheck` to make such a row null instead"
-        )
-    }
-
-    fn distances(
-        &self,
-        pair: ChunkPair<'_>,
-        on_row_error: OnRowError,
-    ) -> PolarsResult<PrimitiveArray<f64>> {
-        self.check_chunk(|check| match pair {
-            ChunkPair::Pairwise(a, b) => checked_pairwise_distances(a, b, on_row_error, check),
-            ChunkPair::ToOne { one, many } => {
-                checked_distances_to_one(one, many, on_row_error, check)
-            }
-        })
+impl MeasureOn {
+    /// The check a kernel measuring on the plane runs, `None` if it runs none.
+    pub(crate) fn region_check(&self) -> Option<BoundsCheck> {
+        match *self {
+            MeasureOn::Planar | MeasureOn::Geodesic => None,
+            MeasureOn::Checked {
+                region,
+                on_outside,
+                max_distortion,
+            } => Some(BoundsCheck::low_distortion(
+                region,
+                on_outside,
+                max_distortion,
+            )),
+        }
     }
 }
 
@@ -294,12 +237,15 @@ enum ChunkPair<'a> {
 impl ChunkPair<'_> {
     fn distances(
         &self,
-        metric: &impl DistanceMetric<Error: Display>,
+        metric: &impl DistanceMetric<Error: Into<GeoComputeError>>,
         on_row_error: OnRowError,
+        check: Option<BoundsCheck>,
     ) -> PolarsResult<PrimitiveArray<f64>> {
         match *self {
-            ChunkPair::Pairwise(a, b) => pairwise_distances(a, b, metric, on_row_error),
-            ChunkPair::ToOne { one, many } => distances_to_one(one, many, metric, on_row_error),
+            ChunkPair::Pairwise(a, b) => pairwise_distances(a, b, metric, on_row_error, check),
+            ChunkPair::ToOne { one, many } => {
+                distances_to_one(one, many, metric, on_row_error, check)
+            }
         }
     }
 }
@@ -331,28 +277,14 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
     ];
     let on_row_error = kwargs.on_row_error;
     match kwargs.measure_on {
-        MeasureOn::Planar => {
+        MeasureOn::Planar | MeasureOn::Checked { .. } => {
             shared_crs(&fields)?;
-            measure(inputs, |pair| pair.distances(&Planar, on_row_error))
+            let check = kwargs.measure_on.region_check();
+            measure(inputs, |pair| pair.distances(&Planar, on_row_error, check))
         }
         MeasureOn::Geodesic => {
             let metric = geodesic_metric(&geodesic_crs(&fields)?)?;
-            measure(inputs, |pair| pair.distances(&*metric, on_row_error))
-        }
-        MeasureOn::Checked {
-            region,
-            on_outside,
-            max_distortion,
-        } => {
-            shared_crs(&fields)?;
-            let checked = CheckedMethod::new(
-                region,
-                on_outside,
-                max_distortion,
-                Measuring::Lengths,
-                &fields[0],
-            )?;
-            measure(inputs, |pair| checked.distances(pair, on_row_error))
+            measure(inputs, |pair| pair.distances(&*metric, on_row_error, None))
         }
     }
 }

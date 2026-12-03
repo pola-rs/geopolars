@@ -586,6 +586,28 @@ def test_checked_lets_an_infinite_single_point_through() -> None:
     assert out.to_series().to_list() == [math.inf, math.inf]
 
 
+@pytest.mark.parametrize(
+    ("one", "expected"),
+    [
+        ((math.nan, 5_000_000.0), [None, math.nan]),
+        ((math.nan, 20_000_000.0), [None, None]),
+    ],
+    ids=["y-inside", "y-outside"],
+)
+def test_checked_still_checks_around_a_single_point_with_a_nan(
+    one: tuple[float, float], expected: list[float | None]
+) -> None:
+    """The NaN makes every distance NaN, but the y of the single point can still lie outside the region,
+    as can every point it is measured against."""
+    df = _pairs([_FAR, _NEAR], [one, _NEAR], crs="EPSG:32631")
+
+    out = _distances_or_null(df, df["b"].head(1))
+
+    assert_series_equal(
+        pl.Series(out, dtype=pl.Float64), pl.Series(expected, dtype=pl.Float64)
+    )
+
+
 def test_checked_lets_an_empty_point_through() -> None:
     df = _pairs([(math.nan, math.nan)], [(500_000.0, 5_000_000.0)], crs="EPSG:32631")
 

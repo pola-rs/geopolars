@@ -9,15 +9,11 @@ use geopolars_views::{
 };
 use polars_arrow::array::PrimitiveArray;
 
-use super::checked_planar::failed_region_check;
-use super::coordinate_selection::first_outside;
-use super::{Bounds, RegionCheck};
+use super::coordinate_selection::failed_bounds_check;
+use super::BoundsCheck;
 use crate::early_coord_check::every_xy_passes_at;
 use crate::per_row::per_row_or_null;
-use crate::{
-    BaseMetric, EarlyCoordCheck, GeoComputeError, GeoComputeResult, OnOutOfBounds, OnRowError,
-    Planar,
-};
+use crate::{BaseMetric, EarlyCoordCheck, GeoComputeError, GeoComputeResult, OnRowError, Planar};
 
 /// How the area a ring encloses is measured
 pub trait AreaMetric: BaseMetric {
@@ -133,9 +129,8 @@ pub fn polygon_areas<M: AreaMetric<Error: Into<GeoComputeError>>>(
     array: &Untrimmed<PolygonArray>,
     on_row_error: OnRowError,
     early_coord_check: EarlyCoordCheck,
-    bounds: Option<Bounds>,
-    on_out_of_bounds: OnOutOfBounds,
-    region_check: Option<RegionCheck>,
+    bounds_check: Option<BoundsCheck>,
+    region_check: Option<BoundsCheck>,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
     let rows = array.rows();
     let chunk_vertices = array.rows_vertices(0..rows.len());
@@ -151,8 +146,7 @@ pub fn polygon_areas<M: AreaMetric<Error: Into<GeoComputeError>>>(
         },
         on_row_error,
         early_coord_check,
-        bounds,
-        on_out_of_bounds,
+        bounds_check,
         region_check,
     )
 }
@@ -163,9 +157,8 @@ pub fn multi_polygon_areas<M: AreaMetric<Error: Into<GeoComputeError>>>(
     array: &Untrimmed<MultiPolygonArray>,
     on_row_error: OnRowError,
     early_coord_check: EarlyCoordCheck,
-    bounds: Option<Bounds>,
-    on_out_of_bounds: OnOutOfBounds,
-    region_check: Option<RegionCheck>,
+    bounds_check: Option<BoundsCheck>,
+    region_check: Option<BoundsCheck>,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
     let rows = array.rows();
     let chunk_vertices = array.rows_vertices(0..rows.len());
@@ -186,8 +179,7 @@ pub fn multi_polygon_areas<M: AreaMetric<Error: Into<GeoComputeError>>>(
         },
         on_row_error,
         early_coord_check,
-        bounds,
-        on_out_of_bounds,
+        bounds_check,
         region_check,
     )
 }
@@ -204,13 +196,10 @@ fn areas_with<M: AreaMetric<Error: Into<GeoComputeError>>>(
     row_area: impl Fn(&M::Chunk, usize) -> f64,
     on_row_error: OnRowError,
     early_coord_check: EarlyCoordCheck,
-    bounds: Option<Bounds>,
-    on_out_of_bounds: OnOutOfBounds,
-    region_check: Option<RegionCheck>,
+    bounds_check: Option<BoundsCheck>,
+    region_check: Option<BoundsCheck>,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
-    let (check_bounds, bounds) = areas_with_split_bounds(bounds, on_out_of_bounds);
     let chunk = metric.prepare_chunk(coords, chunk_vertices);
-    // A metric without `CHECKS_COORDS_EARLY` gets the `Off` path, whatever the user passed.
     // `early_coord_check` is ignored for a metric without
     // [`CHECKS_COORDS_EARLY`](AreaMetric::CHECKS_COORDS_EARLY).
     let early_coord_check = if M::CHECKS_COORDS_EARLY {
@@ -221,59 +210,28 @@ fn areas_with<M: AreaMetric<Error: Into<GeoComputeError>>>(
 
     with_const_flags!(
         EARLY_COORD_CHECK: EarlyCoordCheck = early_coord_check,
-        CHECK_BOUNDS = check_bounds,
+        CHECK_BOUNDS = bounds_check.is_some(),
         CHECK_REGION = region_check.is_some();
         per_row_or_null(rows, on_row_error, |i| {
             let vertices = row_vertices(i);
-            if let Some(instead) = areas_with_failed_check::<EARLY_COORD_CHECK, CHECK_BOUNDS>(
-                coords, vertices.clone(), &bounds, on_out_of_bounds,
-            ) {
-                return instead;
+            // A row that fails the early check gets NaN,
+            // without its coordinates being checked against any bounds.
+            if !every_xy_passes_at::<EARLY_COORD_CHECK>(coords.x(), coords.y(), vertices.clone()) {
+                return Ok(Some(f64::NAN));
             }
-            if let Some(instead) =
-                failed_region_check::<CHECK_REGION>(region_check.as_ref(), coords, vertices.clone())
-            {
-                return instead;
+            // Sliced only with a check, so that a row without one costs nothing extra.
+            if CHECK_BOUNDS || CHECK_REGION {
+                let (x, y) = (&coords.x()[vertices.clone()], &coords.y()[vertices.clone()]);
+                if let Some(instead) =
+                    failed_bounds_check::<CHECK_BOUNDS>(bounds_check.as_ref(), x, y).or_else(
+                        || failed_bounds_check::<CHECK_REGION>(region_check.as_ref(), x, y),
+                    )
+                {
+                    return instead;
+                }
             }
             metric.check_row(&chunk, coords, vertices).map_err(Into::into)?;
             Ok(Some(row_area(&chunk, i)))
         })
     )
-}
-
-/// What a row gets instead of its area, if it fails a check before being measured.
-#[inline(always)]
-fn areas_with_failed_check<const EARLY_COORD_CHECK: u8, const CHECK_BOUNDS: bool>(
-    coords: &ValidCoords,
-    vertices: Range<usize>,
-    bounds: &Bounds,
-    on_out_of_bounds: OnOutOfBounds,
-) -> Option<GeoComputeResult<Option<f64>>> {
-    if !every_xy_passes_at::<EARLY_COORD_CHECK>(coords.x(), coords.y(), vertices.clone()) {
-        return Some(Ok(Some(f64::NAN)));
-    }
-    if !CHECK_BOUNDS {
-        return None;
-    }
-    let (x, y) = (&coords.x()[vertices.clone()], &coords.y()[vertices]);
-    let position = first_outside(bounds, x, y)?;
-    // `Ignore` never gets here, as it gives `CHECK_BOUNDS=false`.
-    Some(match on_out_of_bounds {
-        OnOutOfBounds::Null => Ok(None),
-        _ => Err(GeoComputeError::OutOfBounds {
-            position,
-            bounds: *bounds,
-        }),
-    })
-}
-
-/// Splits `bounds` into whether to check them and the bounds themselves,
-/// dropping them for [OnOutOfBounds::Ignore].
-/// The bounds are a placeholder when there is no check.
-fn areas_with_split_bounds(
-    bounds: Option<Bounds>,
-    on_out_of_bounds: OnOutOfBounds,
-) -> (bool, Bounds) {
-    let bounds = bounds.filter(|_| on_out_of_bounds != OnOutOfBounds::Ignore);
-    (bounds.is_some(), bounds.unwrap_or_default())
 }

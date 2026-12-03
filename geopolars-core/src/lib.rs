@@ -47,7 +47,7 @@ mod to_ccw;
 pub use add_holes::add_holes;
 pub use add_parts::{add_parts, EmptyParts};
 pub use affine::{affine_transform, affine_transform_about, affine_transform_then_shift};
-pub use area::{areas, checked_areas};
+pub use area::areas;
 pub use bounds::{bounds, total_bounds};
 pub use buffer::buffers;
 pub use centroid::centroids;
@@ -56,9 +56,7 @@ pub use construct::{assembled_multi_polygons, assembled_polygons, validated_stor
 pub use convex_hull::convex_hulls;
 pub use count_coordinates::coordinate_counts;
 pub use crs::reproject;
-pub use distance::{
-    checked_distances_to_one, checked_pairwise_distances, distances_to_one, pairwise_distances,
-};
+pub use distance::{distances_to_one, pairwise_distances};
 pub use filter_coordinates::with_selected_coords;
 pub use fix_out_of_bounds::with_clamped_coords;
 pub use has_repeats_in_succession::have_repeats_in_succession;
@@ -72,7 +70,7 @@ pub use is_topologically_equal::are_topologically_equal;
 pub use is_valid::{are_valid, boxes_are_valid, ValidityCheck};
 pub use join_line_strings::{join_line_strings, JoinGaps};
 pub use kinds::{LineKind, NestedKind, PolygonKind, SegmentKind};
-pub use length::{checked_lengths, lengths};
+pub use length::lengths;
 pub use line_interpolate_point::interpolated_points;
 pub use offset_curve::offset_curves;
 pub use overlay::{overlay, OverlayOptions};

@@ -5,9 +5,12 @@
 //! [selected_coords] marks the coordinates a [CoordinateSelection] selects, in one pass.
 //! [super::selected_coords](mod@super::selected_coords) acts on them.
 //! The validity checks reject the rows holding one ([which_are_not_selected]).
+//! A measuring kernel fails the rows holding one outside a [BoundsCheck] ([failed_bounds_check]).
 
 use geopolars_views::ValidCoords;
 use polars_arrow::bitmap::Bitmap;
+
+use crate::{GeoComputeError, GeoComputeResult, OnOutOfBounds, OnOutside};
 
 /// Where `x` and `y` may lie, as `[xmin, ymin, xmax, ymax]`, ends included.
 pub type Bounds = [f64; 4];
@@ -79,7 +82,7 @@ fn has_none_outside(bounds: &Bounds, x: &[f64], y: &[f64]) -> bool {
 
 /// The first `x` and `y` that lie outside `bounds`, if any.
 #[inline(always)]
-pub(crate) fn first_outside(bounds: &Bounds, x: &[f64], y: &[f64]) -> Option<(f64, f64)> {
+fn first_outside(bounds: &Bounds, x: &[f64], y: &[f64]) -> Option<(f64, f64)> {
     if has_none_outside(bounds, x, y) {
         return None;
     }
@@ -87,6 +90,84 @@ pub(crate) fn first_outside(bounds: &Bounds, x: &[f64], y: &[f64]) -> Option<(f6
         .zip(y)
         .map(|(&x, &y)| (x, y))
         .find(|&(x, y)| is_outside(bounds, x, y))
+}
+
+/// A check that a measured row has no coordinate outside `bounds` (see [is_outside]),
+/// and what becomes of a row that does.
+/// Implements `on_out_of_bounds` and `distortion`, which `geopolars/docs/source/reference/common_arguments.rst` documents.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BoundsCheck {
+    pub bounds: Bounds,
+    pub on_outside: OnOutside,
+    pub against: CheckedAgainst,
+}
+
+/// What [BoundsCheck::bounds] are, which decides the error a row outside them fails with.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum CheckedAgainst {
+    /// The bounds of the CRS, for `on_out_of_bounds`.
+    CrsBounds,
+    /// The region where the CRS distorts by at most `max_distortion`, for `distortion`.
+    LowDistortion { max_distortion: f64 },
+}
+
+impl BoundsCheck {
+    /// The check of `on_out_of_bounds`, `None` when it checks nothing.
+    pub fn crs_bounds(bounds: Option<Bounds>, on_out_of_bounds: OnOutOfBounds) -> Option<Self> {
+        let on_outside = match on_out_of_bounds {
+            OnOutOfBounds::Ignore => return None,
+            OnOutOfBounds::Error => OnOutside::Error,
+            OnOutOfBounds::Null => OnOutside::Null,
+        };
+        Some(Self {
+            bounds: bounds?,
+            on_outside,
+            against: CheckedAgainst::CrsBounds,
+        })
+    }
+
+    /// The check of a `DistortionCheck`, against the region `resolve_distance_method` found.
+    pub fn low_distortion(region: Bounds, on_outside: OnOutside, max_distortion: f64) -> Self {
+        Self {
+            bounds: region,
+            on_outside,
+            against: CheckedAgainst::LowDistortion { max_distortion },
+        }
+    }
+
+    /// What a row with a coordinate at `position` outside the bounds gets instead of its measurement.
+    /// A row that fails goes to `on_row_error`.
+    pub(crate) fn row_outside_at<T>(&self, position: (f64, f64)) -> GeoComputeResult<Option<T>> {
+        match self.on_outside {
+            OnOutside::Null => Ok(None),
+            OnOutside::Error => Err(match self.against {
+                CheckedAgainst::CrsBounds => GeoComputeError::OutOfBounds {
+                    position,
+                    bounds: self.bounds,
+                },
+                CheckedAgainst::LowDistortion { max_distortion } => {
+                    GeoComputeError::OutsideRegion {
+                        position,
+                        region: self.bounds,
+                        max_distortion,
+                    }
+                }
+            }),
+        }
+    }
+}
+
+/// What a row with the coordinates `x` and `y` gets instead of its measurement,
+/// if one lies outside the bounds of `check`.
+/// Never fails a row if `CHECK=false`, so that the check compiles away.
+#[inline(always)]
+pub(crate) fn failed_bounds_check<const CHECK: bool>(
+    check: Option<&BoundsCheck>,
+    x: &[f64],
+    y: &[f64],
+) -> Option<GeoComputeResult<Option<f64>>> {
+    let check = check.filter(|_| CHECK)?;
+    first_outside(&check.bounds, x, y).map(|position| check.row_outside_at(position))
 }
 
 /// Packs `bits` bits into a word.

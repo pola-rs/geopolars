@@ -3,16 +3,14 @@
 
 use geopolars_compute::native::{AreaMetric, Bounds};
 use geopolars_compute::{EarlyCoordCheck, GeoComputeError, OnOutOfBounds, OnRowError, Planar};
-use geopolars_core::{areas, checked_areas, PolygonKind};
+use geopolars_core::{areas, PolygonKind};
 use polars::prelude::*;
-use polars_arrow::array::{Array, PrimitiveArray};
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::distance::{geodesic_metric_of, CheckedMethod, MeasureOn};
+use super::distance::{geodesic_metric_of, MeasureOn};
 use crate::common_arguments::{EarlyCoordCheckDef, OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{describe, per_chunk};
-use crate::proj::Measuring;
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -49,68 +47,33 @@ fn kernel_output_type_area(input_fields: &[Field], kwargs: AreaKwargs) -> Polars
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_area)]
 fn area(inputs: &[Series], kwargs: AreaKwargs) -> PolarsResult<Series> {
     match kwargs.measure_on {
-        MeasureOn::Planar => measure(&inputs[0], |chunk, kind| {
-            areas_with(&Planar, chunk, kind, &kwargs)
-        }),
+        MeasureOn::Planar | MeasureOn::Checked { .. } => measure(&Planar, &inputs[0], &kwargs),
         MeasureOn::Geodesic => {
             let metric = geodesic_metric_of(&inputs[0].field())?;
-            measure(&inputs[0], |chunk, kind| {
-                areas_with(&*metric, chunk, kind, &kwargs)
-            })
-        }
-        MeasureOn::Checked {
-            region,
-            on_outside,
-            max_distortion,
-        } => {
-            let checked = CheckedMethod::new(
-                region,
-                on_outside,
-                max_distortion,
-                Measuring::Areas,
-                &inputs[0].field(),
-            )?;
-            measure(&inputs[0], |chunk, kind| {
-                checked.check_chunk(|check| {
-                    checked_areas(
-                        chunk,
-                        kind,
-                        kwargs.on_row_error,
-                        kwargs.early_coord_check,
-                        kwargs.bounds,
-                        kwargs.on_out_of_bounds,
-                        check,
-                    )
-                })
-            })
+            measure(&*metric, &inputs[0], &kwargs)
         }
     }
 }
 
 /// The area of every geometry in `geometries`, a chunk at a time.
 fn measure(
+    metric: &impl AreaMetric<Error: Into<GeoComputeError>>,
     geometries: &Series,
-    areas_of: impl Fn(&dyn Array, PolygonKind) -> PolarsResult<PrimitiveArray<f64>>,
+    kwargs: &AreaKwargs,
 ) -> PolarsResult<Series> {
     let kind = PolygonKind::new("area", describe(geometries.dtype())?.kind)?;
+    let region_check = kwargs.measure_on.region_check();
     per_chunk(geometries, &DataType::Float64, |chunk| {
-        Ok(areas_of(chunk, kind)?.boxed())
+        Ok(areas(
+            chunk,
+            kind,
+            metric,
+            kwargs.on_row_error,
+            kwargs.early_coord_check,
+            kwargs.bounds,
+            kwargs.on_out_of_bounds,
+            region_check,
+        )?
+        .boxed())
     })
-}
-
-fn areas_with(
-    metric: &impl AreaMetric<Error: Into<GeoComputeError>>,
-    chunk: &dyn Array,
-    kind: PolygonKind,
-    kwargs: &AreaKwargs,
-) -> PolarsResult<PrimitiveArray<f64>> {
-    areas(
-        chunk,
-        kind,
-        metric,
-        kwargs.on_row_error,
-        kwargs.early_coord_check,
-        kwargs.bounds,
-        kwargs.on_out_of_bounds,
-    )
 }

@@ -956,7 +956,7 @@ def test_checked_suggests_distortion_null() -> None:
 
     with pytest.raises(
         ComputeError,
-        match=r'Pass `on_distorted="null"` to its `geo\.DistortionCheck` to make such a row null',
+        match=r'pass `on_distorted="null"` to its `geo\.DistortionCheck` to make such a row null',
     ):
         _areas(geo.area, df)
 
@@ -982,7 +982,7 @@ def test_checked_names_the_max_distortion_it_was_given() -> None:
     df = _rings([_lambert_93_square()], crs="EPSG:2154")
     narrowed = partial(geo.area, distortion=geo.DistortionCheck(max_distortion=0.004))
 
-    with pytest.raises(ComputeError, match=r"to within 0\.4%"):
+    with pytest.raises(ComputeError, match=r"distorts by at most 0\.4%"):
         _areas(narrowed, df)
 
 

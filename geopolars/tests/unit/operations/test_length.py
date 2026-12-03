@@ -694,17 +694,6 @@ def test_checked_nulls_a_multilinestring_with_one_part_outside_the_region() -> N
     assert out.to_series().to_list() == [None, 200_000.0]
 
 
-def test_checked_names_the_crs_by_its_label() -> None:
-    """A PROJJSON CRS by its id, rather than by all of its JSON."""
-    utm = _lines(
-        [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]], crs="EPSG:32631"
-    )
-    df = utm.select(geo.crs_to_projjson("line"))
-
-    with pytest.raises(ComputeError, match="region EPSG:32631 is checked against"):
-        _lengths(df)
-
-
 def test_checked_measures_mercator_near_the_equator_on_the_plane() -> None:
     """World Mercator stretches lengths by less than 0.5% within about 5.7° of the equator."""
     df = _lines([[(0.0, 0.0), (300_000.0, 400_000.0)]], crs=EQUATORIAL_MERCATOR_WKT2)

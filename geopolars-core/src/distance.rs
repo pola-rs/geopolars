@@ -1,10 +1,5 @@
-use std::fmt::Display;
-
-use geopolars_compute::native::{
-    against_one, checked_against_one, checked_pairwise, pairwise, DistanceMetric, OutsideRegion,
-    RegionCheck,
-};
-use geopolars_compute::{with_const_flags, OnRowError};
+use geopolars_compute::native::{against_one, pairwise, BoundsCheck, DistanceMetric};
+use geopolars_compute::{with_const_flags, GeoComputeError, OnRowError};
 use geopolars_views::{Coords, PointArray};
 use polars_arrow::array::{Array, PrimitiveArray};
 use polars_core::prelude::{polars_err, PolarsResult};
@@ -19,30 +14,38 @@ fn both_have_z(a: &PointArray, b: &PointArray) -> bool {
 
 /// Measures the distance between the points on the same row of two chunks of point storage,
 /// as `metric` measures it.
+/// A row with a point outside the bounds of `check` fails as the check says.
 /// Implements the Python `distance`.
 ///
 /// `a` and `b` must have the same length.
 pub fn pairwise_distances(
     a: &dyn Array,
     b: &dyn Array,
-    metric: &impl DistanceMetric<Error: Display>,
+    metric: &impl DistanceMetric<Error: Into<GeoComputeError>>,
     on_row_error: OnRowError,
+    check: Option<BoundsCheck>,
 ) -> PolarsResult<PrimitiveArray<f64>> {
     let (a, b) = (points(a)?, points(b)?);
-    with_const_flags!(Z = both_have_z(&a, &b); pairwise::<Z, _>(metric, &a, &b, on_row_error))
-        .map_err(|e| polars_err!(ComputeError: "{e}"))
+    with_const_flags!(
+        Z = both_have_z(&a, &b);
+        pairwise::<Z, _>(metric, &a, &b, on_row_error, check)
+    )
+    .map_err(|e| polars_err!(ComputeError: "{e}"))
 }
 
 /// Measures the distance from the point in `one`
 /// to every point in a chunk of point storage, as `metric` measures it.
+/// A row with a point outside the bounds of `check` fails as the check says,
+/// and every row does if `one` lies outside them.
 /// Implements the Python `distance`.
 ///
 /// `one` must be a single row that is not null.
 pub fn distances_to_one(
     one: &dyn Array,
     many: &dyn Array,
-    metric: &impl DistanceMetric<Error: Display>,
+    metric: &impl DistanceMetric<Error: Into<GeoComputeError>>,
     on_row_error: OnRowError,
+    check: Option<BoundsCheck>,
 ) -> PolarsResult<PrimitiveArray<f64>> {
     let (one, many) = (points(one)?, points(many)?);
     with_const_flags!(Z = both_have_z(&one, &many); {
@@ -50,39 +53,7 @@ pub fn distances_to_one(
             .get(0)
             .position::<false, Z>()
             .expect("`NULLS=false` always gives one");
-        against_one::<Z, _>(metric, one, &many, on_row_error)
+        against_one::<Z, _>(metric, one, &many, on_row_error, check)
     })
     .map_err(|e| polars_err!(ComputeError: "{e}"))
-}
-
-/// [pairwise_distances] on the plane, failing the rows that [checked_pairwise] fails.
-/// The inner error is what the first row failed on, with [OnRowError::Raise].
-pub fn checked_pairwise_distances(
-    a: &dyn Array,
-    b: &dyn Array,
-    on_row_error: OnRowError,
-    check: RegionCheck,
-) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>> {
-    let (a, b) = (points(a)?, points(b)?);
-    Ok(with_const_flags!(
-        Z = both_have_z(&a, &b);
-        checked_pairwise::<Z>(&a, &b, check, on_row_error)
-    ))
-}
-
-/// [checked_pairwise_distances], from the point in `one`, as [distances_to_one] measures.
-pub fn checked_distances_to_one(
-    one: &dyn Array,
-    many: &dyn Array,
-    on_row_error: OnRowError,
-    check: RegionCheck,
-) -> PolarsResult<Result<PrimitiveArray<f64>, OutsideRegion>> {
-    let (one, many) = (points(one)?, points(many)?);
-    Ok(with_const_flags!(Z = both_have_z(&one, &many); {
-        let one = one
-            .get(0)
-            .position::<false, Z>()
-            .expect("`NULLS=false` always gives one");
-        checked_against_one::<Z>(one, &many, check, on_row_error)
-    }))
 }
