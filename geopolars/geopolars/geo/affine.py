@@ -263,7 +263,7 @@ def _about_centroid(
                 weighing_method,
                 "length_weighted_mean",
                 "planar",
-                "ignore",
+                None,
                 on_row_error,
             ),
             build_about,

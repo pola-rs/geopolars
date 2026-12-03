@@ -22,10 +22,7 @@ use crate::geoarrow::crs::ExtensionMetadata;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
-use crate::proj::{
-    build_geodesic_metric, is_projected, low_distortion_region, Measuring, Region,
-    MIN_ACCURATE_SHARE,
-};
+use crate::proj::{build_geodesic_metric, is_projected, low_distortion_region, Measuring, Region};
 
 thread_local! {
     /// Per thread, because a [`Transformation`](geopolars_compute::proj::Transformation) can't be shared between threads.
@@ -56,7 +53,7 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
 pub(crate) enum DistanceMethod {
     /// See [resolve_distance_method].
     Auto,
-    /// On the plane, unchecked, whatever the CRS.
+    /// On the plane, whatever the CRS.
     Planar,
     Geodesic,
 }
@@ -87,8 +84,7 @@ pub(crate) enum MeasureOn {
 }
 
 /// Resolves where `method` measures a geometry with `metadata`, and whether it checks the coordinates there.
-/// It implements `distance_method` and `distortion` as the Common arguments page describes them,
-/// with the threshold of `"auto"` set by [MIN_ACCURATE_SHARE].
+/// It implements `distance_method` and `distortion` as the Common arguments page describes them.
 pub(crate) fn resolve_distance_method(
     method: DistanceMethod,
     distortion: Option<DistortionCheck>,
@@ -102,46 +98,53 @@ pub(crate) fn resolve_distance_method(
         });
     }
     let crs = metadata.crs()?;
-    let check = match (method, distortion) {
-        (DistanceMethod::Geodesic, _) => return Ok(MeasureOn::Geodesic),
-        (DistanceMethod::Planar, _) => return Ok(MeasureOn::Planar),
-        (DistanceMethod::Auto, None) => {
-            return Ok(if is_projected(crs)? {
-                MeasureOn::Planar
-            } else {
-                MeasureOn::Geodesic
-            });
-        }
-        (DistanceMethod::Auto, Some(check)) => check,
+    let on_plane = match method {
+        DistanceMethod::Geodesic => false,
+        DistanceMethod::Planar => true,
+        // A CRS that is not on longitude/latitude, such as a geocentric one,
+        // goes geodesic too, which refuses it while the plan is built.
+        DistanceMethod::Auto => is_projected(crs)?,
+    };
+    if !on_plane {
+        return Ok(MeasureOn::Geodesic);
+    }
+    let Some(check) = distortion else {
+        return Ok(MeasureOn::Planar);
     };
     // PROJ cannot take longitude/latitude into some CRSes, such as EPSG:3145,
     // which only the plane can measure then.
     let region = low_distortion_region(crs, measuring, check.max_distortion).map_err(|e| {
         polars_err!(
             ComputeError: "{e}, so `distortion` cannot find where {crs} measures {measuring} \
-            on its plane to check against; pass `distortion=None` or \
-            `distance_method=\"planar\"` to measure on the plane unchecked"
+            on its plane to check against; pass `distortion=None` to measure on the plane unchecked"
         )
     })?;
-    Ok(match region {
-        Region::Unbounded => MeasureOn::Planar,
-        Region::Within {
-            region,
-            accurate_share,
-        } if accurate_share >= MIN_ACCURATE_SHARE => MeasureOn::Checked {
+    let tolerance = check.max_distortion * 100.0;
+    match region {
+        // A geographic CRS measured on its plane is in degrees, so there is no distortion to check.
+        Region::NotProjected | Region::Unbounded => Ok(MeasureOn::Planar),
+        Region::Within { region } => Ok(MeasureOn::Checked {
             region,
             on_outside: check.on_distorted,
             max_distortion: check.max_distortion,
-        },
-        Region::Within { .. } | Region::Distorted | Region::NoAreaOfUse | Region::NotProjected => {
-            MeasureOn::Geodesic
-        }
-    })
+        }),
+        Region::NoAreaOfUse => polars_bail!(
+            ComputeError: "{crs} has no area of use, so `distortion` has nothing to check {measuring} \
+            on its plane against; pass `distortion=None` to measure on the plane unchecked, \
+            or `distance_method=\"geodesic\"` to measure along the ellipsoid"
+        ),
+        Region::Distorted => polars_bail!(
+            ComputeError: "{crs} measures {measuring} on its plane to within {tolerance}% \
+            nowhere in its area of use; pass a larger `max_distortion` to \
+            `geo.DistortionCheck`, `distortion=None` to measure on the plane unchecked, \
+            or `distance_method=\"geodesic\"` to measure along the ellipsoid"
+        ),
+    }
 }
 
 const INSTEAD_OF_CHECKING: &str =
     "pass `distance_method=\"geodesic\"` to measure along the ellipsoid, \
-    or `distance_method=\"planar\"` to measure on the plane anyway";
+    or `distortion=None` to measure on the plane anyway";
 
 /// Measures on the plane of a projected CRS, checking the coordinates for `distortion="error"` or `"null"`.
 /// A row fails if a coordinate lies outside the region [low_distortion_region] finds within the area of use of the CRS.

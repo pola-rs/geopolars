@@ -268,11 +268,13 @@ def test_checked_measures_a_crs_made_for_measuring_on_the_plane() -> None:
     assert _distances(rd) != _distances(rd, "geodesic")
 
 
+_NULLING = geo.DistortionCheck(on_distorted="null")
+
+
 @pytest.mark.parametrize(
     ("crs", "a", "b"),
     [
         # Planar, these would be 1.6 times too far apart at 52°N.
-        ("EPSG:3857", (4.9041, 52.3676), (5.1214, 52.0907)),
         ("EPSG:3395", (4.9041, 52.3676), (5.1214, 52.0907)),
         # Accurate only in a ring around 71°S.
         ("EPSG:3031", (90.0, -71.0), (90.5, -71.0)),
@@ -280,35 +282,48 @@ def test_checked_measures_a_crs_made_for_measuring_on_the_plane() -> None:
         ("EPSG:5070", (-100.0, 40.0), (-99.5, 40.0)),
         # Accurate only near its central meridian and the equator.
         ("ESRI:54008", (0.0, 0.0), (0.01, 0.0)),
-        # Equal-area, so `area` measures it on the plane, but distances only near its centre.
+        # Equal-area, so `area` measures it on the plane unchecked, but distances only near its centre.
         ("EPSG:3035", (10.0, 52.0), (10.5, 52.0)),
     ],
-    ids=[
-        "web-mercator",
-        "world-mercator",
-        "polar",
-        "conus-albers",
-        "sinusoidal",
-        "laea-europe",
-    ],
+    ids=["world-mercator", "polar", "conus-albers", "sinusoidal", "laea-europe"],
 )
-def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_area_of_use_accurate(
+def test_auto_measures_a_crs_that_keeps_little_of_its_area_of_use_accurate_like_planar(
     crs: str, a: tuple[float, float], b: tuple[float, float]
 ) -> None:
     df = _pairs([a], [b], crs=WGS84).select(geo.to_crs(pl.all(), crs))
 
-    assert _distances(df) == _distances(df, "geodesic")
-    assert _distances(
-        df, "auto", geo.DistortionCheck(on_distorted="null")
-    ) == _distances(df, "geodesic")
+    assert _distances(df, "auto", _NULLING) == _distances(df, "planar", _NULLING)
 
 
-def test_auto_ignoring_distortion_measures_any_projected_crs_on_the_plane() -> None:
+@pytest.mark.parametrize("distance_method", ["auto", "planar"])
+@pytest.mark.parametrize("distortion", [geo.DistortionCheck(), _NULLING])
+def test_a_crs_accurate_nowhere_is_refused_while_the_plan_is_built(
+    distance_method: DistanceMethod, distortion: DistortionCheck
+) -> None:
+    """Web Mercator stretches distances by 0.67% even on the equator."""
+    df = _pairs([(0.0, 0.0)], [(1.0, 0.0)], crs=WGS84).select(
+        geo.to_crs(pl.all(), "EPSG:3857")
+    )
+
+    with pytest.raises(ComputeError, match="to within 0.5% nowhere in its area of use"):
+        _distances(df, distance_method, distortion)
+
+
+def test_a_larger_max_distortion_lets_web_mercator_through_near_the_equator() -> None:
+    df = _pairs([(0.0, 0.0)], [(1.0, 0.0)], crs=WGS84).select(
+        geo.to_crs(pl.all(), "EPSG:3857")
+    )
+    widened = geo.DistortionCheck(max_distortion=0.01)
+
+    assert _distances(df, "auto", widened) == _distances(df, "planar", None)
+
+
+def test_auto_without_a_check_measures_any_projected_crs_on_the_plane() -> None:
     mercator = _pairs([(4.9041, 52.3676)], [(5.1214, 52.0907)], crs=WGS84).select(
         geo.to_crs(pl.all(), "EPSG:3857")
     )
 
-    assert _distances(mercator, "auto", None) == _distances(mercator, "planar")
+    assert _distances(mercator, "auto", None) == _distances(mercator, "planar", None)
     assert _distances(mercator, "auto", None) != _distances(mercator, "geodesic")
 
 
@@ -316,16 +331,13 @@ def test_auto_ignoring_distortion_measures_any_projected_crs_on_the_plane() -> N
 _NEAR, _FAR = (500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)
 
 
-@pytest.mark.parametrize(
-    "distortion",
-    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
-)
-def test_planar_checks_nothing_whatever_distortion_says(
-    distortion: DistortionCheck | None,
-) -> None:
+def test_planar_checks_like_auto() -> None:
     df = _pairs([_FAR], [_NEAR], crs="EPSG:32631")
 
-    assert _distances(df, "planar", distortion) == [2_000_000.0]
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _distances(df, "planar")
+    assert _distances(df, "planar", _NULLING) == [None]
+    assert _distances(df, "planar", None) == [2_000_000.0]
 
 
 @pytest.mark.parametrize("against_one", [False, True], ids=["pairwise", "against-one"])

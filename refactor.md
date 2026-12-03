@@ -115,7 +115,7 @@ The rules of `resolve_distance_method` stay the same, apart from the tolerance c
   Add tests for the validation in `DistortionCheck`,
   and one that a larger `max_distortion` lets through a coordinate that 0.5% fails.
 
-## Stage 4: new resolution rules
+## Stage 4: new resolution rules (done)
 
 This is the stage that changes behaviour.
 The checked kernels stay the same, but more calls go through them, so run the bench after it.

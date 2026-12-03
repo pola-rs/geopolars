@@ -507,50 +507,68 @@ def test_checked_measures_a_crs_made_for_measuring_on_the_plane(
     assert _lengths(df) != _lengths(df, "geodesic")
 
 
+_NULLING = geo.DistortionCheck(on_distorted="null")
+
+
 @pytest.mark.parametrize(
     "crs",
     [
-        # Web Mercator stretches north-south by 0.67% even on the equator,
-        # so it distorts lengths everywhere.
-        "EPSG:3857",
         # Mollweide keeps areas, but not distances.
         "ESRI:54009",
         # Conus Albers, about 1.4% off at the edges of its area of use, well outside the tolerance.
         "EPSG:5070",
-        # Mercator with heights, whose area of use PROJ only knows from its horizontal part.
-        "EPSG:3857+5773",
-        # PROJ only knows the area of use of these from the database
-        # (EPSG:3857, World Mercator EPSG:3395, and EPSG:3035).
-        WEB_MERCATOR_WKT1_GDAL,
-        WEB_MERCATOR_WKT1_ESRI,
+        # PROJ only knows the area of use of these from the database (World Mercator EPSG:3395, and EPSG:3035).
         "+proj=merc +type=crs",
         LAEA_EUROPE_WKT1_GDAL,
-        # Monte Mario (Rome) / Italy zone 1 puts its central meridian 9° east of Rome (21.45°E),
-        # so the west of its area of use is stretched by over 1.5%.
-        "EPSG:26591",
         # Accurate only in a ring around 71°S.
         "EPSG:3031",
     ],
     ids=[
-        "mercator",
         "mollweide",
         "conus-albers",
-        "mercator-with-heights",
-        "mercator-wkt1-gdal",
-        "mercator-wkt1-esri",
         "mercator-proj-string",
         "laea-europe-wkt1-gdal",
-        "monte-mario-italy-1",
         "polar",
     ],
 )
-def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_area_of_use_accurate(
+def test_auto_measures_a_crs_that_keeps_little_of_its_area_of_use_accurate_like_planar(
     crs: str,
 ) -> None:
     df = _lines([[(500_000.0, -2_000_000.0), (500_000.0, -1_900_000.0)]], crs=crs)
 
-    assert _lengths(df) == _lengths(df, "geodesic")
-    assert _lengths(df) != _lengths(df, "planar", None)
+    assert _lengths(df, "auto", _NULLING) == _lengths(df, "planar", _NULLING)
+
+
+@pytest.mark.parametrize(
+    "crs",
+    [
+        # Web Mercator stretches north-south by 0.67% even on the equator.
+        "EPSG:3857",
+        # Mercator with heights, whose area of use PROJ only knows from its horizontal part.
+        "EPSG:3857+5773",
+        # PROJ only knows the area of use of these from the database (EPSG:3857).
+        WEB_MERCATOR_WKT1_GDAL,
+        WEB_MERCATOR_WKT1_ESRI,
+        # Monte Mario (Rome) / Italy zone 1 puts its central meridian 9° east of Rome (21.45°E),
+        # so the west of its area of use is stretched by over 1.5%.
+        "EPSG:26591",
+    ],
+    ids=[
+        "mercator",
+        "mercator-with-heights",
+        "mercator-wkt1-gdal",
+        "mercator-wkt1-esri",
+        "monte-mario-italy-1",
+    ],
+)
+@pytest.mark.parametrize("distortion", [geo.DistortionCheck(), _NULLING])
+def test_a_crs_accurate_nowhere_is_refused_while_the_plan_is_built(
+    crs: str, distortion: DistortionCheck
+) -> None:
+    df = _lines([[(500_000.0, -2_000_000.0), (500_000.0, -1_900_000.0)]], crs=crs)
+
+    with pytest.raises(ComputeError, match="to within 0.5% nowhere in its area of use"):
+        _lengths(df, "auto", distortion)
 
 
 def test_checked_measures_a_line_along_its_edges_on_the_plane() -> None:
@@ -683,28 +701,27 @@ def test_checked_measures_mercator_near_the_equator_on_the_plane() -> None:
     ],
     ids=["transverse-mercator", "mercator", "robinson"],
 )
-def test_auto_measures_a_projected_crs_without_an_area_of_use_along_the_ellipsoid(
-    crs: str,
+@pytest.mark.parametrize("distance_method", ["auto", "planar"])
+def test_a_projected_crs_without_an_area_of_use_cannot_be_checked(
+    crs: str, distance_method: Method
 ) -> None:
     """PROJ finds no database CRS equivalent to these, so there is nowhere to check how they stretch distances.
     That includes the transverse Mercator, although it would keep them near its central meridian.
     """
     df = _lines([[(500_000.0, 5_000_000.0), (500_000.0, 5_400_000.0)]], crs=crs)
 
-    assert _lengths(df) == _lengths(df, "geodesic")
-    assert _lengths(df, "planar") == [400_000.0]
+    with pytest.raises(ComputeError, match="has no area of use"):
+        _lengths(df, distance_method)
+    assert _lengths(df, distance_method, None) == [400_000.0]
 
 
-@pytest.mark.parametrize(
-    "distortion",
-    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
-)
-def test_planar_checks_nothing_whatever_distortion_says(
-    distortion: DistortionCheck | None,
-) -> None:
+def test_planar_checks_like_auto() -> None:
     df = _lines(_OUTSIDE_UTM_31N, crs="EPSG:32631")
 
-    assert _lengths(df, "planar", distortion) == [2_000_000.0]
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _lengths(df, "planar")
+    assert _lengths(df, "planar", _NULLING) == [None]
+    assert _lengths(df, "planar", None) == [2_000_000.0]
 
 
 @pytest.mark.parametrize("distance_method", ["auto", "planar"])

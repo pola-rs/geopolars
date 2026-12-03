@@ -1291,36 +1291,35 @@ def test_auto_measures_planar_unchecked_in_a_projected_crs(kind: str) -> None:
     "distortion", [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null")]
 )
 @pytest.mark.parametrize("kind", ["line", "polygon"])
+@pytest.mark.parametrize("crs", [_UTM_31N, "EPSG:3031"], ids=["utm", "polar"])
 def test_checking_is_refused_where_it_would_check_the_coordinates(
-    kind: str, distortion: DistortionCheck | None
+    kind: str, crs: str, distortion: DistortionCheck | None
 ) -> None:
-    df = _sample_in_crs(kind, _UTM_31N)
+    """Also where the CRS keeps little of its area of use accurate, such as around 71°S."""
+    df = _sample_in_crs(kind, crs)
 
     with pytest.raises(NotImplementedError, match="centroid cannot check that yet"):
         _centroid_by(df, "auto", distortion)
 
 
 @pytest.mark.parametrize(
-    "crs",
-    ["EPSG:3857", "EPSG:3031", "+proj=merc +lon_0=10 +type=crs"],
-    ids=["distorted-everywhere", "polar", "no-area-of-use"],
+    ("crs", "refusal"),
+    [
+        ("EPSG:3857", "nowhere in its area of use"),
+        ("+proj=merc +lon_0=10 +type=crs", "has no area of use"),
+    ],
+    ids=["distorted-everywhere", "no-area-of-use"],
 )
 @pytest.mark.parametrize("kind", ["line", "polygon"])
 @pytest.mark.parametrize(
     "distortion", [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null")]
 )
-def test_checking_is_refused_where_auto_measures_along_the_ellipsoid(
-    kind: str, crs: str, distortion: DistortionCheck | None
+def test_a_crs_that_cannot_be_checked_is_refused_as_in_length_and_area(
+    kind: str, crs: str, refusal: str, distortion: DistortionCheck | None
 ) -> None:
-    """Where `length` and `area` would measure along the ellipsoid instead,
-    as the CRS keeps too little of its area of use accurate on its plane, or has none."""
     df = _sample_in_crs(kind, crs)
 
-    with pytest.raises(
-        NotImplementedError,
-        match=r'`distance_method="auto"` measures .* geodesically, as `(length|area)` would,'
-        " but centroid cannot measure geodesically yet",
-    ):
+    with pytest.raises(pl.exceptions.ComputeError, match=refusal):
         _centroid_by(df, "auto", distortion)
 
 

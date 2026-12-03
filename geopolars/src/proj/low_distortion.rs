@@ -1,6 +1,5 @@
-//! Finds where a projected CRS measures closely enough on its plane.
-//! That decides whether `distance_method="auto"` measures on the plane at all,
-//! and where `distortion="error"` and `"null"` let a measurement there through.
+//! Finds where a projected CRS measures closely enough on its plane,
+//! which is where a measurement there with a `DistortionCheck` lets a coordinate through.
 //!
 //! Each coordinate is checked on its own, not how far apart the points of a distance lie.
 //! In a CRS made for measuring, the two points furthest apart in the region still measure within about the tolerance.
@@ -21,12 +20,6 @@ use proj_sys::{
 
 use super::{is_equal_area, Context, Object};
 use crate::cache::SharedCache;
-
-/// The share of the bounds of its area of use that a CRS with a [Region::Within] must measure within the tolerance it was searched with
-/// for `distance_method="auto"` to check it on its plane, rather than measure along the ellipsoid.
-/// CRSes made for measuring keep far more (NZTM, the lowest, 0.83 for areas),
-/// and the others far less (CONUS Albers, the highest, 0.30 for lengths).
-pub const MIN_ACCURATE_SHARE: f64 = 0.5;
 
 const SAMPLES_PER_AXIS: usize = 41;
 
@@ -55,16 +48,13 @@ impl fmt::Display for Measuring {
 pub enum Region {
     NotProjected,
     NoAreaOfUse,
-    /// Distorted beyond the tolerance everywhere in its area of use.
+    /// Within the tolerance nowhere in its area of use.
     Distorted,
     /// Everywhere, as for areas in an equal-area CRS.
     Unbounded,
     Within {
         /// `[xmin, ymin, xmax, ymax]` in the normalised `x` and `y` of the CRS.
         region: [f64; 4],
-        /// The share of the samples over the bounds of the area of use at which the plane is within the tolerance,
-        /// whether they lie in `region` or not.
-        accurate_share: f64,
     },
 }
 
@@ -151,10 +141,7 @@ fn low_distortion_region_uncached(
             error <= max_distortion
         };
         Ok(match largest_close_region(extent, is_close) {
-            Some((region, accurate_share)) => Region::Within {
-                region,
-                accurate_share,
-            },
+            Some(region) => Region::Within { region },
             None => Region::Distorted,
         })
     }
@@ -183,12 +170,9 @@ unsafe fn low_distortion_region_uncached_prime_meridian_radians(
 }
 
 /// The largest rectangle within `extent` in which `is_close` holds at every sample,
-/// as `[xmin, ymin, xmax, ymax]`, with the share of all samples at which it holds.
+/// as `[xmin, ymin, xmax, ymax]`.
 /// `None` if it holds at no sample.
-fn largest_close_region(
-    extent: [f64; 4],
-    is_close: impl Fn(f64, f64) -> bool,
-) -> Option<([f64; 4], f64)> {
+fn largest_close_region(extent: [f64; 4], is_close: impl Fn(f64, f64) -> bool) -> Option<[f64; 4]> {
     let [xmin, ymin, xmax, ymax] = extent;
     let xs = samples_between(xmin, xmax);
     let ys = samples_between(ymin, ymax);
@@ -196,8 +180,6 @@ fn largest_close_region(
         .iter()
         .map(|&x| ys.iter().map(|&y| is_close(x, y)).collect())
         .collect();
-    let close_samples = close.iter().flatten().filter(|&&close| close).count();
-    let accurate_share = close_samples as f64 / (SAMPLES_PER_AXIS * SAMPLES_PER_AXIS) as f64;
     let [i0, j0, i1, j1] = largest_close_region_in_samples(&close)?;
     // The grid can be far coarser than the region, such as the band of about 1300 km around the equator
     // of World Mercator between samples 850 km apart.
@@ -229,7 +211,7 @@ fn largest_close_region(
             region[edge] = close;
         }
     }
-    Some((region, accurate_share))
+    Some(region)
 }
 
 /// Whether `is_close` holds along edge `edge` of `region`, which indexes `[xmin, ymin, xmax, ymax]`.
@@ -295,7 +277,7 @@ mod tests {
 
     fn within_bounds_of(crs: &str, measuring: Measuring, max_distortion: f64) -> [f64; 4] {
         match low_distortion_region(crs, measuring, max_distortion).unwrap() {
-            Region::Within { region, .. } => region,
+            Region::Within { region } => region,
             other => panic!("{crs}: {other:?}"),
         }
     }
@@ -305,7 +287,7 @@ mod tests {
         // Close within the disc of radius 1 around the origin.
         let within_disc = |x: f64, y: f64| x * x + y * y <= 1.0;
 
-        let ([xmin, ymin, xmax, ymax], _) =
+        let [xmin, ymin, xmax, ymax] =
             largest_close_region([-2.0, -2.0, 2.0, 2.0], within_disc).unwrap();
 
         // The largest square of samples, 0.1 apart, reaches 0.7 out, and refining only grows it.
@@ -322,7 +304,7 @@ mod tests {
         // Close only within 0.1 of y=0, far less than the 1.0 between two samples.
         let band = |_x: f64, y: f64| y.abs() <= 0.1;
 
-        let (region, _) = largest_close_region([-20.0, -20.0, 20.0, 20.0], band).unwrap();
+        let region = largest_close_region([-20.0, -20.0, 20.0, 20.0], band).unwrap();
 
         assert_eq!([region[0], region[2]], [-20.0, 20.0]);
         assert!((region[1] + 0.1).abs() < 1e-4, "{region:?}");
@@ -333,20 +315,10 @@ mod tests {
     fn a_region_need_not_hold_the_centre() {
         let right_half = |x: f64, _y: f64| x >= 0.5;
 
-        let (region, _) = largest_close_region([-1.0, -1.0, 1.0, 1.0], right_half).unwrap();
+        let region = largest_close_region([-1.0, -1.0, 1.0, 1.0], right_half).unwrap();
 
         assert!((region[0] - 0.5).abs() < 1e-4, "{region:?}");
         assert_eq!(&region[1..], &[-1.0, 1.0, 1.0]);
-    }
-
-    #[test]
-    fn the_share_counts_every_close_sample_also_outside_the_region() {
-        // Close in the columns of samples from x=0.5 to x=1.0, 11 of the 41, and in the one at x=-1.0.
-        let two_strips = |x: f64, _y: f64| x >= 0.5 || x == -1.0;
-
-        let (_, share) = largest_close_region([-1.0, -1.0, 1.0, 1.0], two_strips).unwrap();
-
-        assert!((share - 12.0 / 41.0).abs() < 1e-12, "{share}");
     }
 
     #[test]

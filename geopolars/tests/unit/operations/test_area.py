@@ -453,10 +453,10 @@ def test_by_default_longitudes_up_to_a_full_turn_are_within_the_bounds() -> None
 
 
 def test_planar_checks_no_bounds_unless_asked() -> None:
-    """Without the bounds check, it does not ask PROJ about the CRS either."""
+    """Without the bounds check or a `DistortionCheck`, it does not ask PROJ about the CRS either."""
     unknown = _relabelled([_SQUARE], crs="EPSG:999999")
     past = _rings([_PAST_A_FULL_TURN], crs=WGS84)
-    area = _area_by("planar")
+    area = _area_by("planar", distortion=None)
 
     assert _areas(area, unknown) == [16.0]
     assert _areas(area, past) == [1.0]
@@ -469,7 +469,7 @@ def test_a_projected_crs_only_has_bounds_from_its_area_of_use() -> None:
     near = _shifted(_SQUARE, 500_000.0, 1_000_000.0)
     far = _shifted(_SQUARE, 1e8, 1_000_000.0)
     df = _polygons([[near], [far]], crs="EPSG:32631")
-    area = _area_by("planar")
+    area = _area_by("planar", distortion=None)
 
     assert _areas(area, df) == [16.0, 16.0]
     got = _areas(partial(area, crs_bounds="area_of_use", on_out_of_bounds="null"), df)
@@ -799,16 +799,16 @@ def test_checked_refuses_a_polygon_outside_the_region() -> None:
         _areas(geo.area, df)
 
 
-@pytest.mark.parametrize(
-    "distortion",
-    [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null"), None],
-)
-def test_planar_checks_nothing_whatever_distortion_says(
-    distortion: DistortionCheck | None,
-) -> None:
+_NULLING = geo.DistortionCheck(on_distorted="null")
+
+
+def test_planar_checks_like_auto() -> None:
     df = _rings([_utm_square(x=2_500_000.0)], crs=_UTM_31N)
 
-    assert _areas(_area_by("planar", distortion=distortion), df) == [16.0]
+    with pytest.raises(ComputeError, match="lies outside the region"):
+        _areas(_area_by("planar"), df)
+    assert _areas(_area_by("planar", distortion=_NULLING), df) == [None]
+    assert _areas(_area_by("planar", distortion=None), df) == [16.0]
 
 
 def test_checked_names_the_first_polygon_outside_the_region() -> None:
@@ -887,28 +887,34 @@ def test_checked_ignores_the_bounds_by_default() -> None:
 
 
 @pytest.mark.parametrize(
-    "distortion", [geo.DistortionCheck(), geo.DistortionCheck(on_distorted="null")]
-)
-@pytest.mark.parametrize(
     "crs",
     [
-        # Stretches areas by about 0.67%, even on the equator.
-        "EPSG:3857",
         # Accurate only in a ring around 71°S.
         "EPSG:3031",
         # Accurate only near its two standard parallels.
         "EPSG:3034",
     ],
-    ids=["web-mercator", "polar", "lambert-conic-europe"],
+    ids=["polar", "lambert-conic-europe"],
 )
-def test_auto_measures_along_the_ellipsoid_where_the_crs_keeps_little_of_its_area_of_use_accurate(
-    crs: str, distortion: DistortionCheck | None
+def test_auto_measures_a_crs_that_keeps_little_of_its_area_of_use_accurate_like_planar(
+    crs: str,
 ) -> None:
     df = _rings([_utm_square()], crs=crs)
-    auto = partial(geo.area, distortion=distortion)
 
-    assert _areas(auto, df) == _areas(_area_by("geodesic"), df)
-    assert _areas(auto, df) != _areas(_area_by("planar"), df)
+    assert _areas(_area_by("auto", _NULLING), df) == _areas(
+        _area_by("planar", _NULLING), df
+    )
+
+
+@pytest.mark.parametrize("distortion", [geo.DistortionCheck(), _NULLING])
+def test_a_crs_accurate_nowhere_is_refused_while_the_plan_is_built(
+    distortion: DistortionCheck,
+) -> None:
+    """Web Mercator stretches areas by about 0.67%, even on the equator."""
+    df = _rings([_utm_square()], crs="EPSG:3857")
+
+    with pytest.raises(ComputeError, match="to within 0.5% nowhere in its area of use"):
+        _areas(_area_by("auto", distortion), df)
 
 
 def test_distortion_null_nulls_only_the_polygon_outside_the_region() -> None:
