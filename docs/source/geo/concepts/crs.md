@@ -87,7 +87,7 @@ Although arguably much more useful in most cases, this method is also much more 
 Fortunately, there is a solution that meets somewhere halfway:
 A **projected** CRS uses distances as its units directly rather than degrees,
 allowing you to measure distances by simply comparing coordinates.
-Mapping a ellipsoid to a plane incurs some distortion though,
+Mapping an ellipsoid to a plane incurs some distortion though,
 so measuring on its plane is always somewhat off.
 
 In some cases, the planar area is still useful.
@@ -105,7 +105,7 @@ are designed to keep distances on their plane close to those on the ellipsoid,
 at least within the area they are meant for.
 Other projected CRSes keep distances close in only a small part of the area they are meant for,
 or nowhere at all.
-For one, Web Mercator (EPSG:3857), stretches distances north-south by 0.67% even on the equator!
+For one, Web Mercator (EPSG:3857) stretches distances north-south by 0.67% even on the equator!
 Be careful with the projection you choose if you want to calculate areas and distances with planar methods!
 
 ## Combining columns

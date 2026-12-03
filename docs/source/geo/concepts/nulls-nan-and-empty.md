@@ -121,8 +121,10 @@ This deviates from the float standard IEEE 754.
 
 ### Bounds
 
-In operations that take bounds, non-finite values are always considered to be within the bounds.
-Since empty points are comprised of NaNs, these naturally follow to always be inside of the bounds too.
+NaN and infinite values in coordinates are not considered 'outside of bounds'.
+Both components are checked separately, so if the other value of the coordinate is out of bounds
+(e.g. with `(inf, 91)` in EPSG:4326) is still out of bounds.
+As an empty point has both as NaN, so it never lies outside any bounds.
 
 ## Non-finite or empty coordinates and closing rings
 

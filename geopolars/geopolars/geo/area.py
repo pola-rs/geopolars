@@ -1,7 +1,7 @@
 """The area a geometry encloses, on the plane or along the ellipsoid of its CRS.
 
 Which of the two is picked by default
-is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+is described under `distance_method` in `geopolars/docs/source/reference/common_arguments.rst`.
 """
 
 from __future__ import annotations

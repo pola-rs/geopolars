@@ -193,17 +193,19 @@ With the check enabled, these raise an error while the plan is built:
   such as Web Mercator (EPSG:3857) at 0.5%.
   Raising this at plan time is much more useful than having it null out all your rows!
 - A CRS without an area of use.
-  You can still pass `distortion=None` to intentionally override this
-  if you know the plane is accurate enough where your data lies,
-  or alternatively explicitly measure with `distance_method="geodesic"`.
+- A CRS that PROJ cannot read, or cannot take longitude/latitude into, such as EPSG:3145.
+
+If you really want to measure these, you can still pass `distortion=None` to intentionally override 
+this if you know the plane is accurate enough where your data lies,
+or alternatively explicitly measure with `distance_method="geodesic"`.
 
 Note that distortion for area and lengths can differ, which is why they are treated separately.
 As an equal-area CRS keeps areas everywhere, an area in such a CRS does not have to be checked.
 
-Non-finite values are always considered inside of the valid region (see [nulls-nan-and-empty#Bounds]).
+The region follows the same rules as `Bounds <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#bounds>`_ in the user guide.
 
 This argument has no effect with `"geodesic"`, nor on a geometry without a CRS,
-nor on a geographic CRS that is explicitly measured with `"planar"` (giving distance in degrees). 
+nor on a geographic CRS that is explicitly measured with `"planar"` (giving distance in degrees).
 A `DistortionCheck` passed in these cases is ignored.
 
 .. _arg-allow_geographic:
@@ -234,11 +236,11 @@ Its default here is `"crs_wrapped_longitude"`, which lets longitudes from 180 to
 Data stored from 0 to 360 then measures as it would from -180 to 180,
 as does a box across the antimeridian (see `to_polygon`).
 
-A NaN or infinite `x` or `y` never lies outside the bounds (see [nulls-nan-and-empty#Bounds]),
-so neither does an empty point inside a geometry.
 
-TODO: in some places, these are caught by `early_coord_check` instead,
-if the expression uses it (and it is enabled). should look more into their interplay
+A NaN or infinite `x` or `y` never lies outside the bounds, so neither does an empty point inside a geometry
+(see `Bounds <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#bounds>`_ in the user guide).
+When `area` measures geodesically, `early_coord_check` runs first.
+A row that fails it gets NaN, without its coordinates being checked against the bounds.
 
 - `on_out_of_bounds="auto"` (default) is `"error"` when measuring geodesic,
   and `"ignore"` when measuring on the plane.

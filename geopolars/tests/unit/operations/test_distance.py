@@ -1,5 +1,5 @@
-"""How far apart two points are, measured on the plane without a CRS
-or where a projected CRS keeps distances, and along the ellipsoid elsewhere."""
+"""How far apart two points are, measured on the plane without a CRS or in a projected one,
+and along the ellipsoid in a geographic one."""
 
 from __future__ import annotations
 

@@ -134,7 +134,10 @@ fn low_distortion_region_uncached(
                 phi: lat.to_radians(),
             };
             let factors = proj_factors(horizontal.crs().0, PJ_COORD { lp });
-            // A failed point gives all zeros, so it never passes.
+            // PROJ gives all zeros for a point it fails on, which no point it can measure has.
+            if factors.areal_scale == 0.0 {
+                return false;
+            }
             let error = match measuring {
                 // The Tissot semi-axes are the largest and smallest scale at this point,
                 // so a short length in any direction is off by at most this much.

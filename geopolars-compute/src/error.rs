@@ -163,7 +163,8 @@ impl fmt::Display for GeoComputeError {
             Self::OutsideRegion { position: (x, y) } => write!(
                 f,
                 "({x}, {y}) lies outside the region `distortion` checks against; \
-                set `distortion` to \"null\" or \"ignore\" not to raise"
+                pass `on_distorted=\"null\"` to its `DistortionCheck` to make such a row null, \
+                or `distortion=None` not to check"
             ),
             Self::CentroidWithoutWeight {
                 weighed_by,

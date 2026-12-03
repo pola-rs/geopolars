@@ -23,8 +23,8 @@ Bounds = list[float]
 @dataclass(frozen=True, kw_only=True)
 class DistortionCheck:
     """How far a measurement on the plane of a projected CRS may deviate from the ellipsoid,
-    and what to do with a row where it may deviate further:
-    see `distortion` on the Common arguments page.
+    and what happens to a row where it may deviate further.
+    See :ref:`distortion <arg-distortion>` on the Common arguments page for both fields.
     """
 
     # UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).

@@ -1,9 +1,9 @@
 //! Measuring on the plane while checking that the coordinates lie where the plane is close enough,
 //! for a `DistortionCheck`.
 //!
-//! A distance is checked in the same loop that measures it, by [checked_pairwise].
+//! A distance is checked in the same loop that measures it, by [checked_pairwise] and [checked_against_one].
 //! A length or an area is checked row by row before it is measured, by [failed_region_check].
-//! A NaN or infinite coordinate never fails the check, see [is_outside].
+//! A NaN or infinite `x` or `y` never fails the check on its own, see [is_outside].
 
 use std::ops::Range;
 
@@ -18,10 +18,11 @@ use super::distance::{planar_against_one_values, planar_pairwise_values};
 use super::Bounds;
 use crate::{GeoComputeError, GeoComputeResult, OnOutside, OnRowError};
 
-// TODO: move the check into its own trait that extends `DistanceMetric`,
-// so that `pairwise`, `against_one`, and the length kernels run it through their metric,
+// TODO: run the check through the metrics, as `AreaMetric::check_row` runs its own,
 // rather than through `checked_pairwise`, `checked_against_one`, and a `RegionCheck` argument.
-// `AreaMetric` does not extend `DistanceMetric`, so the area kernels need the same on their own trait.
+// A metric's error cannot express `on_distorted="null"` yet.
+// That nulls a row outside the region, while any other error of the row still goes to `on_row_error`.
+// The distance check also has to stay in the loop that `pairwise_all_rows` vectorises.
 
 /// The region a measurement on the plane is checked against,
 /// and what becomes of a row with a coordinate outside it.
