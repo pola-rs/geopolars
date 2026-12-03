@@ -17,8 +17,9 @@
 //!
 //! ## `CHECK`
 //!
-//! Every function behind [pairwise] and [against_one] is generic over `CHECK`.
+//! [pairwise] and [against_one] are generic over `CHECK`, down to the path that measures every row at once.
 //! If `CHECK=true`, a row with a point outside the bounds of its [BoundsCheck] fails as the check says.
+//! The path that goes row by row runs no check.
 
 use std::convert::Infallible;
 
@@ -28,7 +29,7 @@ use polars_arrow::array::PrimitiveArray;
 
 use polars_arrow::bitmap::Bitmap;
 
-use super::coordinate_selection::{failed_bounds_check, is_outside};
+use super::coordinate_selection::is_outside;
 use super::{Bounds, BoundsCheck};
 use crate::{
     row_or_null, BaseMetric, GeoComputeError, GeoComputeResult, GeodesicMetric, OnRowError, Planar,
@@ -63,7 +64,7 @@ pub trait DistanceMetric: BaseMetric {
     /// They come with a mask of the rows that have a point outside `bounds`,
     /// which is `None` if `CHECK=false`, or if it would mark no row.
     /// A metric whose [vertex](Self::vertex) can fail therefore returns `None`,
-    /// so that [pairwise] goes row by row instead.
+    /// so that [pairwise] goes row by row instead, which cannot be checked.
     ///
     /// Only called where no point has to be skipped,
     /// as with [MEASURES_NULL_SLOTS](Self::MEASURES_NULL_SLOTS) or when every point is valid.
@@ -228,6 +229,9 @@ impl DistanceMetric for GeodesicMetric {
 
 /// The distance between the points of `a` and `b`, which are the same length.
 /// With a `check`, a row with a point outside its bounds fails as the check says.
+///
+/// A `check` needs a metric that measures every row at once, as [Planar] does
+/// (see [DistanceMetric::pairwise_all_rows]).
 pub fn pairwise<const Z: bool, M>(
     metric: &M,
     a: &PointArray,
@@ -284,9 +288,13 @@ where
         })?;
         return Ok(f64_array_masked(values, validity[0], validity[1], &failed));
     }
+    debug_assert!(
+        !CHECK,
+        "only a metric that measures every row at once can be checked"
+    );
     let (values, failed) = with_const_flags!(
         NULLS = !measure_null_points_anyway;
-        pairwise_values::<NULLS, Z, CHECK, _>(metric, a, b, on_row_error, check)
+        pairwise_values::<NULLS, Z, _>(metric, a, b, on_row_error)
     )?;
     Ok(f64_array_masked(values, validity[0], validity[1], &failed))
 }
@@ -294,12 +302,11 @@ where
 /// [pairwise]'s distances, and the rows that failed.
 /// A null point's distance is masked by the validity afterwards.
 #[inline(always)]
-fn pairwise_values<const NULLS: bool, const Z: bool, const CHECK: bool, M>(
+fn pairwise_values<const NULLS: bool, const Z: bool, M>(
     metric: &M,
     a: &PointArray,
     b: &PointArray,
     on_row_error: OnRowError,
-    check: Option<&BoundsCheck>,
 ) -> GeoComputeResult<(Vec<f64>, Vec<usize>)>
 where
     M: DistanceMetric<Error: Into<GeoComputeError>>,
@@ -316,14 +323,10 @@ where
             a.get(i).position::<NULLS, Z>(),
             b.get(i).position::<NULLS, Z>(),
         ) {
-            let (x, y) = ([here[0], there[0]], [here[1], there[1]]);
-            let distance = match failed_bounds_check::<CHECK>(check, &x, &y) {
-                Some(instead) => instead,
-                None => metric
-                    .vertex(here)
-                    .and_then(|here| Ok(Some(metric.segment::<Z>(here, metric.vertex(there)?))))
-                    .map_err(Into::into),
-            };
+            let distance = metric
+                .vertex(here)
+                .and_then(|here| Ok(Some(metric.segment::<Z>(here, metric.vertex(there)?))))
+                .map_err(Into::into);
             match row_or_null(distance, on_row_error)? {
                 Some(distance) => *value = distance,
                 None => failed.push(i),
@@ -337,6 +340,8 @@ where
 /// The distance between the single point at `one` and every point of `many`.
 /// An error on `one` fails every row, as `on_row_error` says.
 /// So does `one` lying outside the bounds of `check`, as the check says.
+///
+/// A `check` needs a metric that measures every row at once, as in [pairwise].
 pub fn against_one<const Z: bool, M>(
     metric: &M,
     one: [f64; 3],
@@ -409,9 +414,13 @@ where
         })?;
         return Ok(f64_array_masked(values, validity, None, &failed));
     }
+    debug_assert!(
+        !CHECK,
+        "only a metric that measures every row at once can be checked"
+    );
     let (values, failed) = with_const_flags!(
         NULLS = !measure_null_points_anyway;
-        against_one_values::<NULLS, Z, CHECK, _>(metric, one, many, on_row_error, check)
+        against_one_values::<NULLS, Z, _>(metric, one, many, on_row_error)
     )?;
     Ok(f64_array_masked(values, validity, None, &failed))
 }
@@ -419,12 +428,11 @@ where
 /// [against_one]'s distances, and the rows that failed.
 /// A null point's distance is masked by the validity afterwards.
 #[inline(always)]
-fn against_one_values<const NULLS: bool, const Z: bool, const CHECK: bool, M>(
+fn against_one_values<const NULLS: bool, const Z: bool, M>(
     metric: &M,
     one: M::Vertex,
     many: &PointArray,
     on_row_error: OnRowError,
-    check: Option<&BoundsCheck>,
 ) -> GeoComputeResult<(Vec<f64>, Vec<usize>)>
 where
     M: DistanceMetric<Error: Into<GeoComputeError>>,
@@ -436,13 +444,10 @@ where
         // An empty point (NaN coordinates) does go through, and comes out as a NaN distance:
         // empty points are assumed rare enough not to warrant an extra check on every valid point.
         if let Some(there) = many.get(i).position::<NULLS, Z>() {
-            let distance = match failed_bounds_check::<CHECK>(check, &there[..1], &there[1..2]) {
-                Some(instead) => instead,
-                None => metric
-                    .vertex(there)
-                    .map(|there| Some(metric.segment::<Z>(one, there)))
-                    .map_err(Into::into),
-            };
+            let distance = metric
+                .vertex(there)
+                .map(|there| Some(metric.segment::<Z>(one, there)))
+                .map_err(Into::into);
             match row_or_null(distance, on_row_error)? {
                 Some(distance) => *value = distance,
                 None => failed.push(i),
