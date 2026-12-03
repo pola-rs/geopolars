@@ -185,6 +185,9 @@ impl CheckedPlanar {
 
 impl BaseMetric for CheckedPlanar {}
 
+/// HACK: this impl only exists because [LengthMetric] requires it.
+/// It measures like [Planar] without checking any point,
+/// so distances are checked by [checked_pairwise] and [checked_against_one] instead.
 impl DistanceMetric for CheckedPlanar {
     type Vertex = [f64; 3];
     type Error = Infallible;
