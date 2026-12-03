@@ -137,7 +137,7 @@ The checked kernels stay the same, but more calls go through them, so run the be
   - Go through the existing tests that use EPSG:3857, EPSG:3395, or other CRSes that are distorted
     with the default arguments, as these now raise.
 
-## Stage 5: `centroid`
+## Stage 5: `centroid` (done)
 
 - `geopolars/geopolars/geo/centroid.py`: `_centroid_refuse_unsupported_measuring` no longer returns early for `"planar"`,
   and raises `NotImplementedError` for a checked planar measurement too.

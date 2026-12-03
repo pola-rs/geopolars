@@ -70,11 +70,12 @@ def _centroid_refuse_unsupported_measuring(
     distortion: DistortionCheck | None,
 ) -> None:
     # A point is its own centroid, however it is measured.
-    if isinstance(geometry, PointType) or distance_method == "planar":
+    if isinstance(geometry, PointType):
         return
-    cannot = "measure geodesically"
     if distance_method == "geodesic":
         reason = '`distance_method="geodesic"` was asked for'
+        cannot = "measure geodesically"
+        instead = '`distance_method="planar"`'
     else:
         polygonal = isinstance(geometry, PolygonType | MultiPolygonType)
         measuring = "areas" if polygonal else "lengths"
@@ -89,16 +90,19 @@ def _centroid_refuse_unsupported_measuring(
                 f'`distance_method="{distance_method}"` measures {geometry!r} geodesically,'
                 f" as `{like}` would"
             )
+            cannot = "measure geodesically"
+            instead = '`distance_method="planar"`'
         else:
             reason = (
                 f"`distortion={distortion!r}` checks where the CRS of {geometry!r}"
                 f" distorts {measuring}"
             )
             cannot = "check that"
+            instead = "`distortion=None`"
     msg = (
         f"{reason}, but centroid cannot {cannot} yet;"
-        ' pass `distance_method="planar"`'
-        " to measure the coordinates as they are, or reproject the geometry first"
+        f" pass {instead} to measure the coordinates as they are,"
+        " or reproject the geometry first"
     )
     raise NotImplementedError(msg)
 
