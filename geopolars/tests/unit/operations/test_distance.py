@@ -325,7 +325,7 @@ def test_planar_checks_nothing_whatever_distortion_says(distortion: Distortion) 
 def test_checked_refuses_a_point_outside_the_region(
     against_one: bool, with_null: bool
 ) -> None:
-    """A null row is measured and checked too, but cannot fail.
+    """A null row cannot fail.
     Against one point, the far one is among the many."""
     near, far = _NEAR, _FAR
     a = [far, None] if with_null else [far]

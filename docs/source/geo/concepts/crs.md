@@ -62,36 +62,12 @@ A CRS is either *geographic* or *projected*.
 
 The difference matters when you measure distances between two points.
 Because the earth is (approximately) an ellipsoid,
-a degree east is generally not as long as a degree north.
-How long a degree east is depends on your latitude!
+the distance that a degree east spans up north is generally not the same as one near the equator.
+In addition, the distance that a degree north spans is also not necessarily the
+same as one that goes east!
 Because of this, measuring degrees as if they lie on a plane gives numbers that mean very little.
 If we want distances that we can use like metres, we have to measure them *geodesically*,
 along the ellipsoid.
-Although arguably much more useful, this method is also much more expensive.
-A **projected** CRS avoids this by giving its coordinates in a unit of length, such as metres.
-No flat map keeps every distance on the ellipsoid, though,
-so measuring on its plane is always somewhat off.
-
-Some projected CRSes, such as a UTM zone or a national grid,
-are designed to keep distances on their plane close to those on the ellipsoid,
-at least within the area they are meant for.
-By default (`distance_method="auto"`), a geometry in such a CRS is therefore measured on the plane,
-as that is much faster.
-While measuring, `distortion="error"` (also the default) checks that the coordinates lie
-where the CRS keeps distances within 0.5%, and raises an error for those that do not.
-`distortion="null"` makes those rows null instead.
-The check is against a rectangle on the plane, which often reaches a little beyond the area a CRS is meant for.
-It therefore catches data far outside that area, but data just past it usually passes.
-
-Other projected CRSes keep distances close in only a small part of the area they are meant for, or nowhere at all.
-Web Mercator (EPSG:3857), for one, stretches distances north-south by 0.67% even on the equator.
-`distance_method="auto"` measures such a CRS along the ellipsoid instead.
-Pass `distance_method="planar"` to measure on the plane anyway, without any check.
-
-`area` checks how much the CRS stretches areas instead,
-as a CRS that keeps distances doesn't necessarily keep areas.
-See `distance_method` and `distortion` under *Common arguments* in the API reference
-for exactly when each is used.
 
 For example, these are the *planar* (in degrees) and *geodesic* (in metres, on the ellipsoid) distances
 between Amsterdam and Utrecht:
@@ -107,10 +83,30 @@ Amsterdam and Utrecht are 34 kilometres apart, or 0.35 degrees planar.
 Doing the same for these two cities that are very far north shows that this ratio changes.
 TODO: Give an example comparing the distance in degrees and km somewhere very far up north.
 
+Although arguably much more useful in most cases, this method is also much more expensive.
+Fortunately, there is a solution that meets somewhere halfway:
+A **projected** CRS uses distances as its units directly rather than degrees,
+allowing you to measure distances by simply comparing coordinates.
+Mapping a ellipsoid to a plane incurs some distortion though,
+so measuring on its plane is always somewhat off.
+
 In some cases, the planar area is still useful.
 Measuring on the plane is also much cheaper than measuring along the ellipsoid.
 That is why operations like `area`, `length`,
 and `distance` allow you to choose which distance metric to use.
+`area` checks how much the CRS stretches areas instead,
+as a CRS that keeps distances doesn't necessarily keep areas.
+
+See `distance_method` and `distortion` under *Common arguments* in the API reference
+for details on how to specify which method is used where for distance and area calculation methods.
+
+Some projected CRSes, such as a UTM zone or a national grid,
+are designed to keep distances on their plane close to those on the ellipsoid,
+at least within the area they are meant for.
+Other projected CRSes keep distances close in only a small part of the area they are meant for,
+or nowhere at all.
+For one, Web Mercator (EPSG:3857), stretches distances north-south by 0.67% even on the equator!
+Be careful with the projection you choose if you want to calculate areas and distances with planar methods!
 
 ## Combining columns
 

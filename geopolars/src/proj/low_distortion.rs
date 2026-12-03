@@ -1,11 +1,11 @@
-//! Where a projected CRS measures closely enough on its plane,
-//! which decides whether `distance_method="auto"` measures on it,
-//! and where `distortion="error"` and `"null"` let a measurement on the plane through.
+//! Finds where a projected CRS measures closely enough on its plane.
+//! That decides whether `distance_method="auto"` measures on the plane at all,
+//! and where `distortion="error"` and `"null"` let a measurement there through.
 //!
 //! How far apart the points of a distance lie is not checked, see `distortion` on the Common arguments page.
-//! What that page says about it was tried on UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93,
-//! Swiss LV95, Gauss-Krüger, and Fiji.
-//! The worst is Fiji (EPSG:3460), where two points across the region measure 0.501% off.
+//! The claim there, that the two points furthest apart in the region still measure within about 0.5%,
+//! was tried on UTM 31N, NZTM, SWEREF99, BNG, RD New, EPSG:2263, Lambert-93, Swiss LV95, Gauss-Krüger, and Fiji.
+//! The worst is Fiji (EPSG:3460), at 0.501% off.
 
 use std::ffi::CString;
 use std::fmt;
@@ -25,8 +25,8 @@ use crate::cache::SharedCache;
 /// UTM zones stay below 0.1%, but wide conformal grids come close (SWEREF99 TM reaches 0.38%, NZTM 0.42%).
 pub const DISTORTION_TOLERANCE: f64 = 0.005;
 
-/// The share of the bounds of its area of use that a CRS must measure within [DISTORTION_TOLERANCE]
-/// for `distance_method="auto"` to measure on its plane, see [Region::Within].
+/// The share of the bounds of its area of use that a CRS with a [Region::Within] must measure within [DISTORTION_TOLERANCE]
+/// for `distance_method="auto"` to check it on its plane, rather than measure along the ellipsoid.
 /// CRSes made for measuring keep far more (NZTM, the lowest, 0.83 for areas),
 /// and the others far less (CONUS Albers, the highest, 0.30 for lengths).
 pub const MIN_ACCURATE_SHARE: f64 = 0.5;
@@ -291,7 +291,7 @@ mod tests {
 
     use super::*;
 
-    fn within_region_of(crs: &str, measuring: Measuring) -> [f64; 4] {
+    fn within_bounds_of(crs: &str, measuring: Measuring) -> [f64; 4] {
         match low_distortion_region(crs, measuring).unwrap() {
             Region::Within { region, .. } => region,
             other => panic!("{crs}: {other:?}"),
@@ -310,7 +310,6 @@ mod tests {
         for bound in [-xmin, -ymin, xmax, ymax] {
             assert!(bound >= 0.7 - 1e-9, "{bound}");
         }
-        // Every corner still stays within the disc.
         for (x, y) in [(xmin, ymin), (xmin, ymax), (xmax, ymin), (xmax, ymax)] {
             assert!(within_disc(x, y), "({x}, {y})");
         }
@@ -358,7 +357,7 @@ mod tests {
 
     #[test]
     fn a_utm_zone_keeps_lengths_in_all_of_its_area_of_use() {
-        let [xmin, ymin, xmax, ymax] = within_region_of("EPSG:32631", Measuring::Lengths);
+        let [xmin, ymin, xmax, ymax] = within_bounds_of("EPSG:32631", Measuring::Lengths);
 
         // From 0°E to 6°E, and from the equator to 84°N.
         assert!(xmin < 300_000.0 && xmax > 700_000.0, "{xmin}, {xmax}");
@@ -368,7 +367,7 @@ mod tests {
     #[test]
     fn mercator_keeps_lengths_only_near_the_equator() {
         // World Mercator, whose area of use runs from 80°S to 84°N.
-        let [xmin, ymin, xmax, ymax] = within_region_of("EPSG:3395", Measuring::Lengths);
+        let [xmin, ymin, xmax, ymax] = within_bounds_of("EPSG:3395", Measuring::Lengths);
 
         // The whole width of the world.
         assert!(

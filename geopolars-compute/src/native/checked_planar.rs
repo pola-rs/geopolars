@@ -157,7 +157,7 @@ pub struct OutsideRegion {
 }
 
 impl OutsideRegion {
-    /// Splits the [GeoComputeError::OutsideRegion] a row failed on off from the other errors of `measured`,
+    /// Separates the [GeoComputeError::OutsideRegion] a row failed on from the other errors of `measured`,
     /// so that the caller can say which region it lies outside.
     pub fn split_from<T>(
         measured: GeoComputeResult<T>,

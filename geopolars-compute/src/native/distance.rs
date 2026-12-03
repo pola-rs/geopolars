@@ -50,8 +50,9 @@ pub trait DistanceMetric: BaseMetric {
     fn vertex(&self, position: [f64; 3]) -> Result<Self::Vertex, Self::Error>;
     /// How long the segment `ab` is.
     fn segment<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64;
-    /// The distance between the points on every row of `a` and `b` at once, straight from their coordinates.
-    /// As it cannot fail a row, a metric whose [vertex](Self::vertex) can fail returns `None`,
+    /// The distance between the points on every row of `a` and `b` at once, straight from their coordinates,
+    /// which cannot fail a row.
+    /// A metric whose [vertex](Self::vertex) can fail therefore returns `None`,
     /// so that [pairwise] goes row by row instead.
     ///
     /// Only called where no point has to be skipped,

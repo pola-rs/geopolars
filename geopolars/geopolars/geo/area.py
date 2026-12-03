@@ -170,7 +170,7 @@ def area(
     There is one exception, with `early_coord_check="off"` and `"geodesic"`.
     PROJ can then take an infinite coordinate to a finite longitude/latitude,
     such as `y=-inf` in Web Mercator to the south pole, which gives a finite area.
-    `on_out_of_bounds` does not catch it, as it never counts an infinity as outside the bounds.
+    `on_out_of_bounds` does not catch it either.
     An empty point in a ring is a NaN coordinate too, so it gives NaN.
     Use `.fill_nan(None)` on the area to make these null instead,
     or `null_out_invalid_ogc` on the polygons before measuring them.

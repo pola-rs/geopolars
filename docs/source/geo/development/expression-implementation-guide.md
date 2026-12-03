@@ -137,5 +137,5 @@ This is useful for:
 - early exits (e.g. for counting coordinates,
   'return row count if counting points (native), or use my kernel x otherwise' ).
 - switching kernels based on geometry or metadata.
-  `area`, for one, picks a planar kernel, a planar kernel that checks every coordinate,
+  e.g. `area`, picks either a planar kernel, a planar kernel that checks every coordinate,
   or a geodesic kernel from the CRS (see `distance_method` under *Common arguments*).

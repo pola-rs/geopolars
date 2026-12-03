@@ -95,18 +95,14 @@ def distance(
     {distance_method_default}
 
     {distortion}
-    It does not check how far apart the two points lie.
-    On the plane, their distance is the straight line between them,
-    even where the geodesic strays from it, such as between two points on either side of the antimeridian.
 
     {crs_without_ellipsoid}
 
-    **Planar** measures straight from the coordinates.
-    For longitude/latitude, it therefore comes out in degrees,
+    **Planar** gives degrees for longitude/latitude,
     which are not the same length east-west as north-south.
     **Geodesic** takes the points to the longitude/latitude the CRS is defined on
-    (for a projected CRS, the one it projects from, without shifting the datum),
-    and measures along the geodesic between them on that CRS's own ellipsoid
+    (for a projected CRS, the one it projects from, without shifting the datum).
+    It then measures along the geodesic between them on that CRS's own ellipsoid
     (for EPSG:2263, in US survey feet).
     Points without a CRS have no ellipsoid, so `"geodesic"` refuses them.
 
@@ -114,18 +110,16 @@ def distance(
     Bring one onto the CRS of the other with `to_crs`, or declare a missing one with `set_crs`.
 
     When both points have a `z`, the difference in height counts too.
-    The distance is then `sqrt(d² + Δz²)`, with `d` the distance above.
-    With `"geodesic"`, `z` is taken to be in the same unit as the result,
-    and the geodesic is measured at the surface of the ellipsoid
+    The distance is then `sqrt(d^2 + dz^2)`, with `d` the distance above and `dz` the difference in height.
+    With `"geodesic"`, `z` is taken to be in the same unit as the result.
+    The geodesic itself is measured at the surface of the ellipsoid
     (a few parts per million short at aircraft heights).
-    If only one of the points has a `z`, there is no height difference to count,
-    and they are measured as if neither had one.
+    A `z` on only one of the points is ignored, as there is no height difference to count.
     `m` is always ignored.
 
     An empty point gives a NaN distance.
-    Measured on the plane, a point with an infinite `x` or `y` gives an infinite or NaN one,
-    as `distortion` never counts an infinite value as outside the region.
-    It still checks the other value of the point.
+    Measured on the plane, a point with an infinite `x` or `y` gives an infinite or NaN distance,
+    which `distortion` does not catch.
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its points to longitude/latitude.

@@ -562,7 +562,7 @@ def test_checked_measures_a_line_along_its_edges_on_the_plane() -> None:
     assert _lengths(df) == _lengths(df, "planar") == [38_000_000.0]
 
 
-# 2000 km east of the central meridian of UTM zone 31N, far outside its area of use.
+# From the central meridian of UTM zone 31N to 2000 km east of it, far outside its area of use.
 _OUTSIDE_UTM_31N = [[(500_000.0, 5_000_000.0), (2_500_000.0, 5_000_000.0)]]
 
 
