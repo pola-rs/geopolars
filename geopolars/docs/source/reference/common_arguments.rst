@@ -194,6 +194,7 @@ Two points on the equator near either end of that band both pass the check,
 although the shortest way between them runs the other way round the world,
 so the planar distance is about 40,000 km instead of a few hundred.
 
+
 For some CRSes, no region where the distortion is acceptable can be found.
 With the check enabled, these raise an error while the plan is built:
 
@@ -216,6 +217,12 @@ and neither does an empty point (see `Bounds <https://github.com/pola-rs/geopola
 This argument has no effect with `"geodesic"`, nor on a geometry without a CRS,
 nor on a geographic CRS that is explicitly measured with `"planar"` (giving distance in degrees).
 A `DistortionCheck` passed in these cases is ignored.
+
+Limitation: As the region is a single rectangle, the check does not support polar CRSes (yet),
+such as NSIDC Sea Ice Polar Stereographic North (EPSG:3413) or Antarctic Polar Stereographic (EPSG:3031).
+Their plane is accurate in a ring around the pole, of which a rectangle only covers a strip on one side.
+Coordinates elsewhere on that ring then fail the check, even on the parallel where the scale is exact.
+For such a CRS, pass `distortion=None`, or measure with `distance_method="geodesic"`.
 
 .. _arg-allow_geographic:
 
