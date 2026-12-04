@@ -33,22 +33,30 @@ impl Context {
         crs: &Object<'_>,
         name: &str,
     ) -> PolarsResult<Option<[f64; 4]>> {
-        if let Some(area) = self.own_area_of_use_degrees(crs) {
+        // The whole CRS goes before its horizontal part, also for its code,
+        // so that it gets the same area whether it is written with its area of use or only with its code.
+        // EPSG:7405 (British National Grid + ODN height) only covers Great Britain onshore,
+        // while its horizontal part EPSG:27700 also covers the sea around it.
+        if let Some(area) = self.own_or_database_area_of_use_degrees(crs) {
             return Ok(Some(area));
         }
         let horizontal = self.horizontal(crs, name)?;
         if let Horizontal::Part(part) = &horizontal {
-            if let Some(area) = self.own_area_of_use_degrees(part) {
+            if let Some(area) = self.own_or_database_area_of_use_degrees(part) {
                 return Ok(Some(area));
             }
         }
+        self.area_of_use_degrees_identified(horizontal.crs(), name)
+    }
+
+    /// # Safety
+    /// `crs` must be a CRS created in this context.
+    unsafe fn own_or_database_area_of_use_degrees(&self, crs: &Object<'_>) -> Option<[f64; 4]> {
         // The code the CRS carries goes before identifying it,
         // as PROJ cannot always identify a CRS by its definition alone:
         // it gives GDAL's WKT1 of EPSG:3035 a confidence of only 25, although that WKT says `AUTHORITY["EPSG","3035"]`.
-        if let Some(area) = self.database_area_of_use_degrees(horizontal.crs()) {
-            return Ok(Some(area));
-        }
-        self.area_of_use_degrees_identified(horizontal.crs(), name)
+        self.own_area_of_use_degrees(crs)
+            .or_else(|| self.database_area_of_use_degrees(crs))
     }
 
     /// The area of use of the database CRS that PROJ identifies `crs` as,

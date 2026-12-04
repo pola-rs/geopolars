@@ -20,7 +20,11 @@ from geopolars.datatypes import (
     PointXY,
     PolygonXY,
 )
-from tests.unit.conftest import BNG_WKT1_TOWGS84, LAEA_EUROPE_WKT1_GDAL
+from tests.unit.conftest import (
+    BNG_ODN_WKT1_TOWGS84,
+    BNG_WKT1_TOWGS84,
+    LAEA_EUROPE_WKT1_GDAL,
+)
 
 WGS84 = "EPSG:4326"
 UTM31N = "EPSG:32631"
@@ -244,6 +248,19 @@ def test_a_compound_crs_takes_the_area_of_use_of_its_horizontal_part() -> None:
     assert out == [points[0], _EMPTY]
 
 
+@pytest.mark.parametrize(
+    "crs", ["EPSG:7405", BNG_ODN_WKT1_TOWGS84], ids=["with-area", "with-code"]
+)
+def test_a_compound_crs_goes_before_its_horizontal_part(crs: str) -> None:
+    """EPSG:7405 only covers Great Britain onshore,
+    while its horizontal part EPSG:27700 also covers the sea west of it, as at 8.5°W 55°N."""
+    points = _line((400_000, 300_000), (-15_000, 590_000))
+
+    out = _fix(PointXY(crs=crs), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
 def test_a_crs_without_an_area_of_use_takes_the_one_it_is_identified_as() -> None:
     """PROJ identifies this UTM zone 31N as EPSG:32631, which runs from 0°E to 6°E."""
     points = _line((500_000, 5_000_000), (2_000_000, 5_000_000))
@@ -337,7 +354,7 @@ BENELUX_WGS84_EGM96_WKT2 = (
 )
 
 
-def test_a_compound_crs_takes_the_own_area_of_use_of_its_horizontal_part() -> None:
+def test_the_own_area_of_use_of_a_horizontal_part_goes_before_identifying_it() -> None:
     """PROJ would identify the horizontal part as EPSG:4326, which covers the world."""
     points = _line((5, 52), (-100, 40))
 

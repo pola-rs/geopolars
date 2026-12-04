@@ -115,10 +115,11 @@ def fix_out_of_bounds(
       In a geographic CRS, an area of use that crosses the antimeridian only bounds the latitude.
       Data just past the area of use is common and often fine,
       so the default `action="drop"` may remove more than you want.
-      A compound CRS without an area of use takes the one of its horizontal part,
-      as does a CRS with a shift to WGS 84 (a `TOWGS84` in WKT1).
       A CRS can also be written without one, as in WKT1, a PROJ string, or PROJJSON without `usages`.
       It then takes the area of use of the database CRS whose code it carries.
+      Without either, a compound CRS takes the area of use of its horizontal part, found the same way.
+      The same goes for a CRS with a shift to WGS 84
+      (a `TOWGS84` in WKT1), from the same CRS without the shift.
       Without a code the database knows, it takes that of the database CRS PROJ finds equivalent to it.
       If PROJ finds several equally close whose areas of use differ, it raises:
       declare the CRS by the code it is meant as instead (see `set_crs`).
