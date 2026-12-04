@@ -2,8 +2,8 @@
 //! the longitude/latitude CRS behind it and its ellipsoid, its bounds, and whether it is equal-area.
 //! It also says where a CRS is meant to be used ([area_of_use]).
 //!
-//! The `proj` crate only exposes transformations.
-//! So we need to interface directly through `proj-sys`.
+//! The `proj` crate only exposes transformations,
+//! so we interface directly through `proj-sys`.
 
 mod area_of_use;
 
