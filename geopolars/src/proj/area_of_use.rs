@@ -14,10 +14,13 @@ use proj_sys::{
 use super::{Context, Horizontal, Object};
 
 /// The minimum confidence (out of 100) at which a CRS without an area of use
-/// takes the one of the database CRS that PROJ identifies it as.
-/// 70 is the lowest PROJ gives two equivalent CRSs, when only their names differ
+/// takes the one of a database CRS that PROJ finds similar to it.
+/// PROJ gives 100 when their definitions and names match, 90 when the names are only alike,
+/// and 70 when the names differ, as they always do for a PROJ string, which has none
 /// (`+proj=utm +zone=31 +datum=WGS84` and EPSG:32631).
-/// Below it, PROJ does not find them equivalent: a bare `+proj=tmerc +lon_0=6` matches EPSG:2311 at only 25.
+/// A definition whose datum has no name can match on its ellipsoid alone,
+/// so 70 does not mean the two are equivalent.
+/// Below 70, only the names are alike: a bare `+proj=tmerc +lon_0=6` matches EPSG:2311 at only 25.
 const MIN_IDENTIFY_CONFIDENCE: c_int = 70;
 
 impl Context {
@@ -59,9 +62,9 @@ impl Context {
             .or_else(|| self.database_area_of_use_degrees(crs))
     }
 
-    /// The area of use of the database CRS that PROJ identifies `crs` as,
-    /// `None` if PROJ is not confident enough of any.
-    /// Fails if PROJ finds several equally close, whose areas of use differ.
+    /// The area of use of the database CRS that PROJ finds most similar to `crs`,
+    /// `None` if PROJ finds none similar enough.
+    /// Fails if several are equally similar, and their areas of use differ.
     ///
     /// # Safety
     /// `crs` must be a CRS created in this context.
@@ -105,8 +108,8 @@ impl Context {
         let Some(&(_, area)) = areas.first() else {
             return Ok(None);
         };
-        // PROJ often finds several equally close, each with their own area of use.
-        // A PROJ string of PNG94 zone 55, for one, is as close to EPSG:5551 (Papua New Guinea)
+        // PROJ often finds several equally similar, each with their own area of use.
+        // A PROJ string of PNG94 zone 55, for one, is as similar to EPSG:5551 (Papua New Guinea)
         // as to EPSG:7855 (Australia).
         // Picking either would silently bound the data by the wrong area, so that is up to the user.
         if areas.iter().all(|&(_, other)| other == area) {
@@ -114,7 +117,7 @@ impl Context {
         }
         let codes: Vec<&str> = areas.iter().map(|(code, _)| code.as_str()).collect();
         polars_bail!(
-            ComputeError: "PROJ finds the CRS {name} equally close to {}, whose areas of use differ; \
+            ComputeError: "PROJ finds the CRS {name} equally similar to {}, whose areas of use differ; \
             declare it by the code it is meant as, with `set_crs(..., force=True)`",
             codes.join(", ")
         )

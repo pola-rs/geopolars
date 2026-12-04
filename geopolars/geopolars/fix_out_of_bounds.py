@@ -120,8 +120,11 @@ def fix_out_of_bounds(
       Without either, a compound CRS takes the area of use of its horizontal part, found the same way.
       The same goes for a CRS with a shift to WGS 84
       (a `TOWGS84` in WKT1), from the same CRS without the shift.
-      Without a code the database knows, it takes that of the database CRS PROJ finds equivalent to it.
-      If PROJ finds several equally close whose areas of use differ, it raises:
+      Without a code the database knows, PROJ looks for the database CRSs most similar to it.
+      A PROJ string, for one, has no name, so it can only match on its definition,
+      which may not even name its datum.
+      If there is only one such CRS, it takes its area of use.
+      If several are equally similar, they have to share one area of use, or it raises:
       declare the CRS by the code it is meant as instead (see `set_crs`).
       It also raises if none of these gives an area of use.
     - `"area_of_use_wrapped_longitude"`: as `"area_of_use"`, with longitude as in `"crs_wrapped_longitude"`.
