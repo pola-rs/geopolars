@@ -15,6 +15,20 @@ The ones you'll find yourself needing most:
 - `make docs-guide-serve`: the guides on http://localhost:8000.
 - `make docs`: both.
 
+## Building against an unreleased Polars
+
+GeoPolars builds against a Polars release, which `make install` installs from PyPI.
+To try Polars features that are not released yet, build against your own fork or commit instead:
+
+1. Point every entry under `[patch.crates-io]` in `Cargo.toml` at your fork, with the full commit hash as `rev`.
+2. Uncomment the two `.polars` sources in the root `pyproject.toml`.
+   If your commit has another version than the `polars` pin there, relax the pin.
+3. Run `uv lock` and `make install`.
+   This checks out the commit into `.polars`, and builds Python polars from it as well.
+
+Switch back to the release before you open a PR,
+by running `git checkout Cargo.toml Cargo.lock pyproject.toml uv.lock` and `make install`.
+
 ## Developer documentation
 
 These describe the design and the architecture of GeoPolars.

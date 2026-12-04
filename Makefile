@@ -3,11 +3,14 @@ SHELL=/bin/bash
 .PHONY: help install install-release wheel docs docs-api docs-api-build docs-guide docs-guide-build docs-guide-serve docs-guide-stage polars-src test test-all test-rust test-python test-python-all clean
 
 # The polars commit we build against. Cargo.toml is the source of truth;
-# this checks out the same commit for uv to build Python polars from.
+# this checks out the same commit, for the docs config,
+# and for uv to build Python polars from when pyproject.toml takes it from .polars.
 POLARS_GIT := $(shell sed -n 's/^polars = .*git = "\([^"]*\)".*/\1/p' Cargo.toml)
 POLARS_REV := $(shell sed -n 's/^polars = .*rev = "\([0-9a-f]*\)".*/\1/p' Cargo.toml)
 POLARS_DIR := .polars
 POLARS_STAMP := $(POLARS_DIR)/.rev-$(POLARS_REV)
+# Only check out polars before a sync if uv builds it from there.
+POLARS_FOR_UV := $(if $(shell grep -s '^polars = { path = "$(POLARS_DIR)/' pyproject.toml),polars-src)
 
 # uv only notices a path source changed if its pyproject.toml did,
 # so after a new checkout force it to rebuild polars.
@@ -27,11 +30,11 @@ UV_SYNC = if [ -e $(POLARS_DIR)/.reinstall ]; then \
 # A fresh venv has no maturin yet to build with, so that first build stays isolated.
 install: UV_SYNC_ARGS = --reinstall-package polars-geo \
 	$(if $(wildcard .venv/bin/maturin),--no-build-isolation-package polars-geo)
-install: polars-src
+install: $(POLARS_FOR_UV)
 	export MATURIN_PEP517_ARGS="--profile dev"; $(UV_SYNC)
 
 ## Sync the venv, building the plugin optimized.
-install-release: polars-src
+install-release: $(POLARS_FOR_UV)
 	$(UV_SYNC)
 
 WHEEL_SRC := target/wheel-src
@@ -118,7 +121,7 @@ docs-guide-stage: polars-src
 polars-src: $(POLARS_STAMP)
 
 # The wheel needs maturin from the venv, but not an up-to-date plugin.
-.venv/bin/maturin: | polars-src
+.venv/bin/maturin: | $(POLARS_FOR_UV)
 	$(UV_SYNC)
 
 # Fetches only the one commit, not the whole polars history.

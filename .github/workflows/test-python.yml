@@ -50,7 +50,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y sqlite3 libsqlite3-dev
 
-      # Takes polars from PyPI, rather than building it from the pinned commit as `make install` does.
+      # Takes the latest polars from PyPI, rather than the release pinned in pyproject.toml.
       - name: Install Python dependencies
         run: |
           uv pip install --group dev polars pyarrow shapely
