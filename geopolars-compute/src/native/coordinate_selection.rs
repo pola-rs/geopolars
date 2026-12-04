@@ -123,13 +123,8 @@ fn bitmap_from_fn(
     Bitmap::from_u8_vec(bytes, len)
 }
 
-/// If `CHECK_NON_FINITE=true`, the coordinates are checked by [CoordinateSelection::non_finite].
-/// If `CHECK_BOUNDS=true`, the coordinates are checked by [CoordinateSelection::bounds].
-/// If `Z=true`, the z values are read too.
-/// If `M=true`, the m values are read too.
-///
-/// The rules take values rather than [ValidCoords].
-/// The pass then has no branches within a run of 64 coordinates, and compiles to SIMD.
+/// Marks the selected coordinates as [selected_coords] does, with each check as a const flag.
+/// `filter` is only read with `CHECK_NON_FINITE=true`, and `bounds` with `CHECK_BOUNDS=true`.
 fn selected_coords_with<
     const CHECK_NON_FINITE: bool,
     const CHECK_BOUNDS: bool,
@@ -159,6 +154,8 @@ fn selected_coords_with<
         include_z,
         include_m,
     } = filter;
+    // The rules below take values rather than `ValidCoords`,
+    // so that the pass has no branches within a run of 64 coordinates, and compiles to SIMD.
     let z_of = |i: usize| Z.then(|| z[i]);
     let m_of = |i: usize| M.then(|| m[i]);
     let is_non_finite = |i: usize| {
