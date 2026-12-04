@@ -16,7 +16,7 @@ from geopolars._docs import doc
 from geopolars._typing import DistanceMethod
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import PointType
-from geopolars.geo._dispatch import on_geometry_pair
+from geopolars.geo._dispatch import ensure_same_crs, on_geometry_pair
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
@@ -52,16 +52,15 @@ def _distance(
         )
         raise TypeError(msg)
 
-    # Asking one side is enough, as the kernel refuses points that do not share a CRS.
-    crs_side = a_dtype if a_dtype._declares_crs() else b_dtype
+    # Before resolving the method, which would otherwise only look at the CRS of `a`.
+    ensure_same_crs(a_dtype, b_dtype, described_as="points")
     if distance_method == "auto":
-        distance_method = _auto_distance_method(crs_side)
-    elif distance_method == "geodesic" and not crs_side._declares_crs():
+        distance_method = _auto_distance_method(a_dtype)
+    elif distance_method == "geodesic" and not a_dtype._declares_crs():
         msg = "a geodesic distance needs a CRS to measure on, but neither point declares one"
         raise TypeError(msg)
 
-    # Whether both declare the same CRS, and whether PROJ can use it,
-    # is for the kernel to check while resolving the schema.
+    # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
     # The kernel counts the height itself, when both points carry one.
     return register_plugin_function(
         plugin_path=LIB,
