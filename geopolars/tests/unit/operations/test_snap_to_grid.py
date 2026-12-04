@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal, assert_series_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import PointXY
 from tests.unit.conftest import XY, XYM, XYZ, XYZM, Dimension, coordinates
 
@@ -165,7 +164,7 @@ def test_the_namespace_forwards() -> None:
 
     assert_frame_equal(
         df.select(
-            gpl.col("point").geo.snap_to_grid(
+            geo.col("point").geo.snap_to_grid(
                 (0.5, 2.0, 3.0), (0.1, 0.2, 0.3), mode="to_zero"
             )
         ),

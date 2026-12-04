@@ -9,8 +9,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal, assert_series_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import LineStringXY, PolygonXY
 from tests.unit.conftest import DIMENSIONS, XY, XYM, XYZ, XYZM, Dimension
 
@@ -178,7 +177,7 @@ def test_the_namespace_matches_the_function(
     op: Op, z: bool | None, m: bool | None, line_coords: pl.DataFrame
 ) -> None:
     df = XYZ.lines(line_coords)
-    method = getattr(gpl.col("line").geo, op.__name__)
+    method = getattr(geo.col("line").geo, op.__name__)
 
     assert_frame_equal(df.select(method()), df.select(op("line")))
 

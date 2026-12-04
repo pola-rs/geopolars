@@ -1,4 +1,4 @@
-"""Building `geoarrow.polygon` columns with the `geopolars.geo.polygons_from_*` constructors."""
+"""Building `geoarrow.polygon` columns with the `geopolars.polygons_from_*` constructors."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     MultiLineStringXY,
     MultiPointXY,

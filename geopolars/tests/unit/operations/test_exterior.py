@@ -5,7 +5,7 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import LineStringXY, MultiPolygonXY
 from tests.unit.conftest import XY, Dimension
 

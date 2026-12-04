@@ -3,14 +3,13 @@ from pathlib import Path
 
 import polars as pl
 
-import geopolars as gpl
+import geopolars as geo
 from geopolars import (
     LineStringXY,
     LineStringXYM,
     LineStringXYZ,
     LineStringXYZM,
     PolygonXY,
-    geo,
 )
 from geopolars.datatypes import LineStringType, PointType
 
@@ -84,7 +83,7 @@ except pl.exceptions.ComputeError as e:
 print()
 
 print("A linestring is not a point, whatever its dimension.")
-print("  LineStringXY() == PointXY() ->", LineStringXY() == gpl.PointXY(), "\n")
+print("  LineStringXY() == PointXY() ->", LineStringXY() == geo.PointXY(), "\n")
 
 print("The offsets are what the extra nesting buys: 5 vertices, 2 routes.")
 print(lines.select("route", n=pl.col("xy").ext.storage().list.len()), "\n")
@@ -93,10 +92,10 @@ print("Translating moves every vertex and leaves the routes as they were.")
 moved = lines.select(
     "route",
     *[
-        gpl.col(name).geo.translate((1.0, -1.0, 10.0)).alias(name)
+        geo.col(name).geo.translate((1.0, -1.0, 10.0)).alias(name)
         # dz only applies where there is a z to shift.
         if name in ("xyz", "xyzm")
-        else gpl.col(name).geo.translate((1.0, -1.0)).alias(name)
+        else geo.col(name).geo.translate((1.0, -1.0)).alias(name)
         for name in ("xy", "xyz", "xym", "xyzm")
     ],
 )
@@ -170,7 +169,7 @@ for storage in (
 print("\nMetadata comes along when points are converted into linestrings,")
 print("which is what the spec asks for `edges`.")
 spherical = PointType.ext_from_params(
-    "geoarrow.point", gpl.PointXY().ext_storage(), '{"edges":"spherical"}'
+    "geoarrow.point", geo.PointXY().ext_storage(), '{"edges":"spherical"}'
 )
 carried = (
     df.select(vertex=pl.struct(x=pl.col("lon"), y=pl.col("lat")).ext.to(spherical))

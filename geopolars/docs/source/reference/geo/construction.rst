@@ -2,7 +2,7 @@
 Construction
 ============
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 Points
 ~~~~~~

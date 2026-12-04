@@ -5,8 +5,7 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     LineStringXY,
     MultiLineStringXY,
@@ -206,7 +205,7 @@ def test_a_sliced_polygon_column() -> None:
 def test_the_namespace_forwards() -> None:
     storage = pl.Series("polygon", [[_CCW, _HOLE_CCW]], dtype=_XY_RINGS)
     df = pl.DataFrame(storage.ext.to(PolygonXY()))
-    namespace = gpl.col("polygon").geo
+    namespace = geo.col("polygon").geo
 
     out = df.select(
         namespace.is_ccw().alias("default"),

@@ -1,7 +1,8 @@
 # --8<-- [start:df]
 import polars as pl
 
-from geopolars import PolygonXY, geo
+import geopolars as geo
+from geopolars import PolygonXY
 
 df = pl.DataFrame({"parcel": ["POLYGON ((0 0, 1 0, 1 1, 0 1, 0 0))"]}).with_columns(
     parcel=geo.from_wkt("parcel", PolygonXY, crs="EPSG:28992")

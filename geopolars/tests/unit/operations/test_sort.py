@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import polars as pl
 
-from geopolars import geo
+import geopolars as geo
 from tests.unit.conftest import Dimension
 
 

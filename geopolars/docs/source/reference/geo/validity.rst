@@ -2,7 +2,7 @@
 Validity and repair
 ===================
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 Validity
 ~~~~~~~~

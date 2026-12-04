@@ -6,8 +6,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     BoxXY,
     BoxXYZM,
@@ -116,6 +115,6 @@ def test_namespace_matches_the_functional_api() -> None:
     df = _geometries([_POLYGONS[0], None], PolygonXYZM)
 
     assert_frame_equal(
-        df.select(gpl.col("g").geo.total_bounds(ignore_nulls=True)),
+        df.select(geo.col("g").geo.total_bounds(ignore_nulls=True)),
         df.select(geo.total_bounds("g", ignore_nulls=True)),
     )

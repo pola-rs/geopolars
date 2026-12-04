@@ -2,7 +2,7 @@
 WKB and WKT
 ===========
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 .. autosummary::
     :toctree: api/

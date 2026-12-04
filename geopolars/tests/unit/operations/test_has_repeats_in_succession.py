@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,
@@ -258,6 +257,6 @@ def test_namespace_matches_the_functional_api() -> None:
     df = _frame(LineStringXY(), _REPEATED, _SQUARE)
 
     assert_frame_equal(
-        df.select(gpl.col("g").geo.has_repeats_in_succession(abs_tol=1.0)),
+        df.select(geo.col("g").geo.has_repeats_in_succession(abs_tol=1.0)),
         df.select(geo.has_repeats_in_succession("g", abs_tol=1.0)),
     )

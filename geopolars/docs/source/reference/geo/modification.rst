@@ -2,7 +2,7 @@
 Modification
 ============
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 Dimension
 ~~~~~~~~~

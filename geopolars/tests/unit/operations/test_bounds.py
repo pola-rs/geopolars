@@ -6,8 +6,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import BoxType, BoxXY, PolygonXY
 from tests.unit.conftest import XY, Dimension
 
@@ -228,7 +227,7 @@ def test_namespace_matches_the_functional_api() -> None:
     df = pl.DataFrame({"x": [1.0], "y": [2.0]}).select(geo.point("x", "y").alias("p"))
 
     assert_frame_equal(
-        df.select(gpl.col("p").geo.bounds(margin_x=1.0, margin_y=2.0)),
+        df.select(geo.col("p").geo.bounds(margin_x=1.0, margin_y=2.0)),
         df.select(geo.bounds("p", margin_x=1.0, margin_y=2.0)),
     )
 

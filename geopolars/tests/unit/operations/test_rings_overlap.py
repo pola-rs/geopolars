@@ -9,8 +9,7 @@ import pytest
 import shapely
 from polars.exceptions import ComputeError
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import LineStringXY, LineStringXYZ
 from tests.unit.conftest import XY, Dimension
 
@@ -293,8 +292,8 @@ def test_the_namespace_forwards() -> None:
     df = pl.DataFrame([_rings("a", [_square(0, 0)]), _rings("b", [_square(1, 0)])])
 
     out = df.select(
-        gpl.col("a").geo.rings_overlap("b"),
-        gpl.col("a").geo.rings_overlap("b", include_touching=True).alias("touching"),
+        geo.col("a").geo.rings_overlap("b"),
+        geo.col("a").geo.rings_overlap("b", include_touching=True).alias("touching"),
     )
 
     assert out.row(0) == (False, True)

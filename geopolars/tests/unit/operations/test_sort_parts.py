@@ -11,8 +11,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal, assert_series_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     LineStringType,
     LineStringXY,
@@ -240,7 +239,7 @@ def test_z_is_compared_before_m() -> None:
 def test_the_crs_is_carried_over() -> None:
     df = _column(MultiPointXY(crs="EPSG:28992"), _vertices((1, 0), (0, 0)))
 
-    out = df.select(gpl.col("geometry").geo.sort_parts())
+    out = df.select(geo.col("geometry").geo.sort_parts())
 
     assert out.schema == df.schema
 
@@ -565,7 +564,7 @@ def test_an_unknown_rings_mode_is_refused() -> None:
 def test_the_namespace_passes_on_rotating_rings() -> None:
     df = _column(LineStringXY(crs="EPSG:28992"), _ring((1, 0), (1, 1), (0, 0)))
 
-    out = df.select(gpl.col("geometry").geo.sort_parts(rings="rotate"))
+    out = df.select(geo.col("geometry").geo.sort_parts(rings="rotate"))
 
     assert out.schema == df.schema
     assert out.to_series().ext.storage().to_list() == [_ring((0, 0), (1, 0), (1, 1))]

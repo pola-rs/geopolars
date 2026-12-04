@@ -5,8 +5,7 @@ from __future__ import annotations
 import polars as pl
 import pytest
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     LineStringXY,
     LineStringXYM,
@@ -163,7 +162,7 @@ def test_the_namespace_forwards() -> None:
     storage = pl.Series("line", [_TRIANGLE], dtype=_XY_VERTICES)
     df = pl.DataFrame(storage.ext.to(LineStringXY()))
 
-    assert df.select(gpl.col("line").geo.is_ring())["line"].to_list() == [True]
+    assert df.select(geo.col("line").geo.is_ring())["line"].to_list() == [True]
 
 
 @pytest.mark.parametrize("geometry", ["point", "polygon"])

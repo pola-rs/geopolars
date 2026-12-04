@@ -2,7 +2,7 @@
 Geometric operations
 ====================
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 Constructive
 ~~~~~~~~~~~~

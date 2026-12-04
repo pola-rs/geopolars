@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_series_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringType,
@@ -209,7 +208,7 @@ def test_the_namespace_matches_the_function(
 
     assert_series_equal(
         df.select(
-            gpl.col("polygon").geo.count_coordinates(include_empty=include_empty)
+            geo.col("polygon").geo.count_coordinates(include_empty=include_empty)
         ).to_series(),
         df.select(
             geo.count_coordinates("polygon", include_empty=include_empty)

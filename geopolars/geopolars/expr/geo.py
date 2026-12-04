@@ -6,14 +6,14 @@ from typing import TYPE_CHECKING, Literal
 
 import polars as pl
 
-from geopolars.geo import (
+from geopolars import (
     affine,
     coordinates,
     force_dimension,
     wkb,
     wkt,
 )
-from geopolars.geo.construct import linestring, point, polygon
+from geopolars.construct import linestring, point, polygon
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -32,17 +32,17 @@ if TYPE_CHECKING:
         PromoteToMulti,
         ShortLines,
     )
+    from geopolars.centroid import CentroidAnchor, CentroidWeighing
+    from geopolars.close_rings import CloseRings
     from geopolars.datatypes import GeoArrowType
-    from geopolars.geo.centroid import CentroidAnchor, CentroidWeighing
-    from geopolars.geo.close_rings import CloseRings
-    from geopolars.geo.filter_coordinates import NonFiniteAction
-    from geopolars.geo.fix_out_of_bounds import (
+    from geopolars.filter_coordinates import NonFiniteAction
+    from geopolars.fix_out_of_bounds import (
         CrsBounds,
         OutOfBounds,
         OutOfBoundsAction,
     )
-    from geopolars.geo.intersection import Keep
-    from geopolars.geo.snap_to_grid import RoundMode
+    from geopolars.intersection import Keep
+    from geopolars.snap_to_grid import RoundMode
 
 
 @pl.api.register_expr_namespace("geo")
@@ -251,17 +251,17 @@ class ExprGeoNameSpace:
         *,
         mode: RoundMode = "half_to_even",
     ) -> pl.Expr:
-        from geopolars.geo.snap_to_grid import snap_to_grid
+        from geopolars.snap_to_grid import snap_to_grid
 
         return snap_to_grid(self._expr, spacing, origin=origin, mode=mode)
 
     def set_crs(self, crs: str, *, force: bool = False) -> pl.Expr:
-        from geopolars.geo.crs import set_crs
+        from geopolars.crs import set_crs
 
         return set_crs(self._expr, crs, force=force)
 
     def crs_to_projjson(self) -> pl.Expr:
-        from geopolars.geo.crs import crs_to_projjson
+        from geopolars.crs import crs_to_projjson
 
         return crs_to_projjson(self._expr)
 
@@ -272,7 +272,7 @@ class ExprGeoNameSpace:
         allow_projection_with_unscaled_z: bool = False,
         assume_z_in_target_crs: bool = False,
     ) -> pl.Expr:
-        from geopolars.geo.crs import to_crs
+        from geopolars.crs import to_crs
 
         return to_crs(
             self._expr,
@@ -282,12 +282,12 @@ class ExprGeoNameSpace:
         )
 
     def is_geographic(self, *, ignore_errors: bool = False) -> pl.Expr:
-        from geopolars.geo.crs import is_geographic
+        from geopolars.crs import is_geographic
 
         return is_geographic(self._expr, ignore_errors=ignore_errors)
 
     def mean_coordinate(self) -> pl.Expr:
-        from geopolars.geo.mean_coordinate import mean_coordinate
+        from geopolars.mean_coordinate import mean_coordinate
 
         return mean_coordinate(self._expr)
 
@@ -299,7 +299,7 @@ class ExprGeoNameSpace:
         distance_method: DistanceMethod = "planar",
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
-        from geopolars.geo.centroid import centroid
+        from geopolars.centroid import centroid
 
         return centroid(
             self._expr,
@@ -310,17 +310,17 @@ class ExprGeoNameSpace:
         )
 
     def exterior(self) -> pl.Expr:
-        from geopolars.geo.exterior import exterior
+        from geopolars.exterior import exterior
 
         return exterior(self._expr)
 
     def interior(self) -> pl.Expr:
-        from geopolars.geo.interior import interior
+        from geopolars.interior import interior
 
         return interior(self._expr)
 
     def reverse(self, *, reverse_holes: bool = False, nested: bool = True) -> pl.Expr:
-        from geopolars.geo.reverse import reverse
+        from geopolars.reverse import reverse
 
         return reverse(self._expr, reverse_holes=reverse_holes, nested=nested)
 
@@ -332,7 +332,7 @@ class ExprGeoNameSpace:
         new_holes: NewHoles = "opposite",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.convex_hull import convex_hull
+        from geopolars.convex_hull import convex_hull
 
         return convex_hull(
             self._expr,
@@ -357,7 +357,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.buffer import buffer
+        from geopolars.buffer import buffer
 
         return buffer(
             self._expr,
@@ -385,7 +385,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.offset_curve import offset_curve
+        from geopolars.offset_curve import offset_curve
 
         return offset_curve(
             self._expr,
@@ -406,7 +406,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.line_interpolate_point import line_interpolate_point
+        from geopolars.line_interpolate_point import line_interpolate_point
 
         return line_interpolate_point(
             self._expr,
@@ -424,7 +424,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.simplify import simplify
+        from geopolars.simplify import simplify
 
         return simplify(
             self._expr,
@@ -435,7 +435,7 @@ class ExprGeoNameSpace:
         )
 
     def boundary(self) -> pl.Expr:
-        from geopolars.geo.boundary import boundary
+        from geopolars.boundary import boundary
 
         return boundary(self._expr)
 
@@ -449,7 +449,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         new_ring_orientation: NewRingOrientation = "keep",
     ) -> pl.Expr:
-        from geopolars.geo.add_holes import add_holes
+        from geopolars.add_holes import add_holes
 
         return add_holes(
             self._expr,
@@ -468,7 +468,7 @@ class ExprGeoNameSpace:
         null_parts: NullParts = "null",
         empty_parts: Literal["keep", "drop"] = "keep",
     ) -> pl.Expr:
-        from geopolars.geo.add_parts import add_parts
+        from geopolars.add_parts import add_parts
 
         return add_parts(
             self._expr,
@@ -478,7 +478,7 @@ class ExprGeoNameSpace:
         )
 
     def parts(self) -> pl.Expr:
-        from geopolars.geo.parts import parts
+        from geopolars.parts import parts
 
         return parts(self._expr)
 
@@ -489,7 +489,7 @@ class ExprGeoNameSpace:
         rings: Literal["keep", "rotate"] = "keep",
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
-        from geopolars.geo.sort_parts import sort_parts
+        from geopolars.sort_parts import sort_parts
 
         return sort_parts(
             self._expr,
@@ -508,7 +508,7 @@ class ExprGeoNameSpace:
         include_z: bool = True,
         include_m: bool = True,
     ) -> pl.Expr:
-        from geopolars.geo.join_line_strings import join_line_strings
+        from geopolars.join_line_strings import join_line_strings
 
         return join_line_strings(
             self._expr,
@@ -521,12 +521,12 @@ class ExprGeoNameSpace:
         )
 
     def is_ring(self) -> pl.Expr:
-        from geopolars.geo.is_ring import is_ring
+        from geopolars.is_ring import is_ring
 
         return is_ring(self._expr)
 
     def is_simple(self) -> pl.Expr:
-        from geopolars.geo.is_simple import is_simple
+        from geopolars.is_simple import is_simple
 
         return is_simple(self._expr)
 
@@ -537,7 +537,7 @@ class ExprGeoNameSpace:
         include_touching: bool = False,
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
-        from geopolars.geo.rings_overlap import rings_overlap
+        from geopolars.rings_overlap import rings_overlap
 
         return rings_overlap(
             self._expr,
@@ -556,7 +556,7 @@ class ExprGeoNameSpace:
         include_z: bool = True,
         include_m: bool = True,
     ) -> pl.Expr:
-        from geopolars.geo.is_equal import is_equal
+        from geopolars.is_equal import is_equal
 
         return is_equal(
             self._expr,
@@ -575,7 +575,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.is_topologically_equal import is_topologically_equal
+        from geopolars.is_topologically_equal import is_topologically_equal
 
         return is_topologically_equal(
             self._expr,
@@ -591,7 +591,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.relate import relate
+        from geopolars.relate import relate
 
         return relate(
             self._expr,
@@ -608,7 +608,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.shortest_line_between import shortest_line_between
+        from geopolars.shortest_line_between import shortest_line_between
 
         return shortest_line_between(
             self._expr,
@@ -629,7 +629,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.intersection import intersection
+        from geopolars.intersection import intersection
 
         return intersection(
             self._expr,
@@ -652,7 +652,7 @@ class ExprGeoNameSpace:
         on_row_error: OnRowError = "raise",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
     ) -> pl.Expr:
-        from geopolars.geo.difference import difference
+        from geopolars.difference import difference
 
         return difference(
             self._expr,
@@ -673,7 +673,7 @@ class ExprGeoNameSpace:
         include_m: bool = True,
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
-        from geopolars.geo.hausdorff_line_between import hausdorff_line_between
+        from geopolars.hausdorff_line_between import hausdorff_line_between
 
         return hausdorff_line_between(
             self._expr,
@@ -685,22 +685,22 @@ class ExprGeoNameSpace:
         )
 
     def is_ccw(self, *, holes_cw: bool = True) -> pl.Expr:
-        from geopolars.geo.is_ccw import is_ccw
+        from geopolars.is_ccw import is_ccw
 
         return is_ccw(self._expr, holes_cw=holes_cw)
 
     def to_ccw(self, *, holes_cw: bool = True) -> pl.Expr:
-        from geopolars.geo.to_ccw import to_ccw
+        from geopolars.to_ccw import to_ccw
 
         return to_ccw(self._expr, holes_cw=holes_cw)
 
     def to_cw(self, *, holes_ccw: bool = True) -> pl.Expr:
-        from geopolars.geo.to_ccw import to_cw
+        from geopolars.to_ccw import to_cw
 
         return to_cw(self._expr, holes_ccw=holes_ccw)
 
     def close_rings(self, *, snap_z: bool = False, snap_m: bool = False) -> pl.Expr:
-        from geopolars.geo.close_rings import close_rings
+        from geopolars.close_rings import close_rings
 
         return close_rings(self._expr, snap_z=snap_z, snap_m=snap_m)
 
@@ -714,7 +714,7 @@ class ExprGeoNameSpace:
         action: NonFiniteAction = "drop",
         short_lines: ShortLines = "null",
     ) -> pl.Expr:
-        from geopolars.geo.filter_coordinates import filter_coordinates
+        from geopolars.filter_coordinates import filter_coordinates
 
         return filter_coordinates(
             self._expr,
@@ -733,7 +733,7 @@ class ExprGeoNameSpace:
         action: OutOfBoundsAction = "drop",
         short_lines: ShortLines = "null",
     ) -> pl.Expr:
-        from geopolars.geo.fix_out_of_bounds import fix_out_of_bounds
+        from geopolars.fix_out_of_bounds import fix_out_of_bounds
 
         return fix_out_of_bounds(
             self._expr, crs_bounds=crs_bounds, action=action, short_lines=short_lines
@@ -746,7 +746,7 @@ class ExprGeoNameSpace:
         check_null_coordinates: bool = True,
         check_finite_coordinates: bool = False,
     ) -> pl.Expr:
-        from geopolars.geo.is_valid import is_valid_geoarrow
+        from geopolars.is_valid import is_valid_geoarrow
 
         return is_valid_geoarrow(
             self._expr,
@@ -762,7 +762,7 @@ class ExprGeoNameSpace:
         check_null_coordinates: bool = True,
         check_finite_coordinates: bool = False,
     ) -> pl.Expr:
-        from geopolars.geo.is_valid import null_out_invalid_geoarrow
+        from geopolars.is_valid import null_out_invalid_geoarrow
 
         return null_out_invalid_geoarrow(
             self._expr,
@@ -780,7 +780,7 @@ class ExprGeoNameSpace:
         check_polygon_self_overlap: bool = True,
         check_multi_polygon_self_overlap: bool = True,
     ) -> pl.Expr:
-        from geopolars.geo.is_valid import is_valid_ogc
+        from geopolars.is_valid import is_valid_ogc
 
         return is_valid_ogc(
             self._expr,
@@ -800,7 +800,7 @@ class ExprGeoNameSpace:
         check_polygon_self_overlap: bool = True,
         check_multi_polygon_self_overlap: bool = True,
     ) -> pl.Expr:
-        from geopolars.geo.is_valid import null_out_invalid_ogc
+        from geopolars.is_valid import null_out_invalid_ogc
 
         return null_out_invalid_ogc(
             self._expr,
@@ -819,7 +819,7 @@ class ExprGeoNameSpace:
         include_z: bool = True,
         include_m: bool = True,
     ) -> pl.Expr:
-        from geopolars.geo.has_repeats_in_succession import has_repeats_in_succession
+        from geopolars.has_repeats_in_succession import has_repeats_in_succession
 
         return has_repeats_in_succession(
             self._expr,
@@ -839,7 +839,7 @@ class ExprGeoNameSpace:
         collapsed_lines: Literal["keep_ends", "single_vertex"] = "keep_ends",
         short_lines: ShortLines = "null",
     ) -> pl.Expr:
-        from geopolars.geo.remove_repeats_in_succession import (
+        from geopolars.remove_repeats_in_succession import (
             remove_repeats_in_succession,
         )
 
@@ -859,7 +859,7 @@ class ExprGeoNameSpace:
         *,
         distance_method: DistanceMethod = "auto",
     ) -> pl.Expr:
-        from geopolars.geo.distance import distance
+        from geopolars.distance import distance
 
         return distance(self._expr, other, distance_method=distance_method)
 
@@ -870,7 +870,7 @@ class ExprGeoNameSpace:
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
     ) -> pl.Expr:
-        from geopolars.geo.length import length
+        from geopolars.length import length
 
         return length(
             self._expr,
@@ -889,7 +889,7 @@ class ExprGeoNameSpace:
         on_out_of_bounds: OnOutOfBounds = "auto",
         crs_bounds: CrsBounds = "crs_wrapped_longitude",
     ) -> pl.Expr:
-        from geopolars.geo.area import area
+        from geopolars.area import area
 
         return area(
             self._expr,
@@ -902,34 +902,34 @@ class ExprGeoNameSpace:
         )
 
     def is_empty(self, *, check_nested: bool = False) -> pl.Expr:
-        from geopolars.geo.is_empty import is_empty
+        from geopolars.is_empty import is_empty
 
         return is_empty(self._expr, check_nested=check_nested)
 
     def count_coordinates(self, *, include_empty: bool = False) -> pl.Expr:
-        from geopolars.geo.count_coordinates import count_coordinates
+        from geopolars.count_coordinates import count_coordinates
 
         return count_coordinates(self._expr, include_empty=include_empty)
 
     def bounds(self, *, margin_x: float = 0.0, margin_y: float = 0.0) -> pl.Expr:
-        from geopolars.geo.bounds import bounds
+        from geopolars.bounds import bounds
 
         return bounds(self._expr, margin_x=margin_x, margin_y=margin_y)
 
     def total_bounds(self, *, ignore_nulls: bool = False) -> pl.Expr:
-        from geopolars.geo.bounds import total_bounds
+        from geopolars.bounds import total_bounds
 
         return total_bounds(self._expr, ignore_nulls=ignore_nulls)
 
     def to_polygon(self) -> pl.Expr:
-        from geopolars.geo.to_polygon import to_polygon
+        from geopolars.to_polygon import to_polygon
 
         return to_polygon(self._expr)
 
     def wrap_longitude(
         self, *, start: float | None = None, skip_crossing: bool = False
     ) -> pl.Expr:
-        from geopolars.geo.wrap_longitude import wrap_longitude
+        from geopolars.wrap_longitude import wrap_longitude
 
         return wrap_longitude(self._expr, start=start, skip_crossing=skip_crossing)
 

@@ -2,7 +2,7 @@
 Components
 ==========
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 Coordinates
 ~~~~~~~~~~~

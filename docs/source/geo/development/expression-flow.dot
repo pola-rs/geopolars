@@ -30,7 +30,7 @@ digraph expression_flow {
     subgraph cluster_adding {
         label = "Adding the expression"; style = "rounded"; color = "#999999";
 
-        start_namespace [label = "gpl.col(\"parcel\").geo.area()", shape = ellipse,
+        start_namespace [label = "geo.col(\"parcel\").geo.area()", shape = ellipse,
                          style = "filled", fillcolor = "#eeeeee", color = "#999999"];
         start_functional [label = "geo.area(\"parcel\")", shape = ellipse,
                           style = "filled", fillcolor = "#eeeeee", color = "#999999"];

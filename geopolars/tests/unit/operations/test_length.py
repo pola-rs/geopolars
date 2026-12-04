@@ -10,8 +10,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringType,
@@ -482,7 +481,7 @@ def test_the_namespace_matches_the_function(crs: str | None) -> None:
     df = _lines([[(0.0, 0.0), (3.0, 4.0)], [(1.0, 1.0), (2.0, 2.0)]], crs=crs)
 
     assert_series_equal(
-        df.select(gpl.col("line").geo.length()).to_series(),
+        df.select(geo.col("line").geo.length()).to_series(),
         df.select(geo.length("line")).to_series(),
     )
 

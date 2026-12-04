@@ -6,9 +6,9 @@ from typing import TypeVar
 
 import polars as pl
 
+from geopolars.bounds import bounds
 from geopolars.datatypes import GeoArrowType
 from geopolars.datatypes.encoded import EncodedGeometry
-from geopolars.geo.bounds import bounds
 
 FrameT = TypeVar("FrameT", pl.DataFrame, pl.LazyFrame)
 

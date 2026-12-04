@@ -7,8 +7,7 @@ import math
 import polars as pl
 import pytest
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     BoxType,
     BoxXY,
@@ -286,4 +285,4 @@ def test_namespace_matches_the_functional_api() -> None:
         geo.box("a", "b", "c", "d").alias("box")
     )
 
-    assert boxes.select(gpl.col("box").geo.to_polygon()).equals(df)
+    assert boxes.select(geo.col("box").geo.to_polygon()).equals(df)

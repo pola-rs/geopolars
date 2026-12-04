@@ -9,7 +9,8 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
+from geopolars.centroid import CentroidAnchor, CentroidWeighing
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,
@@ -23,7 +24,6 @@ from geopolars.datatypes import (
     PolygonXYZ,
     PolygonXYZM,
 )
-from geopolars.geo.centroid import CentroidAnchor, CentroidWeighing
 from tests.unit.conftest import XY, Dimension, coordinates
 
 if TYPE_CHECKING:

@@ -7,8 +7,7 @@ import math
 import polars as pl
 import pytest
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import LineStringXY, PointXYZM
 
 WGS84 = "EPSG:4326"
@@ -232,6 +231,6 @@ def test_namespace_matches_the_functional_api() -> None:
             geo.wrap_longitude("line", start=0.0, skip_crossing=skip_crossing)
         )
         namespace = lines.select(
-            gpl.col("line").geo.wrap_longitude(start=0.0, skip_crossing=skip_crossing)
+            geo.col("line").geo.wrap_longitude(start=0.0, skip_crossing=skip_crossing)
         )
         assert namespace.collect().equals(functional.collect())

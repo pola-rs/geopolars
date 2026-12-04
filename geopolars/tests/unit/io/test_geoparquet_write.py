@@ -10,8 +10,7 @@ import pytest
 import shapely
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     BoxXY,
     MultiLineStringXYZ,
@@ -238,7 +237,7 @@ def _lines(crs: str | None = None) -> pl.DataFrame:
 def test_a_covering_is_the_bounds_of_every_geometry(tmp_path: Path) -> None:
     path = tmp_path / "covered.parquet"
     df = _lines()
-    df.pipe(gpl.with_covering).write_parquet(path)
+    df.pipe(geo.with_covering).write_parquet(path)
     back = pl.read_parquet(path)
 
     assert back.columns == ["geometry", "bbox"]
@@ -253,13 +252,13 @@ def test_a_covering_is_the_bounds_of_every_geometry(tmp_path: Path) -> None:
 
 def test_a_covering_keeps_the_geometrys_crs(tmp_path: Path) -> None:
     path = tmp_path / "covered.parquet"
-    _lines(crs=CRS84).pipe(gpl.with_covering).write_parquet(path)
+    _lines(crs=CRS84).pipe(geo.with_covering).write_parquet(path)
     assert pl.read_parquet(path).schema["bbox"] == BoxXY(crs=CRS84)
 
 
 def test_a_covering_crosses_the_antimeridian(tmp_path: Path) -> None:
     path = tmp_path / "covered.parquet"
-    _lines(crs=CRS84).pipe(gpl.with_covering).write_parquet(path)
+    _lines(crs=CRS84).pipe(geo.with_covering).write_parquet(path)
     boxes = pl.read_parquet(path)["bbox"].ext.storage().to_list()
 
     assert boxes == [
@@ -274,7 +273,7 @@ def test_a_covering_with_z_bounds_z(tmp_path: Path) -> None:
     df = pl.DataFrame({"x": [1.0], "y": [2.0], "z": [3.0]}).select(
         geo.point("x", "y", z="z").alias("geometry")
     )
-    df.pipe(gpl.with_covering).write_parquet(path)
+    df.pipe(geo.with_covering).write_parquet(path)
 
     bbox = _geo_of(path)["columns"]["geometry"]["covering"]["bbox"]
     assert list(bbox) == ["xmin", "ymin", "zmin", "xmax", "ymax", "zmax"]
@@ -288,7 +287,7 @@ def test_a_multigeometry_gets_one_box_around_all_its_parts(tmp_path: Path) -> No
     df = pl.DataFrame({"x": [[0.0, 5.0]], "y": [[1.0, -1.0]]}).select(
         geo.multi_point("x", "y").alias("geometry")
     )
-    df.pipe(gpl.with_covering).write_parquet(path)
+    df.pipe(geo.with_covering).write_parquet(path)
 
     assert pl.read_parquet(path)["bbox"].ext.storage().to_list() == [
         {"xmin": 0.0, "ymin": -1.0, "xmax": 5.0, "ymax": 1.0}
@@ -298,7 +297,7 @@ def test_a_multigeometry_gets_one_box_around_all_its_parts(tmp_path: Path) -> No
 def test_every_geometry_column_gets_its_own_covering(tmp_path: Path) -> None:
     path = tmp_path / "covered.parquet"
     df = _lines().with_columns(pl.col("geometry").alias("other"))
-    df.pipe(gpl.with_covering).write_parquet(path)
+    df.pipe(geo.with_covering).write_parquet(path)
 
     assert pl.read_parquet(path).columns == [
         "geometry",
@@ -334,7 +333,7 @@ def test_a_covering_can_be_converted_after_it_is_added(tmp_path: Path) -> None:
     path = tmp_path / "covered.parquet"
     df = (
         _lines(crs="EPSG:4326")
-        .pipe(gpl.with_covering)
+        .pipe(geo.with_covering)
         .with_columns(geo.crs_to_projjson("geometry"), geo.crs_to_projjson("bbox"))
     )
     df.write_parquet(path)
@@ -345,8 +344,8 @@ def test_a_covering_can_be_converted_after_it_is_added(tmp_path: Path) -> None:
 
 def test_sink_writes_the_same_covering(tmp_path: Path) -> None:
     written, sunk = tmp_path / "written.parquet", tmp_path / "sunk.parquet"
-    _lines(crs=CRS84).pipe(gpl.with_covering).write_parquet(written)
-    _lines(crs=CRS84).lazy().pipe(gpl.with_covering).sink_parquet(sunk)
+    _lines(crs=CRS84).pipe(geo.with_covering).write_parquet(written)
+    _lines(crs=CRS84).lazy().pipe(geo.with_covering).sink_parquet(sunk)
 
     assert _geo_of(sunk) == _geo_of(written)
     assert_frame_equal(pl.read_parquet(sunk), pl.read_parquet(written))
@@ -355,10 +354,10 @@ def test_sink_writes_the_same_covering(tmp_path: Path) -> None:
 def test_a_covering_refuses_wkb() -> None:
     df = pl.DataFrame(schema={"geometry": Wkb()})
     with pytest.raises(pl.exceptions.SchemaError, match="from_wkb"):
-        gpl.with_covering(df)
+        geo.with_covering(df)
 
 
 def test_a_covering_refuses_a_taken_name() -> None:
     df = _lines().with_columns(bbox=pl.lit(1))
     with pytest.raises(pl.exceptions.DuplicateError, match="bbox"):
-        gpl.with_covering(df)
+        geo.with_covering(df)

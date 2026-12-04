@@ -1,4 +1,4 @@
-"""Building `geoarrow.box` columns with `geopolars.geo.box`."""
+"""Building `geoarrow.box` columns with `geopolars.box`."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import BoxType, BoxXY, BoxXYM, BoxXYZ, BoxXYZM
 
 _BOUNDS = pl.DataFrame(

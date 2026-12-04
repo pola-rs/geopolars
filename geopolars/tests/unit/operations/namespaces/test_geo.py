@@ -6,8 +6,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from tests.unit.conftest import (
     XY,
     XYM,
@@ -343,7 +342,7 @@ def test_namespace_matches_the_functional_api(coords: pl.DataFrame) -> None:
     df = coords.select(XYZ.point())
 
     assert_frame_equal(
-        df.select(gpl.col("point").geo.translate((1.0, 2.0, 3.0)).alias("point")),
+        df.select(geo.col("point").geo.translate((1.0, 2.0, 3.0)).alias("point")),
         df.select(geo.translate("point", (1.0, 2.0, 3.0)).alias("point")),
     )
 
@@ -354,7 +353,7 @@ def test_linestring_namespace_matches_the_functional_api(
     vertices = line_coords.group_by("line", maintain_order=True).agg(XYZ.point())
 
     assert_frame_equal(
-        vertices.select(gpl.col("point").geo.line_string().alias("line")),
+        vertices.select(geo.col("point").geo.line_string().alias("line")),
         vertices.select(geo.line_string("point").alias("line")),
     )
 
@@ -365,7 +364,7 @@ def test_multipoint_namespace_matches_the_functional_api(
     points = line_coords.group_by("line", maintain_order=True).agg(XYZ.point())
 
     assert_frame_equal(
-        points.select(gpl.col("point").geo.multi_point().alias("multipoint")),
+        points.select(geo.col("point").geo.multi_point().alias("multipoint")),
         points.select(geo.multi_point("point").alias("multipoint")),
     )
 
@@ -383,7 +382,7 @@ def test_polygon_namespace_matches_the_functional_api(
 
     assert_frame_equal(
         rings.select(
-            gpl.col("line").geo.polygons_from_rings_in_single_column().alias("polygon")
+            geo.col("line").geo.polygons_from_rings_in_single_column().alias("polygon")
         ),
         rings.select(geo.polygons_from_rings_in_single_column("line").alias("polygon")),
     )
@@ -403,7 +402,7 @@ def test_separate_rings_namespace_matches_the_functional_api(
 
     assert_frame_equal(
         rings.select(
-            gpl.col("exterior")
+            geo.col("exterior")
             .geo.polygons_from_rings_in_separate_columns("holes")
             .alias("polygon")
         ),
@@ -425,7 +424,7 @@ def test_polygon_coordinates_namespace_matches_the_functional_api(
     )
 
     assert_frame_equal(
-        exteriors.select(gpl.col("x").geo.polygons_from_coordinates("y", "z")),
+        exteriors.select(geo.col("x").geo.polygons_from_coordinates("y", "z")),
         exteriors.select(geo.polygons_from_coordinates("x", "y", "z")),
     )
 
@@ -441,7 +440,7 @@ def test_polygon_nested_coordinates_namespace_matches_the_functional_api(
     )
 
     assert_frame_equal(
-        rings.select(gpl.col("x").geo.polygons_from_nested_coordinates("y", "z")),
+        rings.select(geo.col("x").geo.polygons_from_nested_coordinates("y", "z")),
         rings.select(geo.polygons_from_nested_coordinates("x", "y", "z")),
     )
 
@@ -458,7 +457,7 @@ def test_multilinestring_namespace_matches_the_functional_api(
     )
 
     assert_frame_equal(
-        lines.select(gpl.col("line").geo.multi_line_string().alias("multilinestring")),
+        lines.select(geo.col("line").geo.multi_line_string().alias("multilinestring")),
         lines.select(geo.multi_line_string("line").alias("multilinestring")),
     )
 
@@ -481,7 +480,7 @@ def test_multipolygon_namespace_matches_the_functional_api(
 
     assert_frame_equal(
         polygons.select(
-            gpl.col("polygon").geo.multi_polygons_from_polygons().alias("multipolygon")
+            geo.col("polygon").geo.multi_polygons_from_polygons().alias("multipolygon")
         ),
         polygons.select(
             geo.multi_polygons_from_polygons("polygon").alias("multipolygon")
@@ -501,7 +500,7 @@ def test_multipolygon_coordinates_namespace_matches_the_functional_api(
     )
 
     assert_frame_equal(
-        exteriors.select(gpl.col("x").geo.multi_polygons_from_coordinates("y", "z")),
+        exteriors.select(geo.col("x").geo.multi_polygons_from_coordinates("y", "z")),
         exteriors.select(geo.multi_polygons_from_coordinates("x", "y", "z")),
     )
 
@@ -521,7 +520,7 @@ def test_multipolygon_nested_coordinates_namespace_matches_the_functional_api(
     )
 
     assert_frame_equal(
-        rings.select(gpl.col("x").geo.multi_polygons_from_nested_coordinates("y", "z")),
+        rings.select(geo.col("x").geo.multi_polygons_from_nested_coordinates("y", "z")),
         rings.select(geo.multi_polygons_from_nested_coordinates("x", "y", "z")),
     )
 
@@ -536,7 +535,7 @@ def test_multipolygon_namespace_forwards_close() -> None:
     close = geo.CloseRings()
 
     namespaced = df.select(
-        gpl.col("polygons").geo.multi_polygons_from_polygons(close=close)
+        geo.col("polygons").geo.multi_polygons_from_polygons(close=close)
     )
     functional = df.select(geo.multi_polygons_from_polygons("polygons", close=close))
 
@@ -550,7 +549,7 @@ def test_set_crs_namespace_matches_the_functional_api() -> None:
     )
 
     assert_frame_equal(
-        points.select(gpl.col("point").geo.set_crs("EPSG:28992", force=True)),
+        points.select(geo.col("point").geo.set_crs("EPSG:28992", force=True)),
         points.select(geo.set_crs("point", "EPSG:28992", force=True)),
     )
 
@@ -561,7 +560,7 @@ def test_crs_to_projjson_namespace_matches_the_functional_api() -> None:
     )
 
     assert_frame_equal(
-        points.select(gpl.col("point").geo.crs_to_projjson()),
+        points.select(geo.col("point").geo.crs_to_projjson()),
         points.select(geo.crs_to_projjson("point")),
     )
 
@@ -572,7 +571,7 @@ def test_is_geographic_namespace_matches_the_functional_api() -> None:
     )
 
     assert_frame_equal(
-        points.select(gpl.col("point").geo.is_geographic(ignore_errors=True)),
+        points.select(geo.col("point").geo.is_geographic(ignore_errors=True)),
         points.select(geo.is_geographic("point", ignore_errors=True)),
     )
 
@@ -589,7 +588,7 @@ def test_to_crs_namespace_matches_the_functional_api(
     # Neither CRS specifies z, so it is kept as it is.
     flag = {"allow_projection_with_unscaled_z": True}
     assert_frame_equal(
-        lines.select(gpl.col("line").geo.to_crs("EPSG:3857", **flag)),
+        lines.select(geo.col("line").geo.to_crs("EPSG:3857", **flag)),
         lines.select(geo.to_crs("line", "EPSG:3857", **flag)),
     )
 

@@ -6,7 +6,7 @@ from typing import NamedTuple
 import polars as pl
 import pytest
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     LineStringType,
     LineStringXY,

@@ -7,8 +7,7 @@ import pytest
 from polars.exceptions import ColumnNotFoundError
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     LineStringXY,
     PointType,
@@ -461,7 +460,7 @@ def test_a_point_keeps_its_crs() -> None:
 def test_takes_an_expression_as_well_as_a_column(line_coords: pl.DataFrame) -> None:
     """The geometry is read off the resolved dtype, so it need not be a column."""
     df = XY.lines(line_coords)
-    translated = gpl.col("line").geo.translate((1.0, 1.0))
+    translated = geo.col("line").geo.translate((1.0, 1.0))
 
     assert_frame_equal(
         df.select(geo.mean_coordinate(translated)),

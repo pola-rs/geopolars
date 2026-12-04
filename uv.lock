@@ -308,7 +308,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "polars", directory = ".polars/py-polars" }]
+requires-dist = [{ name = "polars", specifier = ">=2.0.0rc2" }]
 
 [[package]]
 name = "geopolars-dev"
@@ -346,8 +346,8 @@ requires-dist = [
     { name = "geopandas", specifier = ">=1.1.4" },
     { name = "geopolars", editable = "geopolars" },
     { name = "maturin", specifier = ">=1.12.4" },
-    { name = "polars", directory = ".polars/py-polars" },
-    { name = "polars-runtime-32", directory = ".polars/py-polars/runtime/polars-runtime-32" },
+    { name = "polars", specifier = "==2.2.0" },
+    { name = "polars-runtime-32" },
     { name = "pyarrow", specifier = ">=25.0.1" },
     { name = "ruff", specifier = ">=0.16.10" },
 ]
@@ -832,55 +832,30 @@ wheels = [
 [[package]]
 name = "polars"
 version = "2.2.0"
-source = { directory = ".polars/py-polars" }
+source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "polars-runtime-32" },
 ]
-
-[package.metadata]
-requires-dist = [
-    { name = "adbc-driver-manager", extras = ["dbapi"], marker = "extra == 'adbc'" },
-    { name = "adbc-driver-sqlite", extras = ["dbapi"], marker = "extra == 'adbc'" },
-    { name = "altair", marker = "extra == 'plot'", specifier = ">=5.4.0" },
-    { name = "cloudpickle", marker = "extra == 'cloudpickle'" },
-    { name = "connectorx", marker = "extra == 'connectorx'", specifier = ">=0.3.2" },
-    { name = "connectorx", marker = "extra == 'database'", specifier = ">=0.4.6" },
-    { name = "cudf-polars-cu12", marker = "extra == 'gpu'" },
-    { name = "deltalake", marker = "extra == 'deltalake'", specifier = ">=1.2.0,!=1.5.*" },
-    { name = "fastexcel", marker = "extra == 'calamine'", specifier = ">=0.9" },
-    { name = "fsspec", marker = "extra == 'fsspec'" },
-    { name = "gevent", marker = "extra == 'async'" },
-    { name = "great-tables", marker = "extra == 'style'", specifier = ">=0.8.0" },
-    { name = "matplotlib", marker = "extra == 'graph'" },
-    { name = "numpy", marker = "extra == 'numpy'", specifier = ">=1.16.0" },
-    { name = "openpyxl", marker = "extra == 'openpyxl'", specifier = ">=3.0.0" },
-    { name = "pandas", marker = "extra == 'pandas'" },
-    { name = "polars", extras = ["adbc", "connectorx", "sqlalchemy"], marker = "extra == 'database'" },
-    { name = "polars", extras = ["async", "cloudpickle", "database", "deltalake", "excel", "fsspec", "graph", "iceberg", "numpy", "pandas", "plot", "pyarrow", "pydantic", "style", "timezone"], marker = "extra == 'all'" },
-    { name = "polars", extras = ["calamine", "openpyxl", "xlsx2csv", "xlsxwriter"], marker = "extra == 'excel'" },
-    { name = "polars", extras = ["pandas"], marker = "extra == 'sqlalchemy'" },
-    { name = "polars", extras = ["pyarrow"], marker = "extra == 'pandas'" },
-    { name = "polars-cloud", marker = "extra == 'polars-cloud'", specifier = ">=0.13.0" },
-    { name = "polars-database", marker = "extra == 'database'", specifier = ">=0.1.2,<1.0.0" },
-    { name = "polars-iceberg", marker = "extra == 'iceberg'", specifier = ">=0.1.1,<1.0.0" },
-    { name = "polars-nanook", marker = "extra == 'polars-nanook'", specifier = ">=0.13.0" },
-    { name = "polars-runtime-32", specifier = "==2.2.0" },
-    { name = "polars-runtime-64", marker = "extra == 'rt64'", specifier = "==2.2.0" },
-    { name = "polars-runtime-compat", marker = "extra == 'rtcompat'", specifier = "==2.2.0" },
-    { name = "pyarrow", marker = "extra == 'pyarrow'", specifier = ">=7.0.0" },
-    { name = "pydantic", marker = "extra == 'pydantic'" },
-    { name = "pyiceberg", marker = "extra == 'iceberg'", specifier = ">=0.12.0" },
-    { name = "sqlalchemy", marker = "extra == 'database'", specifier = ">=2.0" },
-    { name = "sqlalchemy", marker = "extra == 'sqlalchemy'" },
-    { name = "tzdata", marker = "sys_platform == 'win32' and extra == 'timezone'" },
-    { name = "xlsx2csv", marker = "extra == 'xlsx2csv'", specifier = ">=0.8.0" },
-    { name = "xlsxwriter", marker = "extra == 'xlsxwriter'" },
+sdist = { url = "https://files.pythonhosted.org/packages/83/a3/69b118378276da546b6721b6b41a35c5a3de87f39c75779e4ef289f1aa56/polars-2.2.0.tar.gz", hash = "sha256:fce26202b9b6c3b6f4139dccef29ed46303d9461d30d9dab9965cc552e44c8b1", size = 925113, upload-time = "2026-11-24T18:18:26.64Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/03/bd/f7e92f928be51649fb5ab5b230a5a1ff86c43402836b8989d16c6491fe75/polars-2.2.0-py3-none-any.whl", hash = "sha256:892770de126ceb0233e7dee9084c69bd49dd3c8939f90c4a53eb7b5dc735d60f", size = 1031193, upload-time = "2026-11-24T18:15:56.74Z" },
 ]
-provides-extras = ["rt64", "rtcompat", "polars-cloud", "polars-nanook", "numpy", "pandas", "pyarrow", "pydantic", "calamine", "openpyxl", "xlsx2csv", "xlsxwriter", "excel", "adbc", "connectorx", "sqlalchemy", "database", "fsspec", "deltalake", "iceberg", "async", "cloudpickle", "graph", "plot", "style", "timezone", "gpu", "all"]
 
 [[package]]
 name = "polars-runtime-32"
-source = { directory = ".polars/py-polars/runtime/polars-runtime-32" }
+version = "2.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/ab/28/bd0d5105c29fc0531bbaa2f12e079beed0af6a6499ca2a813c22d81b4da8/polars_runtime_32-2.2.0.tar.gz", hash = "sha256:cdc981fc9b4b046b5abf1fd79b5f09e41ecdcdf3017d394fedcc77c7567e2e41", size = 4426825, upload-time = "2026-11-24T18:18:27.86Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/08/a2/e324c50dc6946cdc0545df232a5e074ebfb4e892b54f2bc54f4be92dd30a/polars_runtime_32-2.2.0-cp311-abi3-macosx_10_12_x86_64.whl", hash = "sha256:f5ab0b343284506a11b01b77b70324772f65547e48043f272bb93aba83911559", size = 50759576, upload-time = "2026-11-24T18:15:59.757Z" },
+    { url = "https://files.pythonhosted.org/packages/43/29/e8c98673ab4a88fedf7bca8b45d937bb01998e25c9b160b4e242d6c6a395/polars_runtime_32-2.2.0-cp311-abi3-macosx_11_0_arm64.whl", hash = "sha256:d4a718a61f58fe852c7770c7a706966d1830518dcb57aac9527eb7fa33924684", size = 45552326, upload-time = "2026-11-24T18:16:02.948Z" },
+    { url = "https://files.pythonhosted.org/packages/53/f9/539a01f4088bb874ac2288e9252d05b841c7c41ba2e40c160cbf56f54b66/polars_runtime_32-2.2.0-cp311-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:ea23b6151a3b87e575f5ede4cddbc2068d5a08ad371fbe3025ea9445389c8d74", size = 47778772, upload-time = "2026-11-24T18:16:05.931Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/f8/45a4df9586584f0ed5e5f06b684e7b1e83fa1e38eb1b67efd73647c07f66/polars_runtime_32-2.2.0-cp311-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:4e5aea725db862ebbaf7f54511d0b2a89b40c8e8fcf6b4ba8cd61331579c9ba9", size = 52143061, upload-time = "2026-11-24T18:16:08.85Z" },
+    { url = "https://files.pythonhosted.org/packages/01/f0/e6452e4b7ccb25e7a63b39c7be631285c1d2ad0d6fdd60e38881bd2ef42c/polars_runtime_32-2.2.0-cp311-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:28755e0890786cfa762141a8a927ac332bd236f599950012b414a7e1c35692b9", size = 47942625, upload-time = "2026-11-24T18:16:12.091Z" },
+    { url = "https://files.pythonhosted.org/packages/45/1e/6f8d85c61a7e98b12a595107acbd61a24d9ad743d9d0aab28ef55bb0c06a/polars_runtime_32-2.2.0-cp311-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:42252974155821799b161cb9e5166f1764375343cff3d5fbe2212643d0debb8a", size = 52216657, upload-time = "2026-11-24T18:16:15.039Z" },
+    { url = "https://files.pythonhosted.org/packages/98/b0/46ba9b0a91334c88d4e5d5108daccaeda1e77726ca11f31357191d7aae69/polars_runtime_32-2.2.0-cp311-abi3-win_amd64.whl", hash = "sha256:3f2d5e0a7d9e03aef11d382b36dc94246ab481b183ec3607a5d92c587f58dacf", size = 51306423, upload-time = "2026-11-24T18:16:18.099Z" },
+    { url = "https://files.pythonhosted.org/packages/87/41/67a04da817ce2cfe3cda95c7c3b8b654f01e80bb345905238bff85a6bce9/polars_runtime_32-2.2.0-cp311-abi3-win_arm64.whl", hash = "sha256:4f8ec9b7d419ffbba06226aa127444a8a2e9c9c9aeb6a5fb6d1a00c4f19744fe", size = 45845426, upload-time = "2026-11-24T18:16:57.896Z" },
+]
 
 [[package]]
 name = "pyarrow"

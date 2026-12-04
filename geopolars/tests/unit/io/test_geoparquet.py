@@ -15,7 +15,7 @@ import pytest
 import shapely
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     BoxXY,
     BoxXYZ,

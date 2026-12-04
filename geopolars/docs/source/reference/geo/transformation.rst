@@ -2,7 +2,7 @@
 Transformation
 ==============
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 Affine
 ~~~~~~

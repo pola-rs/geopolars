@@ -91,7 +91,8 @@ Then you decode the `Wkb` column yourself with `geo.from_wkb`,
 which lets you choose the type to decode into:
 
 ```python
-from geopolars import MultiPolygonXY, geo
+import geopolars as geo
+from geopolars import MultiPolygonXY
 
 df = pl.DataFrame(gdf.to_arrow()).with_columns(
     geometry=geo.from_wkb("geometry", MultiPolygonXY)
@@ -105,7 +106,7 @@ Finally, both read and write [GeoParquet](../io.md#geoparquet).
 Most GeoPandas operations have a GeoPolars counterpart in the `geo` module.
 The table below lists the most common ones.
 Each also works as a method in the `geo` namespace,
-so `geo.area("geometry")` is the same as `gpl.col("geometry").geo.area()`.
+so `geo.area("geometry")` is the same as `geo.col("geometry").geo.area()`.
 
 | GeoPandas | GeoPolars |
 | - | - |

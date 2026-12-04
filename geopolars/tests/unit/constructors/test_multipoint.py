@@ -1,4 +1,4 @@
-"""Building `geoarrow.multipoint` columns with `geopolars.geo.multi_point`."""
+"""Building `geoarrow.multipoint` columns with `geopolars.multi_point`."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import MultiPointXY, PointXY
 from tests.unit.conftest import Dimension, multipoint_coordinates
 
