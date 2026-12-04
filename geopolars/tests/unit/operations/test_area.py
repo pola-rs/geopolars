@@ -369,9 +369,9 @@ def test_a_non_finite_x_gives_a_non_finite_area(
     (square,) = _areas(area, _rings([_SQUARE], crs=crs))
 
     for early_coord_check in ("finite", "finite_and_empty", "off"):
-        # With the check off, an infinite x would otherwise lie outside the bounds of WGS84.
+        # A non-finite x never lies outside the bounds, so checking them changes nothing.
         checked = partial(
-            area, early_coord_check=early_coord_check, on_out_of_bounds="ignore"
+            area, early_coord_check=early_coord_check, on_out_of_bounds="error"
         )
         got = _areas(checked, df)
         assert got[0] == square
@@ -480,6 +480,26 @@ def test_a_nan_is_not_outside_the_bounds(distance_method: DistanceMethod) -> Non
         (got,) = _areas(area, _relabelled([broken], crs=WGS84))
 
         assert math.isnan(got)
+
+
+@pytest.mark.parametrize("value", [math.inf, -math.inf])
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_an_infinity_is_not_outside_the_bounds(axis: str, value: float) -> None:
+    """As a NaN, an infinite coordinate passes the bounds, so it comes out in the area."""
+    area = partial(_area_by("planar"), on_out_of_bounds="error")
+    broken = [_DEGREE_SQUARE[0], {"x": 0.5, "y": 0.5, axis: value}, *_DEGREE_SQUARE[1:]]
+
+    (got,) = _areas(area, _relabelled([broken], crs=WGS84))
+
+    assert not math.isfinite(got)
+
+
+def test_the_finite_axis_of_an_infinite_coordinate_is_still_checked() -> None:
+    area = partial(_area_by("planar"), on_out_of_bounds="error")
+    broken = [_DEGREE_SQUARE[0], {"x": math.inf, "y": -100.0}, *_DEGREE_SQUARE[1:]]
+
+    with pytest.raises(ComputeError, match=r"\(inf, -100\) lies outside the bounds"):
+        _areas(area, _relabelled([broken], crs=WGS84))
 
 
 @pytest.mark.parametrize(

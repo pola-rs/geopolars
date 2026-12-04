@@ -124,7 +124,9 @@ def fix_out_of_bounds(
 
     `x` is always the longitude and `y` the latitude, as GeoArrow stores them,
     whatever axis order the CRS declares (EPSG:4326 declares latitude first).
-    Only `x` and `y` are looked at, but the empty point never lies outside the bounds.
+    Only finite values of `x` and `y` are looked at,
+    so neither a NaN or infinite value nor the empty point ever lies outside the bounds.
+    `filter_coordinates` finds those instead.
     {empty_point}
 
     {selected_coordinate_actions}
@@ -133,7 +135,7 @@ def fix_out_of_bounds(
     With `action="clamp"`, `x` and `y` are moved onto the nearest bound, and `short_lines` is ignored.
     A ring's ends move alike, so a closed ring stays closed.
     Clamping can leave the same vertex twice in a row (see `remove_repeats_in_succession`).
-    A NaN in `x` or `y` stays NaN (see `filter_coordinates`).
+    A NaN or infinite `x` or `y` stays as it is.
 
     {short_lines}
 

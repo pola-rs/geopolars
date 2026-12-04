@@ -179,10 +179,10 @@ Its default here is `"crs_wrapped_longitude"`, which lets longitudes from 180 to
 Data stored from 0 to 360 then measures as it would from -180 to 180,
 as does a box across the antimeridian (see `to_polygon`).
 
-An infinite `x` or `y` lies outside the bounds.
-A NaN one never does, so neither does an empty point inside a geometry.
-Infinite values will be caught by `early_coord_check` instead if the expression uses it (and it is enabled),
-as that runs before this check.
+A NaN or infinite `x` or `y` never lies outside the bounds, so neither does an empty point inside a geometry
+(see `Bounds <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#bounds>`_ in the user guide).
+When `area` measures geodesically, `early_coord_check` runs first.
+A row that fails it gets NaN, without its coordinates being checked against the bounds.
 
 - `on_out_of_bounds="auto"` (default) is `"error"` when measuring geodesic,
   and `"ignore"` when measuring planar, which then does not ask PROJ for any bounds.

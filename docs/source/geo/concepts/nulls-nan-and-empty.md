@@ -119,6 +119,14 @@ Such a geometry is therefore not valid by OGC.
 GeoPolars compares coordinates as `==` in Polars does, so a NaN is equal to a NaN.
 This deviates from the float standard IEEE 754.
 
+### Bounds
+
+NaN and infinite values in coordinates are not considered 'outside of bounds'.
+Both values of a coordinate are checked separately,
+so only one axis needs to be out of bounds for the entire coordinate to be considered out-of-bounds
+(e.g. `(inf, 91)` in EPSG:4326, as its latitude is).
+An empty point has both as NaN, so it never lies outside any bounds.
+
 ## Non-finite or empty coordinates and closing rings
 
 The GeoArrow spec states the following:
