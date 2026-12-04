@@ -176,9 +176,10 @@ def area(
 
     A NaN or infinite coordinate never gives a finite area.
     This takes precedence over the length of the ring.
-    (One edge case: with `early_coord_check="off"` and `on_out_of_bounds="ignore"`,
+    (One edge case: with `early_coord_check="off"`,
     PROJ can take an infinite coordinate to a finite longitude/latitude when measuring geodesic,
-    such as `y=-inf` in Web Mercator to the south pole, which then gives a finite area.)
+    such as `y=-inf` in Web Mercator to the south pole, which then gives a finite area.
+    `on_out_of_bounds` does not catch it either.)
     An empty point in a ring is a NaN coordinate too, so it gives NaN.
     Use `.fill_nan(None)` on the area to make these null instead,
     or `null_out_invalid_ogc` on the polygons before measuring them.
@@ -207,8 +208,8 @@ def area(
     {early_coord_check}
     Only `"geodesic"` runs the check, as the planar formula costs no more than the check does.
     A geodesic row that fails it gets NaN, without being measured.
-    Measured planar, a NaN or infinite coordinate is simply propagated arithmetically.
-    With a bounds check (see below), an infinite coordinate then counts as out of bounds instead.
+    Measured planar, a NaN or infinite coordinate is simply propagated arithmetically,
+    as `on_out_of_bounds` does not count it as outside.
 
     {on_out_of_bounds}
 
