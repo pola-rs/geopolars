@@ -126,12 +126,13 @@ It is marked experimental.
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that *measure* a distance or an area.
-Why distances in degrees are rarely what you want is described under "Geographic and projected"
-in `docs/source/geo/concepts/crs.md`.
+This chooses whether distances or areas are measured on the plane or along the ellipsoid.
+For more information on the difference between the options,
+see `docs/source/geo/concepts/crs.md`.
 
-- `distance_method="planar"` naively looks at the coordinate data as-is.
+- `distance_method="planar"` looks at the coordinate data as-is.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
-  but otherwise you might end up with distances in degrees.
+  but in longitude/latitude you end up with distances in degrees.
 - `distance_method="geodesic"` gets the distances on the CRS-defined ellipsoid.
 - `distance_method="auto"` (default) looks at the CRS to switch between the other two modes,
   depending on whether the expression measures something length-like or area-like.
@@ -156,10 +157,11 @@ in `docs/source/geo/concepts/crs.md`.
 `allow_geographic: bool = False`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Passed to kernels that take a distance as an *input*.
-Some methods really only make sense to do in a planar reference frame.
-Operations like buffer, simplify and offset_curve take distances in the argument.
-By default, we want to be strict. Raising an error at plan-time is clear.
+Passed to functions that take a distance as an *input*, such as `buffer`, `simplify` and `offset_curve`.
+Such a distance only really makes sense on data in a projected CRS,
+where it is in the unit of the plane, while in longitude/latitude, it would be in degrees.
+This functions as a little guard rail so you don't accidentally run such a function on longitude/latitude data,
+as the result is probably not what you're looking for.
 
 - `allow_geographic = False` raises an error at plan time if you try to run
   a function with data in a geographic CRS.
