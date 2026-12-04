@@ -271,8 +271,9 @@ def test_a_crs_without_an_area_of_use_takes_the_one_it_is_identified_as() -> Non
 
 
 def test_a_crs_without_an_area_of_use_takes_the_one_of_the_code_it_carries() -> None:
-    """PROJ cannot identify GDAL's WKT1 of LAEA Europe with any confidence,
-    so its area of use comes from the `AUTHORITY["EPSG","3035"]` it carries."""
+    """GDAL's WKT1 of LAEA Europe leaves out the axis order of EPSG:3035,
+    so PROJ matches it at only 25, too low to take its area of use.
+    That comes from the `AUTHORITY["EPSG","3035"]` it carries instead."""
     points = _line((4_321_000, 3_210_000), (-10_000_000, -10_000_000))
 
     out = _fix(PointXY(crs=LAEA_EUROPE_WKT1_GDAL), *points, crs_bounds="area_of_use")

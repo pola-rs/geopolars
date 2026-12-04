@@ -56,8 +56,9 @@ impl Context {
     /// `crs` must be a CRS created in this context.
     unsafe fn own_or_database_area_of_use_degrees(&self, crs: &Object<'_>) -> Option<[f64; 4]> {
         // The code the CRS carries goes before identifying it,
-        // as PROJ cannot always identify a CRS by its definition alone:
-        // it gives GDAL's WKT1 of EPSG:3035 a confidence of only 25, although that WKT says `AUTHORITY["EPSG","3035"]`.
+        // as PROJ also compares the axis order, which a CRS is often written without:
+        // GDAL's WKT1 of EPSG:3035 leaves out its northing-first axes,
+        // so PROJ matches it to EPSG:3035 at only 25, although it says `AUTHORITY["EPSG","3035"]`.
         self.own_area_of_use_degrees(crs)
             .or_else(|| self.database_area_of_use_degrees(crs))
     }

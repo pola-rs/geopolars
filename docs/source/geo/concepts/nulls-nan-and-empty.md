@@ -124,7 +124,7 @@ This deviates from the float standard IEEE 754.
 NaN and infinite values in coordinates are not considered 'outside of bounds'.
 The x and y components are checked (z is ignored) to be inside of a range individually.
 Only one of them needs to be outside to count as out of bounds.
-for example, `(23, 95)`, `99999, 99999`, and `(inf, 91)`
+for example, `(23, 95)`, `(99999, 99999)`, and `(inf, 91)`
 are all considered out of bounds of EPSG:4326.
 An empty point is NaN in both, so it never lies outside any bounds.
 

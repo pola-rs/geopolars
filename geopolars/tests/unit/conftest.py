@@ -44,7 +44,8 @@ from geopolars.datatypes import (
 #: a vertex frame into the nested coordinate columns the constructors take.
 COORDS = pl.col("x", "y", "z", "m")
 
-# LAEA Europe (EPSG:3035) as GDAL writes it, which PROJ only identifies by its `AUTHORITY`.
+# LAEA Europe (EPSG:3035) as GDAL writes it, without its northing-first axes,
+# so that PROJ matches it to EPSG:3035 at only 25.
 LAEA_EUROPE_WKT1_GDAL = (
     'PROJCS["ETRS89-extended / LAEA Europe",GEOGCS["ETRS89",'
     'DATUM["European_Terrestrial_Reference_System_1989",'
