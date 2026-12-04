@@ -303,7 +303,39 @@ def test_points_in_different_crss_are_refused_while_resolving_the_schema() -> No
     a = _pairs([NEW_YORK], [LONDON], crs=WGS84)
     lf = a.lazy().select(geo.distance("a", geo.to_crs("b", "EPSG:3857")))
 
-    with pytest.raises(ComputeError, match="different CRSs"):
+    with pytest.raises(ValueError, match="the points declare different CRSs"):
+        lf.collect_schema()
+
+
+@pytest.mark.parametrize("crs", [WGS84, "EPSG:3857"], ids=["geographic", "projected"])
+@pytest.mark.parametrize("distance_method", ["auto", "geodesic"])
+def test_points_in_different_crss_are_refused_before_their_crs_is_judged(
+    crs: str, distance_method: DistanceMethod
+) -> None:
+    """Whichever CRS `a` has, the mismatch is what is reported."""
+    lf = pl.LazyFrame(
+        {
+            "a": _pairs([(0.0, 0.0)], [(1.0, 1.0)], crs=crs)["a"],
+            "b": _pairs([(0.0, 0.0)], [(1.0, 1.0)], crs="EPSG:32631")["b"],
+        }
+    ).select(geo.distance("a", "b", distance_method=distance_method))
+
+    with pytest.raises(ValueError, match="the points declare different CRSs"):
+        lf.collect_schema()
+
+
+@pytest.mark.parametrize("distance_method", ["auto", "geodesic"])
+def test_a_crs_on_only_the_second_point_is_refused(
+    distance_method: DistanceMethod,
+) -> None:
+    lf = pl.LazyFrame(
+        {
+            "a": _pairs([(0.0, 0.0)], [(1.0, 1.0)])["a"],
+            "b": _pairs([(0.0, 0.0)], [(1.0, 1.0)], crs="EPSG:3857")["b"],
+        }
+    ).select(geo.distance("a", "b", distance_method=distance_method))
+
+    with pytest.raises(ValueError, match="only one of the points declares a CRS"):
         lf.collect_schema()
 
 
@@ -315,7 +347,7 @@ def test_a_crs_on_only_one_point_is_refused_while_resolving_the_schema() -> None
         }
     ).select(geo.distance("a", "b"))
 
-    with pytest.raises(ComputeError, match="only one of the"):
+    with pytest.raises(ValueError, match="only one of the points declares a CRS"):
         lf.collect_schema()
 
 
