@@ -1,20 +1,33 @@
-# Build the wheels, and publish them to PyPI when a version tag is pushed.
-# Run it by hand to build and smoke-test the wheels without publishing.
+# Build the wheels, publish them to PyPI, and tag the release as py-<version>.
+# Run it as a dry run to build and smoke-test the wheels without publishing.
+
 name: Release Python
+
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
+    inputs:
+      # Latest commit to include with the release. If omitted, use the latest commit on the chosen branch.
+      sha:
+        description: Commit SHA
+        type: string
+      dry-run:
+        description: Dry run
+        type: boolean
+        default: false
+
 env:
   RUSTFLAGS: -C debuginfo=0 # Do not produce debug symbols to keep memory usage down
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
 permissions: {}
+
 defaults:
   run:
     shell: bash
+
 jobs:
   build:
     runs-on: ${{ matrix.runner }}
@@ -38,23 +51,28 @@ jobs:
       - name: Check out codebase
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ inputs.sha }}
           persist-credentials: false
+
       # https://github.com/marketplace/actions/setup-python
       # The wheel is abi3, so one interpreter builds it for every Python version.
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: '3.11'
+
       # The bundled PROJ generates its database with the sqlite3 binary.
       # Linux installs it in the manylinux container, and macOS already has it.
       - name: Install SQLite
         if: runner.os == 'Windows'
         run: |
           choco install sqlite -y
+
       # Editors read docstrings from source, so they need the `@doc` ones filled in.
       - name: Fill in docstrings
         run: |
           python scripts/expand_docstrings.py geopolars/geopolars
+
       # https://github.com/marketplace/actions/maturin-action
       - name: Build wheel
         uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b
@@ -65,6 +83,7 @@ jobs:
           manylinux: '2_28'
           before-script-linux: dnf install -y sqlite
           args: --release --out dist
+
       # Away from the build directory, this also checks that PROJ finds its embedded database.
       - name: Smoke test wheel
         working-directory: ${{ runner.temp }}
@@ -85,17 +104,21 @@ jobs:
           ).item()
           assert 30_000 < d < 40_000, d
           EOF
+
       # https://github.com/marketplace/actions/upload-a-build-artifact
       - name: Upload wheel
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: wheels-${{ runner.os }}-${{ matrix.target }}
           path: geopolars/dist
+
   publish:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
+    if: ${{ !inputs.dry-run }}
     needs: build
     runs-on: ubuntu-latest
-    environment: release-python
+    environment:
+      name: release-python
+      url: https://pypi.org/project/geopolars
     permissions:
       # For trusted publishing.
       id-token: write
@@ -107,6 +130,27 @@ jobs:
           pattern: wheels-*
           merge-multiple: true
           path: dist
+
       # https://github.com/marketplace/actions/pypi-publish
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+
+  create-tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # https://github.com/marketplace/actions/checkout
+      - name: Check out codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Tag release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("geopolars/pyproject.toml", "rb"))["project"]["version"])')
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/py-$VERSION" -f sha="$(git rev-parse HEAD)"
