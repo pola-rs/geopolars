@@ -775,10 +775,17 @@ def test_geodesic_refuses_a_geometry_without_a_crs_at_plan_time() -> None:
         lf.collect_schema()
 
 
+# LAEA Europe with a shift to WGS 84, which PROJ reads as a bound CRS.
+LAEA_EUROPE_TOWGS84 = (
+    "+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 +ellps=GRS80"
+    " +towgs84=0,0,0,0,0,0,0 +units=m +type=crs"
+)
+
+
 @pytest.mark.parametrize(
     "crs",
-    ["EPSG:3035", "EPSG:6933", "ESRI:54009", "ESRI:53008"],
-    ids=["lambert-azimuthal", "cylindrical", "mollweide", "sinusoidal"],
+    ["EPSG:3035", "EPSG:6933", "ESRI:54009", "ESRI:53008", LAEA_EUROPE_TOWGS84],
+    ids=["lambert-azimuthal", "cylindrical", "mollweide", "sinusoidal", "bound"],
 )
 def test_an_equal_area_crs_is_measured_on_its_plane(crs: str) -> None:
     """Its plane keeps areas, so there is no need to go to the ellipsoid."""
