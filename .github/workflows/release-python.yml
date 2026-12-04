@@ -35,15 +35,28 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # 2_28 has a recent enough sqlite3 for PROJ.
           - runner: ubuntu-latest
-            target: x86_64
+            target: x86_64-unknown-linux-gnu
+            manylinux: '2_28'
           # Native, as cross-compiling the bundled PROJ and GEOS is fragile.
           - runner: ubuntu-24.04-arm
-            target: aarch64
+            target: aarch64-unknown-linux-gnu
+            manylinux: '2_28'
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            manylinux: musllinux_1_2
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            manylinux: musllinux_1_2
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
           - runner: macos-15
-            target: aarch64
+            target: aarch64-apple-darwin
           - runner: windows-latest
-            target: x64
+            target: x86_64-pc-windows-msvc
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
     permissions:
       contents: read
     steps:
@@ -53,6 +66,11 @@ jobs:
           ref: ${{ inputs.sha }}
           persist-credentials: false
 
+      # After the checkout, which the local action needs.
+      - name: Set up build environment (ARM64 Windows)
+        if: matrix.runner == 'windows-11-arm'
+        uses: ./.github/actions/setup-windows-arm64
+
       # The wheel is abi3, so one interpreter builds it for every Python version.
       - name: Set up Python
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
@@ -60,7 +78,7 @@ jobs:
           python-version: '3.11'
 
       # The bundled PROJ generates its database with the sqlite3 binary.
-      # Linux installs it in the manylinux container, and macOS already has it.
+      # Linux installs it in the build container, and macOS already has it.
       - name: Install SQLite
         if: runner.os == 'Windows'
         run: |
@@ -76,13 +94,20 @@ jobs:
         with:
           working-directory: geopolars
           target: ${{ matrix.target }}
-          # 2_28 has a recent enough sqlite3 for PROJ.
-          manylinux: '2_28'
-          before-script-linux: dnf install -y sqlite
+          manylinux: ${{ matrix.manylinux }}
+          # The manylinux containers use dnf, the musllinux ones (rust-musl-cross) apt.
+          before-script-linux: |
+            if command -v dnf >/dev/null; then
+              dnf install -y sqlite
+            else
+              apt-get update && apt-get install -y sqlite3
+            fi
           args: --release --out dist
 
       # Away from the build directory, this also checks that PROJ finds its embedded database.
       - name: Smoke test wheel
+        # musl wheels cannot be installed on the glibc runners.
+        if: ${{ !endsWith(matrix.target, '-musl') }}
         working-directory: ${{ runner.temp }}
         run: |
           python -m pip install "$GITHUB_WORKSPACE"/geopolars/dist/*.whl polars
@@ -105,7 +130,7 @@ jobs:
       - name: Upload wheel
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: wheels-${{ runner.os }}-${{ matrix.target }}
+          name: wheels-${{ matrix.target }}
           path: geopolars/dist
 
   publish:
