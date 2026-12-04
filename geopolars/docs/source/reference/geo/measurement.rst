@@ -2,7 +2,7 @@
 Measurement
 ===========
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 Size and distance
 ~~~~~~~~~~~~~~~~~

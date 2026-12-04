@@ -13,7 +13,7 @@ import shapely
 import shapely.affinity
 from polars.exceptions import ComputeError
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,

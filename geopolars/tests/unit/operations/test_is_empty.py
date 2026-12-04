@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_series_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringType,
@@ -227,6 +226,6 @@ def test_the_namespace_matches_the_function(line_coords: pl.DataFrame) -> None:
     df = XY.lines(line_coords)
 
     assert_series_equal(
-        df.select(gpl.col("line").geo.is_empty(check_nested=True)).to_series(),
+        df.select(geo.col("line").geo.is_empty(check_nested=True)).to_series(),
         df.select(geo.is_empty("line", check_nested=True)).to_series(),
     )

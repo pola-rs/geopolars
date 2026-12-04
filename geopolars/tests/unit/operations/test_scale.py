@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from tests.unit.conftest import (
     XY,
     XYM,
@@ -153,7 +152,7 @@ def test_the_namespace_forwards(coords: pl.DataFrame) -> None:
     df = coords.select(XYZ.point())
 
     assert_frame_equal(
-        df.select(gpl.col("point").geo.scale(2.0, 3.0, 4.0, (1.0, 2.0, 3.0))),
+        df.select(geo.col("point").geo.scale(2.0, 3.0, 4.0, (1.0, 2.0, 3.0))),
         df.select(
             geo.scale("point", xfact=2.0, yfact=3.0, zfact=4.0, origin=(1.0, 2.0, 3.0))
         ),
@@ -247,6 +246,6 @@ def test_the_namespace_forwards_an_origin_column(line_coords: pl.DataFrame) -> N
     df = XYZ.lines(line_coords).with_columns(origin=geo.mean_coordinate("line"))
 
     assert_frame_equal(
-        df.select(gpl.col("line").geo.scale(2.0, 3.0, 4.0, "origin")),
+        df.select(geo.col("line").geo.scale(2.0, 3.0, 4.0, "origin")),
         df.select(geo.scale("line", 2.0, 3.0, 4.0, origin="origin")),
     )

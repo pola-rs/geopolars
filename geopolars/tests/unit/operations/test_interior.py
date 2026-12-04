@@ -6,7 +6,7 @@ import polars as pl
 import pyarrow as pa
 import pytest
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import MultiLineStringXY, MultiPolygonXY
 from tests.unit.conftest import XY, Dimension
 

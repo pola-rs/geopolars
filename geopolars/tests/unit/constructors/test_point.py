@@ -1,4 +1,4 @@
-"""Building `geoarrow.point` columns with `geopolars.geo.point`."""
+"""Building `geoarrow.point` columns with `geopolars.point`."""
 
 from __future__ import annotations
 
@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import PointType, PointXY, PointXYM, PointXYZ, PointXYZM
 from tests.unit.conftest import coordinates
 

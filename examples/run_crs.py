@@ -7,8 +7,7 @@ target CRS back onto the output dtype.
 
 import polars as pl
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 
 # Longitude/latitude on the WGS 84 ellipsoid: what GPS gives you.
 WGS84 = "EPSG:4326"
@@ -44,15 +43,15 @@ print("declared CRS:", crs_of(points, "xy"), "\n")
 # `to_crs` is also in the `.geo` namespace, like every other operation.
 rd = points.select(
     "city",
-    gpl.col("xy").geo.to_crs("EPSG:28992"),
-    gpl.col("xyzm").geo.to_crs("EPSG:28992"),
+    geo.col("xy").geo.to_crs("EPSG:28992"),
+    geo.col("xyzm").geo.to_crs("EPSG:28992"),
 )
 print(f"Reprojected to the Dutch national grid (EPSG:28992), in metres: {rd}")
 print("declared CRS:", crs_of(rd, "xy"))
 # The CRS is part of the dtype: still a PointXY, but no longer the same dtype.
-print("still a PointXY:", isinstance(rd.schema["xy"], gpl.PointXY))
+print("still a PointXY:", isinstance(rd.schema["xy"], geo.PointXY))
 print("the same dtype as before:", rd.schema["xy"] == points.schema["xy"])
-print("the dtype it is:", rd.schema["xy"] == gpl.PointXY(crs="EPSG:28992"), "\n")
+print("the dtype it is:", rd.schema["xy"] == geo.PointXY(crs="EPSG:28992"), "\n")
 
 print("Only x and y are reprojected. z and m are carried through untouched.")
 for field in ("z", "m"):
@@ -130,11 +129,11 @@ except pl.exceptions.ComputeError as e:
     print(f"  {type(e).__name__}: {detail.strip()}")
 print()
 
-rd_lines = lines.select("route", gpl.col("line").geo.to_crs("EPSG:28992"))
+rd_lines = lines.select("route", geo.col("line").geo.to_crs("EPSG:28992"))
 print(f"Reprojected to the Dutch national grid: {rd_lines}")
 print("declared CRS:", crs_of(rd_lines, "line"))
 print(
-    "still a LineStringXY:", isinstance(rd_lines.schema["line"], gpl.LineStringXY), "\n"
+    "still a LineStringXY:", isinstance(rd_lines.schema["line"], geo.LineStringXY), "\n"
 )
 
 print("Every vertex moves on its own; the routes keep their vertices.")
@@ -165,6 +164,6 @@ print("Nulls stay null, and an empty line stays empty.")
 # A dtype takes `crs=` too, for labelling storage you already have.
 edge_cases = pl.DataFrame(
     {"line": [[{"x": 4.9, "y": 52.4}], [], None]},
-    schema={"line": gpl.LineStringXY().ext_storage()},
-).select(pl.col("line").ext.to(gpl.LineStringXY(crs=WGS84)))
+    schema={"line": geo.LineStringXY().ext_storage()},
+).select(pl.col("line").ext.to(geo.LineStringXY(crs=WGS84)))
 print(edge_cases.select(geo.to_crs("line", "EPSG:28992")))

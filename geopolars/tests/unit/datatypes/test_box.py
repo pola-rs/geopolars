@@ -7,7 +7,7 @@ import pytest
 from polars.exceptions import ComputeError, SchemaError
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import BoxType, BoxXY, BoxXYM, BoxXYZ, BoxXYZM
 
 _BOXES = [BoxXY, BoxXYZ, BoxXYM, BoxXYZM]

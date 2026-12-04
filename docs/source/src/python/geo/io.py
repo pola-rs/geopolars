@@ -4,7 +4,8 @@ import os
 import polars as pl
 from polars.exceptions import InvalidOperationError
 
-from geopolars import LineStringXYM, geo
+import geopolars as geo
+from geopolars import LineStringXYM
 
 os.environ["POLARS_GEOPARQUET_WRITE"] = "1.1"
 
@@ -57,9 +58,7 @@ print(result.collect())
 # --8<-- [end:crs]
 
 # --8<-- [start:covering]
-import geopolars as gpl
-
-covered = cities.pipe(gpl.with_covering)
+covered = cities.pipe(geo.with_covering)
 covered.sink_parquet("docs/assets/data/cities_bbox.parquet")
 print(covered.collect())
 # --8<-- [end:covering]

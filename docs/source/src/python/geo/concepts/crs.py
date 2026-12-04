@@ -1,7 +1,8 @@
 # --8<-- [start:declare]
 import polars as pl
 
-from geopolars import LineStringXY, geo
+import geopolars as geo
+from geopolars import LineStringXY
 
 cities = pl.DataFrame(
     {

@@ -11,7 +11,7 @@ import pytest
 import shapely
 from polars.exceptions import ComputeError, ShapeError
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,

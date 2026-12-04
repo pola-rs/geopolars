@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,
@@ -423,11 +422,11 @@ def test_namespace_matches_the_functional_api() -> None:
     df = _frame(PolygonXY(), [_SQUARE], [_BOWTIE])
 
     assert_frame_equal(
-        df.select(gpl.col("g").geo.is_valid_ogc(**_NO_TOPOLOGY_CHECKS)),
+        df.select(geo.col("g").geo.is_valid_ogc(**_NO_TOPOLOGY_CHECKS)),
         df.select(geo.is_valid_ogc("g", **_NO_TOPOLOGY_CHECKS)),
     )
     assert_frame_equal(
-        df.select(gpl.col("g").geo.null_out_invalid_ogc()),
+        df.select(geo.col("g").geo.null_out_invalid_ogc()),
         df.select(geo.null_out_invalid_ogc("g")),
     )
 

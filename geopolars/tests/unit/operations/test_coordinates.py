@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_series_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import LineStringXY, PolygonXY
 from tests.unit.conftest import XY, XYZM, Dimension
 
@@ -167,7 +166,7 @@ def test_the_namespace_matches_the_function(
     axis: str, getter: Getter, line_coords: pl.DataFrame
 ) -> None:
     df = XY.lines(line_coords)
-    method = getattr(gpl.col("line").geo, axis)
+    method = getattr(geo.col("line").geo, axis)
 
     assert_series_equal(
         df.select(method()).to_series(),
@@ -205,7 +204,7 @@ def test_the_namespace_matches_the_function_for_optional_axes(
     axis: str, getter: Getter, line_coords: pl.DataFrame
 ) -> None:
     df = XYZM.lines(line_coords)
-    method = getattr(gpl.col("line").geo, axis)
+    method = getattr(geo.col("line").geo, axis)
 
     assert_series_equal(
         df.select(method()).to_series(),

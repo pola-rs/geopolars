@@ -13,7 +13,7 @@ import shapely.affinity
 from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,

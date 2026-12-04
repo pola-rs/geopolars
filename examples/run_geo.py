@@ -3,8 +3,8 @@ from pathlib import Path
 
 import polars as pl
 
-import geopolars as gpl
-from geopolars import PointXY, PointXYM, PointXYZ, PointXYZM, geo
+import geopolars as geo
+from geopolars import PointXY, PointXYM, PointXYZ, PointXYZM
 from geopolars.datatypes import PointType
 
 df = pl.DataFrame(
@@ -67,10 +67,10 @@ print("Round trip through the plugin: the dtype has to survive, in every dimensi
 moved = points.select(
     "city",
     *[
-        gpl.col(name).geo.translate((1.0, -1.0, 10.0)).alias(name)
+        geo.col(name).geo.translate((1.0, -1.0, 10.0)).alias(name)
         # dz only applies where there is a z to shift.
         if name in ("xyz", "xyzm")
-        else gpl.col(name).geo.translate((1.0, -1.0)).alias(name)
+        else geo.col(name).geo.translate((1.0, -1.0)).alias(name)
         for name in ("xy", "xyz", "xym", "xyzm")
     ],
 )
@@ -86,7 +86,7 @@ print(
 print("A dz that could not do anything is an error, not a silent no-op.")
 for name in ("xy", "xym"):
     try:
-        points.select(gpl.col(name).geo.translate((0.0, 0.0, 1.0)))
+        points.select(geo.col(name).geo.translate((0.0, 0.0, 1.0)))
     except TypeError as e:
         detail = next(l for l in str(e).splitlines() if "no z coordinate" in l)
         print(f"  {name:>5} -> {type(e).__name__}: {detail.strip()}")
@@ -110,7 +110,7 @@ print(
         before collecting the data"
 )
 try:
-    df.lazy().select(gpl.col("lon").geo.translate((1.0, 1.0))).collect_schema()
+    df.lazy().select(geo.col("lon").geo.translate((1.0, 1.0))).collect_schema()
 except TypeError as e:
     detail = next(l for l in str(e).splitlines() if "geoarrow.point" in l)
     print(f"non-point input -> {type(e).__name__}: {detail.strip()}")

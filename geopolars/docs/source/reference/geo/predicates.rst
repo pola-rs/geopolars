@@ -2,7 +2,7 @@
 Predicates
 ==========
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 Single geometry
 ~~~~~~~~~~~~~~~

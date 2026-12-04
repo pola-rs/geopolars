@@ -11,8 +11,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars._typing import DistanceMethod
 from geopolars.datatypes import PointType, PointXY
 from tests.unit.conftest import XY, Dimension
@@ -368,6 +367,6 @@ def test_the_namespace_matches_the_function(
     df = _pairs([NEW_YORK, (0.0, 0.0)], [LONDON, (3.0, 4.0)], crs=crs)
 
     assert_series_equal(
-        df.select(gpl.col("a").geo.distance("b", distance_method=method)).to_series(),
+        df.select(geo.col("a").geo.distance("b", distance_method=method)).to_series(),
         df.select(geo.distance("a", "b", distance_method=method)).to_series(),
     )

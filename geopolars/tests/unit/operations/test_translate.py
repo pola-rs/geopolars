@@ -10,8 +10,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from tests.unit.conftest import XY, XYM, XYZ, Dimension, coordinates, ring_coordinates
 
 
@@ -171,6 +170,6 @@ def test_the_namespace_forwards(ring_coords: pl.DataFrame) -> None:
     df = df.with_columns(offset=geo.point("dx", pl.lit(1.0), z="dx"))
 
     assert_frame_equal(
-        df.select(gpl.col("polygon").geo.translate("offset")),
+        df.select(geo.col("polygon").geo.translate("offset")),
         df.select(geo.translate("polygon", ("dx", 1.0, pl.col("dx")))),
     )

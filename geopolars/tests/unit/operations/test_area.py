@@ -12,7 +12,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_series_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars._typing import DistanceMethod
 from geopolars.datatypes import (
     GeoArrowType,

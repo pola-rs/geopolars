@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,
@@ -266,7 +265,7 @@ def test_namespace_matches_the_functional_api() -> None:
     df = _frame(LineStringXY(crs=WGS84), _A + _NORTH + _B)
 
     assert_frame_equal(
-        df.select(gpl.col("g").geo.fix_out_of_bounds(action="clamp")),
+        df.select(geo.col("g").geo.fix_out_of_bounds(action="clamp")),
         df.select(geo.fix_out_of_bounds("g", action="clamp")),
     )
 

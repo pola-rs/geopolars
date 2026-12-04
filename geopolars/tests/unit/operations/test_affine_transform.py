@@ -8,8 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from tests.unit.conftest import (
     XY,
     XYM,
@@ -176,7 +175,7 @@ def test_the_namespace_forwards(coords: pl.DataFrame) -> None:
     matrix = (1.5, 0.0, 2.0, 0.0, 1.0, 0.0, 0.5, 0.0, 1.0, 1.0, 2.0, 3.0)
 
     assert_frame_equal(
-        df.select(gpl.col("point").geo.affine_transform(matrix)),
+        df.select(geo.col("point").geo.affine_transform(matrix)),
         df.select(geo.affine_transform("point", matrix)),
     )
 
@@ -313,6 +312,6 @@ def test_the_namespace_forwards_an_origin_column(line_coords: pl.DataFrame) -> N
     matrix = [0.5, -2, 3, 1.5, 10, -20]
 
     assert_frame_equal(
-        df.select(gpl.col("line").geo.affine_transform(matrix, "origin")),
+        df.select(geo.col("line").geo.affine_transform(matrix, "origin")),
         df.select(geo.affine_transform("line", matrix, "origin")),
     )

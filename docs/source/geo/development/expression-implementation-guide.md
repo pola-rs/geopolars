@@ -115,7 +115,7 @@ It adds no kernel of its own, so it is C-tier, but its speed is that of the kern
 
 You might want to change exactly what you want to put here using `pipe_with_dtype`
 (through `on_geometry`) to change what you wish to lower it to based on the metadata.
-For that, you can dispatch on the input's geometry through `on_geometry` in `geo/_dispatch.py`.
+For that, you can dispatch on the input's geometry through `on_geometry` in `geopolars/_dispatch.py`.
 This wraps `Expr.pipe_with_dtype`, so the callback runs once at plan time
 with the concrete geometry dtype and returns a plain expression for that geometry only.
 The dtype carries the column's metadata (such as the CRS).

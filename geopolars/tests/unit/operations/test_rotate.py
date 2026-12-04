@@ -10,8 +10,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from tests.unit.conftest import (
     XY,
     XYM,
@@ -195,7 +194,7 @@ def test_the_namespace_forwards(line_coords: pl.DataFrame) -> None:
     assert_frame_equal(
         line_coordinates(
             df.select(
-                gpl.col("line").geo.rotate(math.pi / 4, "rad", "x", (1.0, 2.0, 3.0))
+                geo.col("line").geo.rotate(math.pi / 4, "rad", "x", (1.0, 2.0, 3.0))
             )
         ),
         line_coordinates(
@@ -368,6 +367,6 @@ def test_the_namespace_forwards_an_origin_column(line_coords: pl.DataFrame) -> N
     df = XYZ.lines(line_coords).with_columns(origin=geo.mean_coordinate("line"))
 
     assert_frame_equal(
-        df.select(gpl.col("line").geo.rotate(30, origin="origin")),
+        df.select(geo.col("line").geo.rotate(30, origin="origin")),
         df.select(geo.rotate("line", 30, origin="origin")),
     )

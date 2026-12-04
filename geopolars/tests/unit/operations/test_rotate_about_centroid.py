@@ -9,8 +9,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from tests.unit.conftest import XY, XYM, XYZ, XYZM, Dimension, coordinates
 
 RD = "EPSG:28992"
@@ -175,7 +174,7 @@ def test_the_namespace_forwards(line_coords: pl.DataFrame) -> None:
 
     assert_frame_equal(
         df.select(
-            gpl.col("line").geo.rotate_about_centroid(
+            geo.col("line").geo.rotate_about_centroid(
                 math.pi / 4, "rad", "x", weighing_method="3d"
             )
         ),
@@ -189,6 +188,6 @@ def test_the_namespace_forwards_on_row_error() -> None:
     df = _line_without_length()
 
     assert_frame_equal(
-        df.select(gpl.col("line").geo.rotate_about_centroid(90, on_row_error="null")),
+        df.select(geo.col("line").geo.rotate_about_centroid(90, on_row_error="null")),
         df.select(geo.rotate_about_centroid("line", 90, on_row_error="null")),
     )

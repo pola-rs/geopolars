@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import BoxXY, PointXY, Wkb
 from tests.unit.operations.test_set_crs import _geometries, _points
 

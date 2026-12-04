@@ -11,8 +11,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import BoxXY, LineStringXY, PointXY, PolygonXY
 
 _XY = pl.Struct({"x": pl.Float64, "y": pl.Float64})
@@ -217,7 +216,7 @@ def test_namespace_matches_the_functional_api() -> None:
     ).select(pl.col("line").ext.to(LineStringXY()))
 
     assert_frame_equal(
-        df.select(gpl.col("line").geo.null_out_invalid_geoarrow()),
+        df.select(geo.col("line").geo.null_out_invalid_geoarrow()),
         df.select(geo.null_out_invalid_geoarrow("line")),
     )
 

@@ -8,8 +8,8 @@ It uses only polars under the hood, no custom nodes and no magic!
 
 import polars as pl
 
-import geopolars as gpl
-from geopolars import PointXYM, geo
+import geopolars as geo
+from geopolars import PointXYM
 
 # Four soil samples: where they were taken, and what was measured there.
 # `value` is the measure a point carries as `m`.
@@ -63,4 +63,4 @@ print("\nThe whole thing is one lazy query, so it streams:")
 print(center.collect(engine="streaming"))
 
 print("\nThe namespace spelling is the same expression:")
-print(collection.select(center=gpl.col("samples").geo.mean_coordinate()).collect())
+print(collection.select(center=geo.col("samples").geo.mean_coordinate()).collect())

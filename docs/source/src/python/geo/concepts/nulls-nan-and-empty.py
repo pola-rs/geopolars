@@ -1,7 +1,8 @@
 # --8<-- [start:df]
 import polars as pl
 
-from geopolars import PolygonXY, geo
+import geopolars as geo
+from geopolars import PolygonXY
 
 df = pl.DataFrame(
     {

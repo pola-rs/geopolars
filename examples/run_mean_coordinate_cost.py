@@ -22,12 +22,11 @@ import time
 
 import polars as pl
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import LineStringType
 
-# Not `from geopolars.geo import ...`: that name is the function, not the module.
-impl = importlib.import_module("geopolars.geo.mean_coordinate")
+# Not `from geopolars import ...`: that name is the function, not the module.
+impl = importlib.import_module("geopolars.mean_coordinate")
 
 AXES = ("x", "y", "m")
 SAMPLES = pl.col("samples")
@@ -49,7 +48,7 @@ def frames(rows: int, vertices: int) -> tuple[pl.DataFrame, pl.DataFrame]:
         .select("samples")
         .collect()
     )
-    geo_df = plain.lazy().select(SAMPLES.ext.to(gpl.LineStringXYM())).collect()
+    geo_df = plain.lazy().select(SAMPLES.ext.to(geo.LineStringXYM())).collect()
     return plain, geo_df
 
 
@@ -112,7 +111,7 @@ def layers(plain: pl.DataFrame, geo_df: pl.DataFrame) -> dict[str, pl.LazyFrame]
             [
                 pl.when(pl.coalesce([SAMPLES.is_not_null() & intact, pl.lit(False)]))
                 .then(pl.struct([pl.coalesce([m, nothing]) for m in means(storage)]))
-                .ext.to(gpl.PointXYM())
+                .ext.to(geo.PointXYM())
             ]
         )
     )

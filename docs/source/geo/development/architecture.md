@@ -78,20 +78,20 @@ then calls `pl.register_extension_type` for the Python side.
 ## Expressions
 
 Expressions are the operations on these types.
-Each operation is written once, as a function in the **functional API** (`geopolars/geo/`),
-which is available as `from geopolars import geo` and then `geo.area("parcel")`.
-The **namespace API** (`geopolars/expr/geo.py`, `gpl.col("parcel").geo.area()`)
+Each operation is written once, as a function in the **functional API** (one module per operation in `geopolars/`),
+which is available as `import geopolars as geo` and then `geo.area("parcel")`.
+The **namespace API** (`geopolars/expr/geo.py`, `geo.col("parcel").geo.area()`)
 is a thin wrapper in which every method just forwards to the functional version.
-New functionality is added in `geo/`, plus a one-line method in the namespace.
+New functionality is added as a new module, plus a one-line method in the namespace.
 
 Because of this, dependencies only go one way.
-Nothing in `datatypes` imports from `geo`, and nothing in `geo` imports from `expr`.
+Nothing in `datatypes` imports from the functional modules, and nothing in those imports from `expr`.
 
 ```text
-expr (namespaces) →  geo (functional) →  datatypes.
+expr (namespaces) →  functional modules →  datatypes.
 ```
 
-On the Rust side, `src/expr/` mirrors `geo/` module by module (`area.rs`, `affine.rs`, `crs.rs`, ...),
+On the Rust side, `src/expr/` mirrors the functional modules one by one (`area.rs`, `affine.rs`, `crs.rs`, ...),
 and `src/geoarrow/` is the shared glue: dtypes, and lining up the chunks of two geometry columns.
 `src/proj.rs` asks PROJ about a CRS.
 Picking the kernel for each kind of geometry happens in `geopolars-core`.
@@ -101,5 +101,5 @@ and read the Arrow storage through the views of `geopolars-views`.
 ## Type checker
 
 `register_expr_namespace` patches `.geo` onto `pl.Expr` at runtime, which a checker can't see.
-To fix this, we make `gpl.col` / `as_plugin` return a `PluginExpr` subclass that declares it.
+To fix this, we make `geo.col` / `as_plugin` return a `PluginExpr` subclass that declares it.
 This is the purpose of `expr/plugin.py`.

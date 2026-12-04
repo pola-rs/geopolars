@@ -10,8 +10,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_frame_equal
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     BoxType,
     BoxXY,
@@ -28,7 +27,7 @@ from geopolars.datatypes import (
 )
 
 if TYPE_CHECKING:
-    from geopolars.geo.fix_out_of_bounds import CrsBounds
+    from geopolars.fix_out_of_bounds import CrsBounds
 
 WGS84 = "EPSG:4326"
 UTM31N = "EPSG:32631"
@@ -464,7 +463,7 @@ def test_namespace_matches_the_functional_api() -> None:
     df = pl.DataFrame(storage.ext.to(PointXY(crs=WGS84)))
 
     assert_frame_equal(
-        df.select(gpl.col("g").geo.is_valid_geoarrow(out_of_bounds=geo.OutOfBounds())),
+        df.select(geo.col("g").geo.is_valid_geoarrow(out_of_bounds=geo.OutOfBounds())),
         df.select(geo.is_valid_geoarrow("g", out_of_bounds=geo.OutOfBounds())),
     )
 
@@ -476,7 +475,7 @@ def test_namespace_passes_the_checks_on() -> None:
     )
     checks = {"check_null_coordinates": False, "check_finite_coordinates": True}
 
-    out = df.select(gpl.col("g").geo.is_valid_geoarrow(**checks))
+    out = df.select(geo.col("g").geo.is_valid_geoarrow(**checks))
 
     assert_frame_equal(out, df.select(geo.is_valid_geoarrow("g", **checks)))
     assert out["g"].to_list() == [True, False]

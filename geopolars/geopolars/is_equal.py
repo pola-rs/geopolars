@@ -1,0 +1,87 @@
+"""Whether two geometries are equal, coordinate by coordinate.
+
+A native kernel (A-tier) compares the coordinates in place,
+stopping at the first that is not equal.
+"""
+
+from __future__ import annotations
+
+from typing import TYPE_CHECKING
+
+from polars.plugins import register_plugin_function
+
+from geopolars._dispatch import ensure_same_crs, on_geometry_pair
+from geopolars._docs import doc
+from geopolars._utils import LIB, validate_coincidence_tolerances
+
+if TYPE_CHECKING:
+    import polars as pl
+
+    from geopolars._typing import IntoExprColumn
+    from geopolars.datatypes import GeoArrowType
+
+
+@doc(paired_with="compared against")
+def is_equal(
+    a: IntoExprColumn,
+    b: IntoExprColumn,
+    *,
+    abs_tol: float | None = None,
+    rel_tol: float | None = None,
+    # TODO: make default true
+    nans_equal: bool = False,
+    include_z: bool = True,
+    include_m: bool = True,
+) -> pl.Expr:
+    """Whether two geometries are equal, row by row, as a `bool`.
+    {broadcast_single_geometry}
+
+    Every coordinate has to equal the one at the same position in the other,
+    so a ring that starts at another vertex, or runs the other way, is not equal.
+    The same goes for the parts of a multi-geometry, even though they have no order of their own.
+    See `is_topologically_equal` to compare geometries however they are stored.
+
+    {coincidence_axes}
+    {coincidence_tolerance}
+    {tolerance_range}
+
+    Following Polars, NaN == NaN by default.
+    As it follows, one empty point is therefore also equal to another equal point.
+    TODO: ^ make the code follow this
+    `nans_equal=False` makes a NaN not equal to another NaN.
+
+    `a` and `b` have to be the same kind and dimension, or an error is raised at plan time.
+    {same_crs_pair}
+
+    .. code-block:: python
+
+        df.filter(geo.is_equal("parcel", "surveyed", abs_tol=0.01))
+    """
+    validate_coincidence_tolerances(abs_tol, rel_tol)
+    kwargs = {
+        "abs_tol": abs_tol,
+        "rel_tol": rel_tol,
+        "nans_equal": nans_equal,
+        "include_z": include_z,
+        "include_m": include_m,
+    }
+
+    def build(
+        a: pl.Expr, a_dtype: GeoArrowType, b: pl.Expr, b_dtype: GeoArrowType
+    ) -> pl.Expr:
+        if type(a_dtype) is not type(b_dtype):
+            msg = (
+                "is_equal expects two geometries of the same type,"
+                f" got: {a_dtype!r} and {b_dtype!r}"
+            )
+            raise TypeError(msg)
+        ensure_same_crs(a_dtype, b_dtype)
+        return register_plugin_function(
+            plugin_path=LIB,
+            args=[a, b],
+            function_name="is_equal",
+            kwargs=kwargs,
+            is_elementwise=True,
+        )
+
+    return on_geometry_pair(a, b, build)

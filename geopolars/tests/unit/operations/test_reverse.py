@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 import polars as pl
 import pytest
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     LineStringXY,
     MultiLineStringXY,

@@ -16,7 +16,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_frame_equal, assert_series_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,

@@ -12,7 +12,7 @@ from collections.abc import Callable
 import polars as pl
 import pytest
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import GeoArrowType
 from tests.unit.conftest import Dimension
 

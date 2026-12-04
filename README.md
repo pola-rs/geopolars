@@ -56,8 +56,8 @@ import os
 
 import polars as pl
 
-import geopolars as gpl
-from geopolars import MultiPolygonXY, geo
+import geopolars as geo
+from geopolars import MultiPolygonXY
 
 # Polars' GeoParquet support is still experimental, and must be switched on.
 os.environ["POLARS_GEOPARQUET_READ"] = "1"
@@ -90,7 +90,7 @@ cities.with_columns(geo.crs_to_projjson("geometry")).sink_parquet("cities.parque
 ```
 
 Every operation is also in the `.geo` namespace:
-`gpl.col("geometry").geo.area()` is the same as `geo.area("geometry")`.
+`geo.col("geometry").geo.area()` is the same as `geo.area("geometry")`.
 
 ## Installation
 

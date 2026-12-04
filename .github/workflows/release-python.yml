@@ -116,7 +116,7 @@ jobs:
           python - <<'EOF'
           import polars as pl
 
-          from geopolars import geo
+          import geopolars as geo
 
           df = pl.DataFrame({"lon": [4.9, 5.12], "lat": [52.37, 52.09]}).select(
               p=geo.point("lon", "lat", crs="EPSG:4326")

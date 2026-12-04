@@ -9,8 +9,7 @@ import polars as pl
 import pytest
 from polars.exceptions import ComputeError
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,
@@ -204,7 +203,7 @@ def test_python_and_the_plugin_agree_byte_for_byte() -> None:
 def test_the_dispatchers_and_namespace_pass_the_crs_on() -> None:
     df = _points().select(
         dispatched=geo.line_string("point", crs=WGS84),
-        namespaced=gpl.col("point").geo.line_string(crs=WGS84),
+        namespaced=geo.col("point").geo.line_string(crs=WGS84),
         columns=geo.line_string(
             pl.lit(pl.Series([[1.0]])), pl.lit(pl.Series([[3.0]])), crs=WGS84
         ),

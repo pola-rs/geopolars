@@ -9,7 +9,7 @@ import polars as pl
 import pytest
 from polars.exceptions import ComputeError
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import (
     GeoArrowType,
     LineStringXY,

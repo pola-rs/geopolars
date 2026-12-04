@@ -1,4 +1,4 @@
-"""Building `geoarrow.linestring` columns with `geopolars.geo.line_string`."""
+"""Building `geoarrow.linestring` columns with `geopolars.line_string`."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import pytest
 from polars.exceptions import ComputeError
 from polars.testing import assert_frame_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import LineStringXY
 from tests.unit.conftest import Dimension, line_coordinates
 

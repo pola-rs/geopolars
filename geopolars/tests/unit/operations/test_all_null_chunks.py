@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_series_equal
 
-from geopolars import geo
+import geopolars as geo
 from geopolars.datatypes import MultiPolygonXY, PointXY
 
 _XY_RINGS = pl.List(pl.List(pl.Struct({"x": pl.Float64, "y": pl.Float64})))

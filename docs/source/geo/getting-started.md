@@ -15,13 +15,11 @@ GeoPolars is usually imported next to Polars:
 ```python
 import polars as pl
 
-import geopolars as gpl
-from geopolars import geo
+import geopolars as geo
 ```
 
 Importing `geopolars` adds the `geo` namespace to Polars expressions.
-`gpl` holds the geometry data types, `gpl.col`, and `with_covering` for GeoParquet.
-`geo` holds every geometry operation.
+`geo` holds every geometry operation, the geometry data types, `geo.col`, and `with_covering` for GeoParquet.
 
 The first is a *functional* API, in the `geo` module:
 
@@ -33,7 +31,7 @@ The first is a *functional* API, in the `geo` module:
 
 The second uses the `geo` namespace on expressions:
 
-{{code_block('geo/getting-started','namespace',['gpl.col','geo.translate'])}}
+{{code_block('geo/getting-started','namespace',['geo.col','geo.translate'])}}
 
 ```python exec="on" result="text" session="geo/getting-started"
 --8<-- "python/geo/getting-started.py:namespace"
@@ -44,7 +42,7 @@ The second uses the `geo` namespace on expressions:
     Both APIs are fully type-checked, but with an asterisk.
     Plain `pl.col("route").geo...` works at runtime,
     but a type checker cannot see namespaces that `register_expr_namespace` patches onto `pl.Expr`.
-    Use `gpl.col` instead, to keep static typing.
+    Use `geo.col` instead, to keep static typing.
 
 The API reference lists every geometry operation.
 They are written under the functional API, but hold exactly the same for the namespace API.

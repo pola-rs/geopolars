@@ -2,7 +2,7 @@
 Coordinate reference systems
 ============================
 
-.. currentmodule:: geopolars.geo
+.. currentmodule:: geopolars
 
 .. autosummary::
     :toctree: api/
