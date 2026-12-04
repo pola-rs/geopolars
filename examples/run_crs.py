@@ -44,7 +44,8 @@ print("declared CRS:", crs_of(points, "xy"), "\n")
 rd = points.select(
     "city",
     geo.col("xy").geo.to_crs("EPSG:28992"),
-    geo.col("xyzm").geo.to_crs("EPSG:28992"),
+    # Neither CRS specifies z, so z can only be kept as is, which we have to allow.
+    geo.col("xyzm").geo.to_crs("EPSG:28992", allow_projection_with_unscaled_z=True),
 )
 print(f"Reprojected to the Dutch national grid (EPSG:28992), in metres: {rd}")
 print("declared CRS:", crs_of(rd, "xy"))
@@ -125,7 +126,7 @@ try:
     )
     lines_lf.collect_schema()
 except pl.exceptions.ComputeError as e:
-    detail = next(l for l in str(e).splitlines() if "already declare" in l)
+    detail = next(l for l in str(e).splitlines() if "is already" in l)
     print(f"  {type(e).__name__}: {detail.strip()}")
 print()
 
