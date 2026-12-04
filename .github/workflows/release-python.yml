@@ -43,20 +43,22 @@ jobs:
           - runner: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             manylinux: '2_28'
-          - runner: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            manylinux: musllinux_1_2
-          - runner: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-            manylinux: musllinux_1_2
+          # Disabled until they build.
+          # - runner: ubuntu-latest
+          #   target: x86_64-unknown-linux-musl
+          #   manylinux: musllinux_1_2
+          # - runner: ubuntu-24.04-arm
+          #   target: aarch64-unknown-linux-musl
+          #   manylinux: musllinux_1_2
           - runner: macos-15-intel
             target: x86_64-apple-darwin
           - runner: macos-15
             target: aarch64-apple-darwin
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
-          - runner: windows-11-arm
-            target: aarch64-pc-windows-msvc
+          # Disabled until it builds.
+          # - runner: windows-11-arm
+          #   target: aarch64-pc-windows-msvc
     permissions:
       contents: read
     steps:
