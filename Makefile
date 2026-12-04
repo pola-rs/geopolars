@@ -25,8 +25,8 @@ UV_SYNC = if [ -e $(POLARS_DIR)/.reinstall ]; then \
 # so cargo recompiles pyo3 and all of polars on top of it every time.
 # Building in our own venv keeps that path, and so cargo's cache, stable.
 # A fresh venv has no maturin yet to build with, so that first build stays isolated.
-install: UV_SYNC_ARGS = --reinstall-package geopolars \
-	$(if $(wildcard .venv/bin/maturin),--no-build-isolation-package geopolars)
+install: UV_SYNC_ARGS = --reinstall-package polars-geo \
+	$(if $(wildcard .venv/bin/maturin),--no-build-isolation-package polars-geo)
 install: polars-src
 	export MATURIN_PEP517_ARGS="--profile dev"; $(UV_SYNC)
 

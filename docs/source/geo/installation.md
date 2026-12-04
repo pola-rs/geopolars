@@ -4,7 +4,7 @@ GeoPolars is a Python package that builds on Polars.
 Install it with pip:
 
 ```bash
-pip install geopolars
+pip install polars-geo
 ```
 
 This also installs Polars, if you do not have it yet.

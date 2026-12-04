@@ -5,7 +5,7 @@ description = "Dev environment for the geopolars polars plugin"
 requires-python = ">=3.11"
 dependencies = [
     "geopandas>=1.1.4",
-    "geopolars",
+    "polars-geo",
     "maturin>=1.12.4",
     "polars>=2.0.0rc2",
     # uv ignores sources for transitive dependencies,
@@ -24,11 +24,11 @@ package = false
 [tool.uv.workspace]
 members = ["geopolars"]
 
-# Resolve geopolars from the workspace instead of PyPI. uv installs
+# Resolve polars-geo from the workspace instead of PyPI. uv installs
 # workspace members editable by default, which is what puts the compiled
 # cdylib next to the Python sources where `plugin_path=LIB` expects it.
 [tool.uv.sources]
-geopolars = { workspace = true }
+polars-geo = { workspace = true }
 polars = { path = ".polars/py-polars" }
 polars-runtime-32 = { path = ".polars/py-polars/runtime/polars-runtime-32" }
 

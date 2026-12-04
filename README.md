@@ -89,7 +89,7 @@ Every operation is also in the `.geo` namespace:
 Install the latest GeoPolars version with:
 
 ```sh
-pip install geopolars
+pip install polars-geo
 ```
 
 GeoPolars is in alpha: expect breaking changes between releases.
