@@ -112,15 +112,17 @@ def fix_out_of_bounds(
       so that data in the 0 to 360 convention fits as well.
     - `"area_of_use"`: as `"crs"`, and `x` and `y` also have to lie inside the area
       PROJ says the CRS is meant for (UTM zone 31N covers 0 to 6 degrees east, for one).
-      Only the latitude is bounded for an area of use that crosses the antimeridian.
+      In a geographic CRS, an area of use that crosses the antimeridian only bounds the latitude.
       Data just past the area of use is common and often fine,
       so the default `action="drop"` may remove more than you want.
-      A compound CRS without an area of use takes the one of its horizontal part.
+      A compound CRS without an area of use takes the one of its horizontal part,
+      as does a CRS with a shift to WGS 84 (a `TOWGS84` in WKT1).
       A CRS can also be written without one, as in WKT1, a PROJ string, or PROJJSON without `usages`.
       It then takes the area of use of the database CRS whose code it carries.
-      Without a code, it takes that of the database CRS PROJ finds equivalent to it.
+      Without a code the database knows, it takes that of the database CRS PROJ finds equivalent to it.
       If PROJ finds several equally close whose areas of use differ, it raises:
       declare the CRS by the code it is meant as instead (see `set_crs`).
+      It also raises if none of these gives an area of use.
     - `"area_of_use_wrapped_longitude"`: as `"area_of_use"`, with longitude as in `"crs_wrapped_longitude"`.
 
     `x` is always the longitude and `y` the latitude, as GeoArrow stores them,

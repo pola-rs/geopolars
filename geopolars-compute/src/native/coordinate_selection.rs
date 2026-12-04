@@ -28,7 +28,7 @@ pub struct NonFinite {
 pub struct CoordinateSelection {
     pub non_finite: Option<NonFinite>,
     /// The bounds outside which a coordinate is selected.
-    /// The empty point is never selected for lying outside them.
+    /// Only a finite `x` or `y` can lie outside them, so the empty point never does.
     pub bounds: Option<Bounds>,
 }
 
@@ -163,7 +163,7 @@ fn selected_coords_with<
         CHECK_NON_FINITE & is_non_finite_value(x[i], y[i], z, m)
     };
     let is_out_of_bounds = |i: usize| CHECK_BOUNDS & is_outside(bounds, x[i], y[i]);
-    // The empty point is NaN in x, so it is never finite, but never outside any bounds either.
+    // The empty point is NaN in x and y, so it is never finite, but never outside any bounds either.
     // Whether a coordinate is empty therefore only matters for one that is not finite.
     bitmap_from_fn(
         len,

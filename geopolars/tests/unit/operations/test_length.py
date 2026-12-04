@@ -21,7 +21,7 @@ from geopolars.datatypes import (
     PointXY,
     PolygonXY,
 )
-from tests.unit.conftest import BNG_WKT1_TOWGS84, XY, Dimension
+from tests.unit.conftest import BNG_ODN_WKT1_TOWGS84, BNG_WKT1_TOWGS84, XY, Dimension
 
 WGS84 = "EPSG:4326"
 UNIT_SPHERE = "+proj=longlat +R=1 +type=crs"
@@ -412,9 +412,9 @@ def test_length_forwards_by_the_crs(crs: str | None) -> None:
 
 @pytest.mark.parametrize(
     "crs",
-    ["EPSG:3857", "ESRI:54009", BNG_WKT1_TOWGS84],
+    ["EPSG:3857", "ESRI:54009", BNG_WKT1_TOWGS84, BNG_ODN_WKT1_TOWGS84],
     # A `TOWGS84` makes PROJ wrap the British National Grid in a bound CRS.
-    ids=["mercator", "mollweide", "bound"],
+    ids=["mercator", "mollweide", "bound", "compound-of-bound"],
 )
 def test_auto_measures_a_projected_crs_on_the_plane(crs: str) -> None:
     df = _lines([[(500_000.0, 0.0), (500_000.0, 4_000_000.0)]], crs=crs)

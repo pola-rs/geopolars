@@ -306,12 +306,18 @@ def test_points_in_different_crss_are_refused_while_resolving_the_schema() -> No
         lf.collect_schema()
 
 
-@pytest.mark.parametrize("crs", [WGS84, "EPSG:3857"], ids=["geographic", "projected"])
+@pytest.mark.parametrize(
+    "crs",
+    [WGS84, "EPSG:3857", "EPSG:999999"],
+    ids=["geographic", "projected", "unknown"],
+)
 @pytest.mark.parametrize("distance_method", ["auto", "geodesic"])
 def test_points_in_different_crss_are_refused_before_their_crs_is_judged(
     crs: str, distance_method: DistanceMethod
 ) -> None:
-    """Whichever CRS `a` has, the mismatch is what is reported."""
+    """Whichever CRS `a` has, the mismatch is what is reported.
+    PROJ does not know the code of `"unknown"`, so judging it to pick the method would fail first.
+    """
     lf = pl.LazyFrame(
         {
             "a": _pairs([(0.0, 0.0)], [(1.0, 1.0)], crs=crs)["a"],

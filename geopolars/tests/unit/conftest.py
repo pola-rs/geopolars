@@ -72,6 +72,15 @@ BNG_WKT1_TOWGS84 = (
     'AUTHORITY["EPSG","27700"]]'
 )
 
+# The same with ODN heights on top, which PROJ reads as a compound CRS around the bound one.
+BNG_ODN_WKT1_TOWGS84 = (
+    'COMPD_CS["OSGB 1936 / British National Grid + ODN height",'
+    + BNG_WKT1_TOWGS84
+    + ',VERT_CS["ODN height",VERT_DATUM["Ordnance Datum Newlyn",2005,AUTHORITY["EPSG","5101"]],'
+    'UNIT["metre",1,AUTHORITY["EPSG","9001"]],AXIS["Gravity-related height",UP],'
+    'AUTHORITY["EPSG","5701"]],AUTHORITY["EPSG","7405"]]'
+)
+
 
 class Dimension(NamedTuple):
     """One supported dimension: its dtypes and the coordinates it carries.

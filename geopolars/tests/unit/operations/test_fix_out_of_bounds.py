@@ -299,6 +299,91 @@ def test_an_identified_crs_whose_matches_disagree_is_refused(
         _fix(PointXY(crs=crs), *_line((500_000, 5_000_000)), crs_bounds="area_of_use")
 
 
+# WGS 84 / TM 6 NE (EPSG:2311) by name, but on 7°E rather than 6°E,
+# which PROJ only matches to it with a confidence of 25.
+TM_6_NE_ON_7E = (
+    'PROJCS["WGS 84 / TM 6 NE",GEOGCS["WGS 84",DATUM["WGS_1984",'
+    'SPHEROID["WGS 84",6378137,298.257223563]],PRIMEM["Greenwich",0],'
+    'UNIT["degree",0.0174532925199433]],PROJECTION["Transverse_Mercator"],'
+    'PARAMETER["latitude_of_origin",0],PARAMETER["central_meridian",7],'
+    'PARAMETER["scale_factor",0.9996],PARAMETER["false_easting",500000],'
+    'PARAMETER["false_northing",0],UNIT["metre",1]]'
+)
+
+
+@pytest.mark.parametrize(
+    "crs",
+    [
+        TM_6_NE_ON_7E,
+        "+proj=tmerc +lat_0=0 +lon_0=7.5 +k=1 +x_0=0 +y_0=0 +ellps=GRS80 +units=m +type=crs",
+    ],
+    ids=["weak-match", "no-match"],
+)
+def test_a_crs_proj_cannot_identify_has_no_area_of_use(crs: str) -> None:
+    with pytest.raises(ComputeError, match="PROJ knows no area of use"):
+        _fix(PointXY(crs=crs), *_line((500_000, 500_000)), crs_bounds="area_of_use")
+
+
+# WGS 84 with a made-up area of use of its own and no code, under EGM96 heights.
+BENELUX_WGS84_EGM96_WKT2 = (
+    'COMPOUNDCRS["Benelux lon/lat + EGM96 height",'
+    'GEOGCRS["Benelux lon/lat",DATUM["World Geodetic System 1984",'
+    'ELLIPSOID["WGS 84",6378137,298.257223563]],CS[ellipsoidal,2],'
+    'AXIS["latitude",north,ANGLEUNIT["degree",0.0174532925199433]],'
+    'AXIS["longitude",east,ANGLEUNIT["degree",0.0174532925199433]],'
+    'USAGE[SCOPE["unknown"],AREA["Benelux"],BBOX[49,2,54,8]]],'
+    'VERTCRS["EGM96 height",VDATUM["EGM96 geoid"],CS[vertical,1],'
+    'AXIS["gravity-related height (H)",up,LENGTHUNIT["metre",1]]]]'
+)
+
+
+def test_a_compound_crs_takes_the_own_area_of_use_of_its_horizontal_part() -> None:
+    """PROJ would identify the horizontal part as EPSG:4326, which covers the world."""
+    points = _line((5, 52), (-100, 40))
+
+    out = _fix(PointXY(crs=BENELUX_WGS84_EGM96_WKT2), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
+# Mollweide as ESRI writes it in WKT1, which has no area of use.
+MOLLWEIDE_WKT1_ESRI = (
+    'PROJCS["World_Mollweide",GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",'
+    'SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],'
+    'UNIT["Degree",0.0174532925199433]],PROJECTION["Mollweide"],'
+    'PARAMETER["False_Easting",0.0],PARAMETER["False_Northing",0.0],'
+    'PARAMETER["Central_Meridian",0.0],UNIT["Meter",1.0]]'
+)
+
+
+def test_a_crs_only_esri_has_takes_the_area_of_use_of_its_esri_match() -> None:
+    """PROJ identifies this as ESRI:54009, which no EPSG CRS matches, and which is meant for the world."""
+    points = _line((0, 0), (30_000_000, 0))
+
+    out = _fix(PointXY(crs=MOLLWEIDE_WKT1_ESRI), *points, crs_bounds="area_of_use")
+
+    assert out == [points[0], _EMPTY]
+
+
+# OSGB 1936 (EPSG:4277) as GDAL 2 writes it.
+# Its `TOWGS84` makes PROJ read it as a bound CRS around the geographic one.
+OSGB36_WKT1_TOWGS84 = (
+    'GEOGCS["OSGB 1936",DATUM["OSGB_1936",'
+    'SPHEROID["Airy 1830",6377563.396,299.3249646,AUTHORITY["EPSG","7001"]],'
+    'TOWGS84[446.448,-125.157,542.06,0.15,0.247,0.842,-20.489],AUTHORITY["EPSG","6277"]],'
+    'PRIMEM["Greenwich",0,AUTHORITY["EPSG","8901"]],'
+    'UNIT["degree",0.0174532925199433,AUTHORITY["EPSG","9122"]],AUTHORITY["EPSG","4277"]]'
+)
+
+
+def test_a_bound_geographic_crs_is_bounded_as_the_crs_it_wraps() -> None:
+    points = _line((-2, 52), (0, 95))
+
+    out = _fix(PointXY(crs=OSGB36_WKT1_TOWGS84), *points, crs_bounds="crs")
+
+    assert out == [points[0], _EMPTY]
+
+
 def test_the_bounds_are_in_the_unit_of_each_axis() -> None:
     """NTF (Paris) declares latitude first, in grads: `y` runs to ±100, `x` to ±200."""
     points = _line((0, 95), (0, 101), (210, 0))

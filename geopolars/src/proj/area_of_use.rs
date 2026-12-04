@@ -15,8 +15,9 @@ use super::{Context, Horizontal, Object};
 
 /// The minimum confidence (out of 100) at which a CRS without an area of use
 /// takes the one of the database CRS that PROJ identifies it as.
-/// PROJ gives 70 when it finds the two equivalent but for their names (`+proj=utm +zone=31 +datum=WGS84` and EPSG:32631),
-/// and only 25 when their names are merely similar (a hand-made `+proj=tmerc` and EPSG:2311).
+/// 70 is the lowest PROJ gives two equivalent CRSs, when only their names differ
+/// (`+proj=utm +zone=31 +datum=WGS84` and EPSG:32631).
+/// Below it, PROJ does not find them equivalent: a bare `+proj=tmerc +lon_0=6` matches EPSG:2311 at only 25.
 const MIN_IDENTIFY_CONFIDENCE: c_int = 70;
 
 impl Context {
@@ -41,8 +42,9 @@ impl Context {
                 return Ok(Some(area));
             }
         }
-        // PROJ cannot always identify a CRS by its definition alone.
-        // It gives GDAL's WKT1 of EPSG:3035 a confidence of only 25, although it says `AUTHORITY["EPSG","3035"]`.
+        // The code the CRS carries goes before identifying it,
+        // as PROJ cannot always identify a CRS by its definition alone:
+        // it gives GDAL's WKT1 of EPSG:3035 a confidence of only 25, although that WKT says `AUTHORITY["EPSG","3035"]`.
         if let Some(area) = self.database_area_of_use_degrees(horizontal.crs()) {
             return Ok(Some(area));
         }

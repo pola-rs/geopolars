@@ -1,6 +1,6 @@
 //! What PROJ knows about a CRS:
-//! the longitude/latitude CRS behind it and its ellipsoid, its bounds, and whether it is equal-area.
-//! It also says where a CRS is meant to be used ([area_of_use]).
+//! the longitude/latitude CRS behind it and its ellipsoid, its bounds and where it is meant to be used
+//! ([Context::area_of_use_degrees]), and whether it is equal-area.
 //!
 //! The `proj` crate only exposes transformations,
 //! so we interface directly through `proj-sys`.
@@ -377,7 +377,7 @@ impl Context {
     }
 
     /// Projects the area `[west, south, east, north]` in degrees through `from_lonlat`,
-    /// as the bounds `[xmin, ymin, xmax, ymax]` it covers on the plane.
+    /// as the bounds `[xmin, ymin, xmax, ymax]` it covers in the normalised `x` and `y` of the CRS.
     ///
     /// # Safety
     /// `from_lonlat` must come from [transformation_from_lonlat](Self::transformation_from_lonlat) in this context.
