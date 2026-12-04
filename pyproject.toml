@@ -7,7 +7,8 @@ dependencies = [
     "geopandas>=1.1.4",
     "geopolars",
     "maturin>=1.12.4",
-    "polars>=2.0.0rc2",
+    # The release that the Rust crates are pinned to in the root Cargo.toml.
+    "polars==2.2.0",
     # uv ignores sources for transitive dependencies,
     # but polars pulls this in.
     "polars-runtime-32",
@@ -29,8 +30,12 @@ members = ["geopolars"]
 # cdylib next to the Python sources where `plugin_path=LIB` expects it.
 [tool.uv.sources]
 geopolars = { workspace = true }
-polars = { path = ".polars/py-polars" }
-polars-runtime-32 = { path = ".polars/py-polars/runtime/polars-runtime-32" }
+# We use a release of Polars from PyPI.
+# Uncomment these to build it from your own fork instead,
+# see "Building against an unreleased Polars" in the contributing guide.
+# Leave them commented out in PRs.
+# polars = { path = ".polars/py-polars" }
+# polars-runtime-32 = { path = ".polars/py-polars/runtime/polars-runtime-32" }
 
 [tool.ruff]
 # resolve first-party imports (`geopolars`, `tests`) from here

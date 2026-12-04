@@ -58,6 +58,10 @@ proj = { version = "0.31", features = ["bundled_proj"] }
 # Used for what it does not expose (e.g. a CRS's ellipsoid).
 # Must match the version `proj` pins, so both link the same bundled PROJ.
 proj-sys = "0.27"
+# Not used directly: `bundled` makes proj-sys link SQLite statically,
+# as a wheel cannot depend on the system's libsqlite3.
+# Keep on the version proj-sys pins.
+libsqlite3-sys = { version = "0.35", features = ["bundled"] }
 geoarrow-schema = "0.9.0"
 # Views over the GeoArrow storage, `Kind`, and `GeoDimension`.
 geopolars-views = { path = "../geopolars-views" }

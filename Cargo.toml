@@ -38,11 +38,13 @@ debug = "line-tables-only"
 lto = "thin"
 codegen-units = 1
 
-# We build against a specific polars commit,
-# currently the polars 2.2 release.
-# The Makefile reads `git` and `rev` from here and checks out the same commit into .polars to build Python polars.
-# Using a a git source rather than a path into .polars, 
-# because cargo only hides # warnings from dependencies that are not path dependencies.
+# We build against a Polars release, currently 2.2 (the commit of tag py-2.2.0).
+# Keep the `polars` pin in the root pyproject.toml on the same release.
+# Leave this on a Polars release in PRs.
+# To temporarily build against your own fork, see "Building against an unreleased Polars" in the contributing guide.
+# The Makefile reads `git` and `rev` from here and checks out that commit into .polars.
+# Using a git source rather than a path into .polars,
+# because cargo only hides warnings from dependencies that are not path dependencies.
 # Be sure to keep them all the same!
 [patch.crates-io]
 polars = { git = "https://github.com/pola-rs/polars", rev = "08b2814ce6386c0efe0fea512912353f42a8b7b6" }

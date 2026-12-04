@@ -1,0 +1,176 @@
+# Build the wheels, publish them to PyPI, and tag the release as py-<version>.
+# Run it as a dry run to build and smoke-test the wheels without publishing.
+
+name: Release Python
+
+on:
+  workflow_dispatch:
+    inputs:
+      # Latest commit to include with the release. If omitted, use the latest commit on the chosen branch.
+      sha:
+        description: Commit SHA
+        type: string
+      dry-run:
+        description: Dry run
+        type: boolean
+        default: false
+
+env:
+  RUSTFLAGS: -C debuginfo=0 # Do not produce debug symbols to keep memory usage down
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 2_28 has a recent enough sqlite3 for PROJ.
+          - runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            manylinux: '2_28'
+          # Native, as cross-compiling the bundled PROJ and GEOS is fragile.
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            manylinux: '2_28'
+          # Disabled until they build.
+          # - runner: ubuntu-latest
+          #   target: x86_64-unknown-linux-musl
+          #   manylinux: musllinux_1_2
+          # - runner: ubuntu-24.04-arm
+          #   target: aarch64-unknown-linux-musl
+          #   manylinux: musllinux_1_2
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          # Disabled until it builds.
+          # - runner: windows-11-arm
+          #   target: aarch64-pc-windows-msvc
+    permissions:
+      contents: read
+    steps:
+      - name: Check out codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      # After the checkout, which the local action needs.
+      - name: Set up build environment (ARM64 Windows)
+        if: matrix.runner == 'windows-11-arm'
+        uses: ./.github/actions/setup-windows-arm64
+
+      # The wheel is abi3, so one interpreter builds it for every Python version.
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+
+      # The bundled PROJ generates its database with the sqlite3 binary.
+      # Linux installs it in the build container, and macOS already has it.
+      - name: Install SQLite
+        if: runner.os == 'Windows'
+        run: |
+          choco install sqlite -y
+
+      # Editors read docstrings from source, so they need the `@doc` ones filled in.
+      - name: Fill in docstrings
+        run: |
+          python scripts/expand_docstrings.py geopolars/geopolars
+
+      - name: Build wheel
+        uses: PyO3/maturin-action@e83996d129638aa358a18fbd1dfb82f0b0fb5d3b
+        with:
+          working-directory: geopolars
+          target: ${{ matrix.target }}
+          manylinux: ${{ matrix.manylinux }}
+          # The manylinux containers use dnf, the musllinux ones (rust-musl-cross) apt.
+          before-script-linux: |
+            if command -v dnf >/dev/null; then
+              dnf install -y sqlite
+            else
+              apt-get update && apt-get install -y sqlite3
+            fi
+          args: --release --out dist
+
+      # Away from the build directory, this also checks that PROJ finds its embedded database.
+      - name: Smoke test wheel
+        # musl wheels cannot be installed on the glibc runners.
+        if: ${{ !endsWith(matrix.target, '-musl') }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -m pip install "$GITHUB_WORKSPACE"/geopolars/dist/*.whl polars
+          python - <<'EOF'
+          import polars as pl
+
+          from geopolars import geo
+
+          df = pl.DataFrame({"lon": [4.9, 5.12], "lat": [52.37, 52.09]}).select(
+              p=geo.point("lon", "lat", crs="EPSG:4326")
+          )
+          rd = df.select(geo.to_crs("p", "EPSG:28992")).select(x=geo.x("p"), y=geo.y("p"))
+          assert 120_000 < rd["x"][0] < 123_000 and 486_000 < rd["y"][0] < 489_000, rd
+          d = df.select(
+              geo.distance(pl.col("p").first(), pl.col("p").last(), distance_method="geodesic")
+          ).item()
+          assert 30_000 < d < 40_000, d
+          EOF
+
+      - name: Upload wheel
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: wheels-${{ matrix.target }}
+          path: geopolars/dist
+
+  publish:
+    if: ${{ !inputs.dry-run }}
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: release-python
+      url: https://pypi.org/project/geopolars
+    permissions:
+      # For trusted publishing.
+      id-token: write
+    steps:
+      - name: Download wheels
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          pattern: wheels-*
+          merge-multiple: true
+          path: dist
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+
+  create-tag:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check out codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      - name: Tag release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("geopolars/pyproject.toml", "rb"))["project"]["version"])')
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/py-$VERSION" -f sha="$(git rev-parse HEAD)"

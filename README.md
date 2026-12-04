@@ -97,7 +97,7 @@ Every operation is also in the `.geo` namespace:
 Install the latest GeoPolars version with:
 
 ```sh
-pip install geopolars
+pip install polars[geo]
 ```
 
 GeoPolars is in alpha: expect breaking changes between releases.
@@ -107,8 +107,9 @@ in the user guide for what it requires and comes with.
 <details>
 <summary><b>Compile GeoPolars from source</b></summary>
 
-GeoPolars builds against a pinned commit of Polars,
-which `make install` checks out into `.polars` and builds as well.
+GeoPolars builds against a Polars release, and installs that release from PyPI.
+To build against an unreleased Polars commit instead,
+see the [contributing guide](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/development/contributing/index.md#building-against-an-unreleased-polars).
 
 1. Install the latest [Rust compiler](https://www.rust-lang.org/tools/install)
    and [uv](https://docs.astral.sh/uv/getting-started/installation/).
