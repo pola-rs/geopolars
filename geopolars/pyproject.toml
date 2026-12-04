@@ -4,7 +4,7 @@ requires = ["maturin>=1.0,<=1.12.4"]
 build-backend = "maturin"
 
 [project]
-name = "polars-geo"
+name = "geopolars"
 description = "Geospatial data types and operations for Polars"
 readme = "../README.md"
 authors = [{ name = "Aida van de Wetering" }, { name = "GeoPolars contributors" }]

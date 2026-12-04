@@ -141,7 +141,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: release-python
-      url: https://pypi.org/project/polars-geo
+      url: https://pypi.org/project/geopolars
     permissions:
       # For trusted publishing.
       id-token: write
