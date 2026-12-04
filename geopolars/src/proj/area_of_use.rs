@@ -46,52 +46,68 @@ impl Context {
         if let Some(area) = self.database_area_of_use_degrees(horizontal.crs()) {
             return Ok(Some(area));
         }
-        Ok(self.area_of_use_degrees_identified(horizontal.crs(), name))
+        self.area_of_use_degrees_identified(horizontal.crs(), name)
     }
 
+    /// The area of use of the database CRS that PROJ identifies `crs` as,
+    /// `None` if PROJ is not confident enough of any.
+    /// Fails if PROJ finds several equally close, whose areas of use differ.
+    ///
+    /// # Safety
+    /// `crs` must be a CRS created in this context.
     unsafe fn area_of_use_degrees_identified(
         &self,
         crs: &Object<'_>,
         name: &str,
-    ) -> Option<[f64; 4]> {
+    ) -> PolarsResult<Option<[f64; 4]>> {
         let mut confidence = ptr::null_mut();
         // Asks every authority, not only EPSG.
         // Restricting it to "EPSG" would be faster,
         // but would miss a CRS that only ESRI has, such as Mollweide written as ESRI WKT1.
         let matches = proj_identify(self.0, crs.0, ptr::null(), ptr::null(), &mut confidence);
         if matches.is_null() {
-            return None;
+            return Ok(None);
         }
-        // PROJ sorts the matches by decreasing confidence,
-        // but often gives several authorities the same one, each with their own area of use.
-        // A PROJ string of Lambert-93, for one, matches IGNF:LAMB93 (from 5.5°W) as well as EPSG:2154 (from 9.86°W).
-        // EPSG goes first among those, so that the CRS gets the same area as when written as an EPSG code.
+        // PROJ sorts the matches by decreasing confidence.
         let count = proj_list_get_count(matches).max(0) as usize;
-        let area = if count > 0 && *confidence >= MIN_IDENTIFY_CONFIDENCE {
-            let is_epsg = |crs: &Object<'_>| {
-                let auth_name = proj_get_id_auth_name(crs.0, 0);
-                !auth_name.is_null() && CStr::from_ptr(auth_name).to_bytes() == b"EPSG"
-            };
-            let tied: Vec<_> = (0..count)
+        let tied: Vec<_> = if count > 0 && *confidence >= MIN_IDENTIFY_CONFIDENCE {
+            (0..count)
                 .take_while(|&i| *confidence.add(i) == *confidence)
                 .filter_map(|i| {
                     self.object(proj_list_get(self.0, matches, i as c_int), name)
                         .ok()
                 })
-                .collect();
-            tied.iter()
-                .find(|crs| is_epsg(crs))
-                .or(tied.first())
-                // A match can lack an area of use itself,
-                // as EPSG:32631 does when it is the match for UTM zone 31N in ESRI WKT1.
-                // Its area is therefore taken from the database.
-                .and_then(|best| self.database_area_of_use_degrees(best))
+                .collect()
         } else {
-            None
+            Vec::new()
         };
+        // Each match holds its own reference, so it outlives the list.
         proj_int_list_destroy(confidence);
         proj_list_destroy(matches);
-        area
+
+        // A match can lack an area of use itself,
+        // as EPSG:32631 does when it is the match for UTM zone 31N in ESRI WKT1.
+        // Its area is therefore taken from the database.
+        let areas: Vec<_> = tied
+            .iter()
+            .filter_map(|tied| Some((code_of(tied)?, self.database_area_of_use_degrees(tied)?)))
+            .collect();
+        let Some(&(_, area)) = areas.first() else {
+            return Ok(None);
+        };
+        // PROJ often finds several equally close, each with their own area of use.
+        // A PROJ string of PNG94 zone 55, for one, is as close to EPSG:5551 (Papua New Guinea)
+        // as to EPSG:7855 (Australia).
+        // Picking either would silently bound the data by the wrong area, so that is up to the user.
+        if areas.iter().all(|&(_, other)| other == area) {
+            return Ok(Some(area));
+        }
+        let codes: Vec<&str> = areas.iter().map(|(code, _)| code.as_str()).collect();
+        polars_bail!(
+            ComputeError: "PROJ finds the CRS {name} equally close to {}, whose areas of use differ; \
+            declare it by the code it is meant as, with `set_crs(..., force=True)`",
+            codes.join(", ")
+        )
     }
 
     /// # Safety
@@ -136,4 +152,16 @@ impl Context {
         let stored = self.object(stored, "").ok()?;
         self.own_area_of_use_degrees(&stored)
     }
+}
+
+/// # Safety
+/// `crs` must still be alive in its context.
+unsafe fn code_of(crs: &Object<'_>) -> Option<String> {
+    let auth_name = proj_get_id_auth_name(crs.0, 0);
+    let code = proj_get_id_code(crs.0, 0);
+    if auth_name.is_null() || code.is_null() {
+        return None;
+    }
+    let [auth_name, code] = [auth_name, code].map(|s| CStr::from_ptr(s).to_string_lossy());
+    Some(format!("{auth_name}:{code}"))
 }

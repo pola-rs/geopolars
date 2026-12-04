@@ -118,8 +118,9 @@ def fix_out_of_bounds(
       A compound CRS without an area of use takes the one of its horizontal part.
       A CRS can also be written without one, as in WKT1, a PROJ string, or PROJJSON without `usages`.
       It then takes the area of use of the database CRS whose code it carries.
-      Without a code, it takes that of the database CRS PROJ finds equivalent to it,
-      preferring an EPSG one among those PROJ finds equally close.
+      Without a code, it takes that of the database CRS PROJ finds equivalent to it.
+      If PROJ finds several equally close whose areas of use differ, it raises:
+      declare the CRS by the code it is meant as instead (see `set_crs`).
     - `"area_of_use_wrapped_longitude"`: as `"area_of_use"`, with longitude as in `"crs_wrapped_longitude"`.
 
     `x` is always the longitude and `y` the latitude, as GeoArrow stores them,

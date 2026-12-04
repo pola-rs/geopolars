@@ -6,6 +6,7 @@ import math
 
 import polars as pl
 import pytest
+from polars.exceptions import ComputeError
 from polars.testing import assert_frame_equal
 
 import geopolars as geo
@@ -272,24 +273,30 @@ def test_a_bound_crs_takes_the_area_of_use_of_the_crs_it_wraps() -> None:
     assert out == [points[0], _EMPTY]
 
 
-# Lambert-93 as a PROJ string, which PROJ finds equivalent to both EPSG:2154 and IGNF:LAMB93.
+# Lambert-93 as a PROJ string, which PROJ finds as close to IGNF:LAMB93 (from 5.5°W)
+# as to EPSG:2154 (from 9.86°W).
 LAMBERT_93_PROJ = (
     "+proj=lcc +lat_0=46.5 +lon_0=3 +lat_1=49 +lat_2=44 +x_0=700000 +y_0=6600000"
     " +ellps=GRS80 +units=m +type=crs"
 )
+# PNG94 / PNGMG94 zone 55 as a PROJ string, which PROJ finds as close to EPSG:5551 (Papua New Guinea)
+# as to EPSG:7855 (Australia).
+PNG94_ZONE_55_PROJ = (
+    "+proj=utm +zone=55 +south +ellps=GRS80 +units=m +no_defs +type=crs"
+)
 
 
-def test_an_identified_crs_takes_the_area_of_use_of_its_epsg_match() -> None:
-    """9°W lies within EPSG:2154, which runs from 9.86°W, but west of IGNF:LAMB93, from 5.5°W."""
-    lonlat = pl.DataFrame({"x": [-9.0], "y": [46.0]}).select(
-        geo.point("x", "y", crs=WGS84).alias("g")
-    )
-    projected = lonlat.select(geo.to_crs("g", "EPSG:2154"))
-    (point,) = projected.select(pl.col("g").ext.storage())["g"].to_list()
-
-    out = _fix(PointXY(crs=LAMBERT_93_PROJ), point, crs_bounds="area_of_use")
-
-    assert out == [point]
+@pytest.mark.parametrize(
+    ("crs", "match"),
+    [(LAMBERT_93_PROJ, "EPSG:2154"), (PNG94_ZONE_55_PROJ, "EPSG:5551")],
+    ids=["lambert-93", "png94"],
+)
+def test_an_identified_crs_whose_matches_disagree_is_refused(
+    crs: str, match: str
+) -> None:
+    """Picking one of them would bound the data by an area it may not be in."""
+    with pytest.raises(ComputeError, match=rf"{match}.*areas of use differ"):
+        _fix(PointXY(crs=crs), *_line((500_000, 5_000_000)), crs_bounds="area_of_use")
 
 
 def test_the_bounds_are_in_the_unit_of_each_axis() -> None:
