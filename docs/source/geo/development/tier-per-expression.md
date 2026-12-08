@@ -97,12 +97,27 @@ In this table:
 - RIG = short-circuits, and returns the input geometry directly
 
 [^1]: GEOS does not support m values (for this operation), so its value is dropped, and an m-less
-variant is returned. [^2]: user chooses method, all of which differ in implementation method.
-Planar: A; geodesic: PROJ + GGL, needs a CRS. [^3]: Convex hull only cares around the points, not
-the actual geometry. See the implementation in `geopolars-compute`. [^4]: Metadata relabeling [^5]:
-Also takes a `list[LineString]`. [^6]: GEOS keeps z, but drops m for topology-preserving
-simplification (`preserve_topology=True`). For Douglas-Peucker (the default), GEOS keeps m, but it
-does not reach the output yet. [^7]: Takes any two kinds, which need not be the same. [^8]: Pairs
-the rows of both sides, or compares a single geometry on either side against every row of the other.
+variant is returned.
+
+[^2]: user chooses method, all of which differ in implementation method. Planar: A; geodesic: PROJ +
+GGL, needs a CRS.
+
+[^3]: Convex hull only cares around the points, not the actual geometry. See the implementation in
+`geopolars-compute`.
+
+[^4]: Metadata relabeling
+
+[^5]: Also takes a `list[LineString]`.
+
+[^6]: GEOS keeps z, but drops m for topology-preserving simplification (`preserve_topology=True`).
+For Douglas-Peucker (the default), GEOS keeps m, but it does not reach the output yet.
+
+[^7]: Takes any two kinds, which need not be the same.
+
+[^8]: Pairs the rows of both sides, or compares a single geometry on either side against every row
+of the other.
+
 [^9]: The output only has the axes both sides have: a z only if both have a z, and an m only if both
-have an m. [^10]: C with `in_crs`, a wrapper that first reprojects both sides with `to_crs`.
+have an m.
+
+[^10]: C with `in_crs`, a wrapper that first reprojects both sides with `to_crs`.

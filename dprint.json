@@ -10,6 +10,7 @@
     ".polars/",
     ".venv/",
     "docs/nav.toml",
+    "**/.nav.md",
     "**/target/"
   ],
   "plugins": [
