@@ -107,13 +107,9 @@ in the user guide for what it requires and comes with.
 <details>
 <summary><b>Compile GeoPolars from source</b></summary>
 
-GeoPolars builds against a Polars release, and installs that release from PyPI.
-To build against an unreleased Polars commit instead,
-see the [contributing guide](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/development/contributing/index.md#building-against-an-unreleased-polars).
-
 1. Install the latest [Rust compiler](https://www.rust-lang.org/tools/install)
    and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-2. Install what the bundled PROJ and GEOS are built with:
+2. Install a toolchain for the bundled PROJ and GEOS:
     - a C++ compiler and CMake, for both.
     - SQLite, both the library and the `sqlite3` binary, for PROJ only.
    On Debian or Ubuntu: `sudo apt-get install build-essential cmake sqlite3 libsqlite3-dev`.
