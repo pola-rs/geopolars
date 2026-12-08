@@ -125,7 +125,6 @@ It is marked experimental.
 `distance_method: Literal["auto", "planar", "geodesic"] = "auto"`
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Passed to functions that *measure* a distance or an area.
 This chooses whether distances or areas are measured on the plane or along the ellipsoid.
 For more information on the difference between the options,
 see `docs/source/geo/concepts/crs.md`.
@@ -158,10 +157,10 @@ see `docs/source/geo/concepts/crs.md`.
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 Passed to functions that take a distance as an *input*, such as `buffer`, `simplify` and `offset_curve`.
-Such a distance only really makes sense on data in a projected CRS,
-where it is in the unit of the plane, while in longitude/latitude, it would be in degrees.
 This functions as a little guard rail so you don't accidentally run such a function on longitude/latitude data,
 as the result is probably not what you're looking for.
+Such a distance only really makes sense on data in a projected CRS,
+where it is in the unit of the plane, while in longitude/latitude, it would be in degrees.
 
 - `allow_geographic = False` raises an error at plan time if you try to run
   a function with data in a geographic CRS.
@@ -181,7 +180,7 @@ Its default here is `"crs_wrapped_longitude"`, which lets longitudes from 180 to
 Data stored from 0 to 360 then measures as it would from -180 to 180,
 as does a box across the antimeridian (see `to_polygon`).
 
-A NaN or infinite `x` or `y` never lies outside the bounds, so neither does an empty point inside a geometry
+A non-finite `x` or `y` never lies outside the bounds, so neither does an empty point inside a geometry
 (see `Bounds <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#bounds>`_ in the user guide).
 When `area` measures geodesically, `early_coord_check` runs first.
 A row that fails it gets NaN, without its coordinates being checked against the bounds.
