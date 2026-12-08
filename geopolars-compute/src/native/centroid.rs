@@ -19,7 +19,7 @@
 //!
 //! ## `ANCHOR`
 //!
-//! The [CentroidAnchor] that every ring of a polygon fans out from.
+//! The [enum@CentroidAnchor] that every ring of a polygon fans out from.
 
 use std::ops::Range;
 

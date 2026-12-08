@@ -1,7 +1,7 @@
 # Getting started
 
-GeoPolars stores geometries in GeoArrow columns, with a [data type](concepts/geometry-types.md) per kind of geometry.
-Below, we [read a column of WKT](io.md#wkt-and-wkb) into linestrings.
+GeoPolars stores geometries in GeoArrow columns, with a [data type](concepts/geometry-types.md) per
+kind of geometry. Below, we [read a column of WKT](io.md#wkt-and-wkb) into linestrings.
 
 {{code_block('geo/getting-started','df',['DataFrame','geo.from_wkt','LineStringXY'])}}
 
@@ -9,8 +9,8 @@ Below, we [read a column of WKT](io.md#wkt-and-wkb) into linestrings.
 --8<-- "python/geo/getting-started.py:df"
 ```
 
-We present two equivalent APIs, and all functionality is available through both.
-GeoPolars is usually imported next to Polars:
+We present two equivalent APIs, and all functionality is available through both. GeoPolars is
+usually imported next to Polars:
 
 ```python
 import polars as pl
@@ -18,10 +18,10 @@ import polars as pl
 import geopolars as geo
 ```
 
-Importing `geopolars` adds the `geo` namespace to Polars expressions.
-`geo` holds every geometry operation, the geometry data types, `geo.col`, and `with_covering` for GeoParquet.
+Importing `geopolars` adds the `geo` namespace to Polars expressions. `geo` holds every geometry
+operation, the geometry data types, `geo.col`, and `with_covering` for GeoParquet.
 
-The first is a *functional* API, in the `geo` module:
+The first is a _functional_ API, in the `geo` module:
 
 {{code_block('geo/getting-started','functional',['geo.translate','geo.to_wkt'])}}
 
@@ -44,5 +44,5 @@ The second uses the `geo` namespace on expressions:
     but a type checker cannot see namespaces that `register_expr_namespace` patches onto `pl.Expr`.
     Use `geo.col` instead, to keep static typing.
 
-The API reference lists every geometry operation.
-They are written under the functional API, but hold exactly the same for the namespace API.
+The API reference lists every geometry operation. They are written under the functional API, but
+hold exactly the same for the namespace API.
