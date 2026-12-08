@@ -5,9 +5,9 @@ edition.workspace = true
 license.workspace = true
 
 [dependencies]
+# The kernels on the views.
+geopolars-compute = { path = "../geopolars-compute" }
 # The views over the GeoArrow storage, and `Kind`.
 geopolars-views = { path = "../geopolars-views" }
-# The kernels on those views.
-geopolars-compute = { path = "../geopolars-compute" }
 polars-arrow = { workspace = true }
 polars-core = { workspace = true }

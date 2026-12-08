@@ -16,12 +16,46 @@ default = ["extension-module"]
 extension-module = ["pyo3/extension-module"]
 
 [dependencies]
-polars = { workspace = true, features = [
-  "allow_unused",
-  "dtype-extension",
-  "dtype-struct",
-] }
-polars-core = { workspace = true, features = [
+polars = { workspace = true, features = ["allow_unused", "dtype-extension", "dtype-struct"] }
+# The array types under a Series. polars does not re-export them publicly.
+polars-arrow = { workspace = true }
+
+# abi3-py311 gives one wheel for 3.11+, matching the requires-python of the polars we build against.
+# extension-module is behind the default feature above, not set here.
+pyo3 = { workspace = true, features = ["abi3-py311"] }
+pyo3-polars = { workspace = true, features = ["derive"] }
+
+geo-traits = "0.3.0"
+geoarrow-schema = "0.9.0"
+# The kernels on the views.
+geopolars-compute = { path = "../geopolars-compute" }
+# Picks the kernel for each kind of geometry.
+geopolars-core = { path = "../geopolars-core" }
+# Views over the GeoArrow storage, `Kind`, and `GeoDimension`.
+geopolars-views = { path = "../geopolars-views" }
+# Not used directly: `bundled` makes proj-sys link SQLite statically,
+# as a wheel cannot depend on the system's libsqlite3.
+# Keep on the version proj-sys pins.
+libsqlite3-sys = { version = "0.35", features = ["bundled"] }
+# Bundled with the plugin rather than using the system installation (portability).
+proj = { version = "0.31", features = ["bundled_proj"] }
+# The C API under `proj`.
+# Used for what it does not expose (e.g. a CRS's ellipsoid).
+# Must match the version `proj` pins, so both link the same bundled PROJ.
+proj-sys = "0.27"
+serde = { workspace = true, features = ["derive"] }
+# for maximum interoperability, we should not reshuffle keys when (re-)constructing metadata.
+serde_json = { version = "1", features = ["preserve_order"] }
+# WKB encoding and decoding, through geo-traits.
+# Keep on the version geoarrow-array pins.
+wkb = "0.9.2"
+# WKT encoding and decoding, through geo-traits.
+# Keep on the version geoarrow-array pins.
+wkt = { version = "0.15.0", default-features = false }
+
+[dependencies.polars-core]
+workspace = true
+features = [
   "dtype-extension",
   "dtype-struct",
   # Frames cross from Python with all their columns,
@@ -41,39 +75,4 @@ polars-core = { workspace = true, features = [
   "dtype-u8",
   "dtype-u16",
   "dtype-u128",
-] }
-# The array types under a Series. polars does not re-export them publicly.
-polars-arrow = { workspace = true }
-
-pyo3-polars = { workspace = true, features = ["derive"] }
-# abi3-py311 gives one wheel for 3.11+, matching the requires-python of the polars we build against.
-# extension-module is behind the default feature above, not set here.
-pyo3 = { workspace = true, features = ["abi3-py311"] }
-
-serde = { workspace = true, features = ["derive"] }
-geo-traits = "0.3.0"
-# Bundled with the plugin rather than using the system installation (portability).
-proj = { version = "0.31", features = ["bundled_proj"] }
-# The C API under `proj`.
-# Used for what it does not expose (e.g. a CRS's ellipsoid).
-# Must match the version `proj` pins, so both link the same bundled PROJ.
-proj-sys = "0.27"
-# Not used directly: `bundled` makes proj-sys link SQLite statically,
-# as a wheel cannot depend on the system's libsqlite3.
-# Keep on the version proj-sys pins.
-libsqlite3-sys = { version = "0.35", features = ["bundled"] }
-geoarrow-schema = "0.9.0"
-# Views over the GeoArrow storage, `Kind`, and `GeoDimension`.
-geopolars-views = { path = "../geopolars-views" }
-# The kernels on those views.
-geopolars-compute = { path = "../geopolars-compute" }
-# Picks the kernel for each kind of geometry.
-geopolars-core = { path = "../geopolars-core" }
-# WKB encoding and decoding, through geo-traits.
-# Keep on the version geoarrow-array pins.
-wkb = "0.9.2"
-# WKT encoding and decoding, through geo-traits.
-# Keep on the version geoarrow-array pins.
-wkt = { version = "0.15.0", default-features = false }
-# for maximum interoperability, we should not reshuffle keys when (re-)constructing metadata.
-serde_json = { version = "1", features = ["preserve_order"] }
+]
