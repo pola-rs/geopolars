@@ -40,12 +40,10 @@ print(result)
 # --8<-- [end:measure]
 
 # --8<-- [start:mismatch]
-from polars.exceptions import ComputeError
-
 both = cities.with_columns(dutch=dutch["geometry"])
 try:
     both.select(geo.distance("geometry", "dutch"))
-except ComputeError as err:
+except ValueError as err:
     print(err)
 # --8<-- [end:mismatch]
 

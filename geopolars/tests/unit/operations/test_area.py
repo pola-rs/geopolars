@@ -369,9 +369,9 @@ def test_a_non_finite_x_gives_a_non_finite_area(
     (square,) = _areas(area, _rings([_SQUARE], crs=crs))
 
     for early_coord_check in ("finite", "finite_and_empty", "off"):
-        # With the check off, an infinite x would otherwise lie outside the bounds of WGS84.
+        # A non-finite x never lies outside the bounds, so checking them changes nothing.
         checked = partial(
-            area, early_coord_check=early_coord_check, on_out_of_bounds="ignore"
+            area, early_coord_check=early_coord_check, on_out_of_bounds="error"
         )
         got = _areas(checked, df)
         assert got[0] == square
@@ -480,6 +480,26 @@ def test_a_nan_is_not_outside_the_bounds(distance_method: DistanceMethod) -> Non
         (got,) = _areas(area, _relabelled([broken], crs=WGS84))
 
         assert math.isnan(got)
+
+
+@pytest.mark.parametrize("value", [math.inf, -math.inf])
+@pytest.mark.parametrize("axis", ["x", "y"])
+def test_an_infinity_is_not_outside_the_bounds(axis: str, value: float) -> None:
+    """As a NaN, an infinite coordinate passes the bounds, so it comes out in the area."""
+    area = partial(_area_by("planar"), on_out_of_bounds="error")
+    broken = [_DEGREE_SQUARE[0], {"x": 0.5, "y": 0.5, axis: value}, *_DEGREE_SQUARE[1:]]
+
+    (got,) = _areas(area, _relabelled([broken], crs=WGS84))
+
+    assert not math.isfinite(got)
+
+
+def test_the_finite_axis_of_an_infinite_coordinate_is_still_checked() -> None:
+    area = partial(_area_by("planar"), on_out_of_bounds="error")
+    broken = [_DEGREE_SQUARE[0], {"x": math.inf, "y": -100.0}, *_DEGREE_SQUARE[1:]]
+
+    with pytest.raises(ComputeError, match=r"\(inf, -100\) lies outside the bounds"):
+        _areas(area, _relabelled([broken], crs=WGS84))
 
 
 @pytest.mark.parametrize(
@@ -755,10 +775,17 @@ def test_geodesic_refuses_a_geometry_without_a_crs_at_plan_time() -> None:
         lf.collect_schema()
 
 
+# LAEA Europe with a shift to WGS 84, which PROJ reads as a bound CRS.
+LAEA_EUROPE_TOWGS84 = (
+    "+proj=laea +lat_0=52 +lon_0=10 +x_0=4321000 +y_0=3210000 +ellps=GRS80"
+    " +towgs84=0,0,0,0,0,0,0 +units=m +type=crs"
+)
+
+
 @pytest.mark.parametrize(
     "crs",
-    ["EPSG:3035", "EPSG:6933", "ESRI:54009", "ESRI:53008"],
-    ids=["lambert-azimuthal", "cylindrical", "mollweide", "sinusoidal"],
+    ["EPSG:3035", "EPSG:6933", "ESRI:54009", "ESRI:53008", LAEA_EUROPE_TOWGS84],
+    ids=["lambert-azimuthal", "cylindrical", "mollweide", "sinusoidal", "bound"],
 )
 def test_an_equal_area_crs_is_measured_on_its_plane(crs: str) -> None:
     """Its plane keeps areas, so there is no need to go to the ellipsoid."""

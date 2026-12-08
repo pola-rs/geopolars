@@ -28,7 +28,7 @@ pub struct NonFinite {
 pub struct CoordinateSelection {
     pub non_finite: Option<NonFinite>,
     /// The bounds outside which a coordinate is selected.
-    /// The empty point is never selected for lying outside them.
+    /// Only a finite `x` or `y` can lie outside them, so the empty point never does.
     pub bounds: Option<Bounds>,
 }
 
@@ -59,18 +59,13 @@ pub(crate) fn is_non_finite_value(x: f64, y: f64, z: Option<f64>, m: Option<f64>
     !(x.is_finite() & y.is_finite() & z.is_none_or(f64::is_finite) & m.is_none_or(f64::is_finite))
 }
 
-#[inline(always)]
-fn is_within(bounds: &Bounds, x: f64, y: f64) -> bool {
-    let [xmin, ymin, xmax, ymax] = *bounds;
-    (xmin <= x) & (x <= xmax) & (ymin <= y) & (y <= ymax)
-}
-
-/// Whether `x` or `y` lies outside `bounds`.
-/// Unlike in [is_within], a NaN never lies outside them, so neither does the empty point.
+/// Whether a finite `x` or `y` lies outside `bounds`.
+/// A NaN or infinite value never does, so neither does the empty point.
+/// [NonFinite] selects those instead.
 #[inline(always)]
 fn is_outside(bounds: &Bounds, x: f64, y: f64) -> bool {
     let [xmin, ymin, xmax, ymax] = *bounds;
-    (x < xmin) | (xmax < x) | (y < ymin) | (ymax < y)
+    ((x < xmin) | (xmax < x)) & x.is_finite() | ((y < ymin) | (ymax < y)) & y.is_finite()
 }
 
 /// Whether none of `x` and `y` lies outside `bounds`.
@@ -128,13 +123,8 @@ fn bitmap_from_fn(
     Bitmap::from_u8_vec(bytes, len)
 }
 
-/// If `CHECK_NON_FINITE=true`, the coordinates are checked by [CoordinateSelection::non_finite].
-/// If `CHECK_BOUNDS=true`, the coordinates are checked by [CoordinateSelection::bounds].
-/// If `Z=true`, the z values are read too.
-/// If `M=true`, the m values are read too.
-///
-/// The rules take values rather than [ValidCoords].
-/// The pass then has no branches within a run of 64 coordinates, and compiles to SIMD.
+/// Marks the selected coordinates as [selected_coords] does, with each check as a const flag.
+/// `filter` is only read with `CHECK_NON_FINITE=true`, and `bounds` with `CHECK_BOUNDS=true`.
 fn selected_coords_with<
     const CHECK_NON_FINITE: bool,
     const CHECK_BOUNDS: bool,
@@ -164,16 +154,17 @@ fn selected_coords_with<
         include_z,
         include_m,
     } = filter;
+    // The rules below take values rather than `ValidCoords`,
+    // so that the pass has no branches within a run of 64 coordinates, and compiles to SIMD.
     let z_of = |i: usize| Z.then(|| z[i]);
     let m_of = |i: usize| M.then(|| m[i]);
     let is_non_finite = |i: usize| {
         let (z, m) = (z_of(i).filter(|_| include_z), m_of(i).filter(|_| include_m));
         CHECK_NON_FINITE & is_non_finite_value(x[i], y[i], z, m)
     };
-    let is_out_of_bounds = |i: usize| CHECK_BOUNDS & !is_within(bounds, x[i], y[i]);
-    // The empty point is NaN in x, so it is never finite nor within any bounds.
-    // Whether a coordinate is empty therefore only matters for one that is not finite,
-    // or that lies outside them.
+    let is_out_of_bounds = |i: usize| CHECK_BOUNDS & is_outside(bounds, x[i], y[i]);
+    // The empty point is NaN in x and y, so it is never finite, but never outside any bounds either.
+    // Whether a coordinate is empty therefore only matters for one that is not finite.
     bitmap_from_fn(
         len,
         |i| is_non_finite(i) | is_out_of_bounds(i),
@@ -181,7 +172,7 @@ fn selected_coords_with<
             let empty = is_empty_value(x[i], y[i], z_of(i), m_of(i));
             let selected_by_non_finite =
                 is_non_finite(i) & ((empty & select_empty) | (!empty & select_non_finite));
-            selected_by_non_finite | (is_out_of_bounds(i) & !empty)
+            selected_by_non_finite | is_out_of_bounds(i)
         },
     )
 }

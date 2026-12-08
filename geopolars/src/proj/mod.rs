@@ -1,8 +1,11 @@
 //! What PROJ knows about a CRS:
-//! the longitude/latitude CRS behind it and its ellipsoid, its bounds, and whether it is equal-area.
+//! the longitude/latitude CRS behind it and its ellipsoid, its bounds and where it is meant to be used
+//! ([Context::area_of_use_degrees]), and whether it is equal-area.
 //!
-//! The `proj` crate only exposes transformations.
-//! So we need to interface directly through `proj-sys`.
+//! The `proj` crate only exposes transformations,
+//! so we interface directly through `proj-sys`.
+
+mod area_of_use;
 
 use std::ffi::{CStr, CString};
 use std::marker::PhantomData;
@@ -15,10 +18,10 @@ use proj_sys::{
     proj_context_errno_string, proj_coordoperation_get_method_info, proj_create,
     proj_create_crs_to_crs_from_pj, proj_crs_get_coordinate_system, proj_crs_get_coordoperation,
     proj_crs_get_geodetic_crs, proj_crs_get_sub_crs, proj_cs_get_axis_count, proj_cs_get_axis_info,
-    proj_cs_get_type, proj_destroy, proj_ellipsoid_get_parameters, proj_get_area_of_use,
-    proj_get_ellipsoid, proj_get_type, proj_normalize_for_visualization, proj_trans_bounds, PJ,
+    proj_cs_get_type, proj_destroy, proj_ellipsoid_get_parameters, proj_get_ellipsoid,
+    proj_get_source_crs, proj_get_type, proj_normalize_for_visualization, proj_trans_bounds, PJ,
     PJ_CONTEXT, PJ_COORDINATE_SYSTEM_TYPE_PJ_CS_TYPE_ELLIPSOIDAL, PJ_DIRECTION_PJ_FWD,
-    PJ_TYPE_PJ_TYPE_COMPOUND_CRS, PJ_TYPE_PJ_TYPE_GEOGRAPHIC_2D_CRS,
+    PJ_TYPE_PJ_TYPE_BOUND_CRS, PJ_TYPE_PJ_TYPE_COMPOUND_CRS, PJ_TYPE_PJ_TYPE_GEOGRAPHIC_2D_CRS,
     PJ_TYPE_PJ_TYPE_GEOGRAPHIC_3D_CRS, PJ_TYPE_PJ_TYPE_PROJECTED_CRS,
 };
 
@@ -165,7 +168,7 @@ pub fn crs_bounds(
     if !within_area_of_use {
         return Ok(globe);
     }
-    let [xmin, ymin, xmax, ymax] = area_of_use(crs)?;
+    let [xmin, ymin, xmax, ymax] = crs_bounds_area_of_use(crs)?;
     let area = if xmin > xmax {
         // Crossing the antimeridian: only a geographic CRS gives that back.
         [f64::NEG_INFINITY, ymin, f64::INFINITY, ymax]
@@ -183,66 +186,20 @@ pub fn crs_bounds(
     }))
 }
 
-/// The area PROJ says `crs` is meant for
-/// interpret as a bounding box
-fn area_of_use(crs: &str) -> PolarsResult<[f64; 4]> {
+/// The area PROJ says `crs` is meant for, as `[xmin, ymin, xmax, ymax]` in its own normalised `x` and `y`.
+fn crs_bounds_area_of_use(crs: &str) -> PolarsResult<[f64; 4]> {
     let ctx = Context::new()?;
     let c_crs = CString::new(crs)
         .map_err(|_| polars_err!(ComputeError: "a CRS cannot contain a NUL byte: {crs:?}"))?;
-    let lonlat = CString::new("EPSG:4326").unwrap();
 
     // SAFETY: as in `GeodeticCrs::of`.
     unsafe {
         let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
-        let (mut west, mut south, mut east, mut north) = (0.0, 0.0, 0.0, 0.0);
-        let known = proj_get_area_of_use(
-            ctx.0,
-            parsed.0,
-            &mut west,
-            &mut south,
-            &mut east,
-            &mut north,
-            ptr::null_mut(),
-        );
-        // PROJ fills in -1000 for what it does not know.
-        polars_ensure!(
-            known != 0 && west != -1000.0,
-            ComputeError: "PROJ knows no area of use for the CRS {crs}"
-        );
-
-        // Both normalised, so `x` is the longitude or easting whatever the axis order.
-        let horizontal = ctx.horizontal(&parsed, crs)?;
-        let to = ctx.object(
-            proj_normalize_for_visualization(ctx.0, horizontal.crs().0),
-            crs,
-        )?;
-        let from = ctx.object(proj_create(ctx.0, lonlat.as_ptr()), crs)?;
-        let from = ctx.object(proj_normalize_for_visualization(ctx.0, from.0), crs)?;
-        let transform = ctx.object(
-            proj_create_crs_to_crs_from_pj(ctx.0, from.0, to.0, ptr::null_mut(), ptr::null()),
-            crs,
-        )?;
-        let mut out = [0.0; 4];
-        let [xmin, ymin, xmax, ymax] = &mut out;
-        let ok = proj_trans_bounds(
-            ctx.0,
-            transform.0,
-            PJ_DIRECTION_PJ_FWD,
-            west,
-            south,
-            east,
-            north,
-            xmin,
-            ymin,
-            xmax,
-            ymax,
-            // The edges are sampled at this many points, as PROJ recommends.
-            21,
-        );
-        if ok == 0 {
-            return Err(ctx.error(crs));
-        }
-        Ok(out)
+        let Some(area) = ctx.area_of_use_degrees(&parsed, crs)? else {
+            polars_bail!(ComputeError: "PROJ knows no area of use for the CRS {crs}");
+        };
+        let from_lonlat = ctx.transformation_from_lonlat(&parsed, crs)?;
+        ctx.bounds_from_lonlat(&from_lonlat, area, crs)
     }
 }
 
@@ -278,7 +235,7 @@ const EQUAL_AREA_METHODS: &[&str] = &[
 ];
 
 /// Whether `crs` is projected, so that its `x` and `y` lie on a plane.
-/// A compound CRS is, if its horizontal part is.
+/// A compound or bound CRS counts as projected when its horizontal part is.
 ///
 /// `crs` is anything PROJ accepts.
 pub fn is_projected(crs: &str) -> PolarsResult<bool> {
@@ -290,7 +247,7 @@ pub fn is_projected(crs: &str) -> PolarsResult<bool> {
     unsafe {
         let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
         let horizontal = ctx.horizontal(&parsed, crs)?;
-        Ok(proj_get_type(horizontal.crs().0) == PJ_TYPE_PJ_TYPE_PROJECTED_CRS)
+        Ok(horizontal.is_projected())
     }
 }
 
@@ -308,7 +265,7 @@ pub fn is_equal_area(crs: &str) -> PolarsResult<bool> {
     unsafe {
         let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
         let horizontal = ctx.horizontal(&parsed, crs)?;
-        if proj_get_type(horizontal.crs().0) != PJ_TYPE_PJ_TYPE_PROJECTED_CRS {
+        if !horizontal.is_projected() {
             return Ok(false);
         }
         let conversion = ctx.object(proj_crs_get_coordoperation(ctx.0, horizontal.crs().0), crs)?;
@@ -365,8 +322,10 @@ impl Context {
         self.unit_factor(&cs, 0, name)
     }
 
-    /// The part of `crs` that holds `x` and `y`:
-    /// a compound CRS (horizontal + vertical) puts them in its first part.
+    /// The part of `crs` that holds `x` and `y`.
+    /// A compound CRS (horizontal + vertical) puts them in its first part,
+    /// and a bound CRS in the CRS it wraps.
+    /// PROJ reads a WKT1 CRS with a `TOWGS84` as a bound CRS, which only adds the shift to WGS 84.
     ///
     /// # Safety
     /// `crs` must be a CRS created in this context.
@@ -375,11 +334,80 @@ impl Context {
         crs: &'a Object<'a>,
         name: &str,
     ) -> PolarsResult<Horizontal<'a>> {
-        Ok(if proj_get_type(crs.0) == PJ_TYPE_PJ_TYPE_COMPOUND_CRS {
-            Horizontal::Part(self.object(proj_crs_get_sub_crs(self.0, crs.0, 0), name)?)
-        } else {
-            Horizontal::Whole(crs)
+        // A loop, as either can wrap the other
+        // (a compound CRS with a bound horizontal part, or a bound compound CRS).
+        let mut part: Option<Object<'a>> = None;
+        loop {
+            let current = part.as_ref().unwrap_or(crs);
+            let inner = match proj_get_type(current.0) {
+                PJ_TYPE_PJ_TYPE_COMPOUND_CRS => proj_crs_get_sub_crs(self.0, current.0, 0),
+                PJ_TYPE_PJ_TYPE_BOUND_CRS => proj_get_source_crs(self.0, current.0),
+                _ => break,
+            };
+            part = Some(self.object(inner, name)?);
+        }
+        Ok(match part {
+            Some(part) => Horizontal::Part(part),
+            None => Horizontal::Whole(crs),
         })
+    }
+
+    /// The transformation from WGS 84 longitude/latitude to the normalised `x` and `y` of `crs`,
+    /// so that `x` is the longitude or easting whatever the axis order.
+    ///
+    /// # Safety
+    /// `crs` must be a CRS created in this context.
+    unsafe fn transformation_from_lonlat<'a>(
+        &'a self,
+        crs: &'a Object<'a>,
+        name: &str,
+    ) -> PolarsResult<Object<'a>> {
+        let lonlat = CString::new("EPSG:4326").unwrap();
+        let horizontal = self.horizontal(crs, name)?;
+        let to = self.object(
+            proj_normalize_for_visualization(self.0, horizontal.crs().0),
+            name,
+        )?;
+        let from = self.object(proj_create(self.0, lonlat.as_ptr()), name)?;
+        let from = self.object(proj_normalize_for_visualization(self.0, from.0), name)?;
+        self.object(
+            proj_create_crs_to_crs_from_pj(self.0, from.0, to.0, ptr::null_mut(), ptr::null()),
+            name,
+        )
+    }
+
+    /// Projects the area `[west, south, east, north]` in degrees through `from_lonlat`,
+    /// as the bounds `[xmin, ymin, xmax, ymax]` it covers in the normalised `x` and `y` of the CRS.
+    ///
+    /// # Safety
+    /// `from_lonlat` must come from [transformation_from_lonlat](Self::transformation_from_lonlat) in this context.
+    unsafe fn bounds_from_lonlat(
+        &self,
+        from_lonlat: &Object<'_>,
+        [west, south, east, north]: [f64; 4],
+        name: &str,
+    ) -> PolarsResult<[f64; 4]> {
+        let mut out = [0.0; 4];
+        let [xmin, ymin, xmax, ymax] = &mut out;
+        let ok = proj_trans_bounds(
+            self.0,
+            from_lonlat.0,
+            PJ_DIRECTION_PJ_FWD,
+            west,
+            south,
+            east,
+            north,
+            xmin,
+            ymin,
+            xmax,
+            ymax,
+            // The edges are sampled at this many points, as PROJ recommends.
+            21,
+        );
+        if ok == 0 {
+            return Err(self.error(name));
+        }
+        Ok(out)
     }
 
     /// The size of one unit of axis `axis` of the coordinate system `cs`:
@@ -442,6 +470,12 @@ impl Horizontal<'_> {
             Horizontal::Whole(crs) => crs,
             Horizontal::Part(crs) => crs,
         }
+    }
+
+    /// # Safety
+    /// The CRS must still be alive in its context.
+    unsafe fn is_projected(&self) -> bool {
+        proj_get_type(self.crs().0) == PJ_TYPE_PJ_TYPE_PROJECTED_CRS
     }
 }
 

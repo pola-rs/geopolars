@@ -62,7 +62,9 @@ docs-api: install
 ## Build the HTML API reference with Sphinx, with the venv as it is.
 # Sphinx imports a copy of the package with the `@doc` docstrings filled in, as in the wheel,
 # which goes before the editable install on the path.
+# Autosummary never removes the stub of a function that is gone, so we clear the stubs first.
 docs-api-build:
+	find geopolars/docs/source/reference -type d -name api -prune -exec rm -rf {} +
 	rm -rf $(DOCS_PKG) && mkdir -p $(DOCS_PKG)
 	cp -r geopolars/geopolars $(DOCS_PKG)/
 	.venv/bin/python scripts/expand_docstrings.py $(DOCS_PKG)/geopolars

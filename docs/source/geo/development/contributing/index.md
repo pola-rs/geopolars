@@ -12,13 +12,16 @@ The ones you'll find yourself needing most:
 - `make test-all`: the Rust and Python tests, including the slow ones.
 - `make docs-api`: the API reference, into `target/docs/html`.
 - `make docs-guide`: the user and developer guides, into `target/docs-guide/site`.
-- `make docs-guide-serve`: the guides on http://localhost:8000.
+- `make docs-guide-serve`: the guides on <http://localhost:8000>.
 - `make docs`: both.
 
 ## Building against an unreleased Polars
 
-GeoPolars builds against a Polars release, which `make install` installs from PyPI.
-To try Polars features that are not released yet, build against your own fork or commit instead:
+GeoPolars needs to build against Polars.
+Normally (with `make install`), it builds against a pinned release.
+You might run into a situation where you need to fix something
+upstream and check how GeoPolars interacts with it though.
+For these situations, you can build against your own fork or a specific commit instead:
 
 1. Point every entry under `[patch.crates-io]` in `Cargo.toml` at your fork, with the full commit hash as `rev`.
 2. Uncomment the two `.polars` sources in the root `pyproject.toml`.

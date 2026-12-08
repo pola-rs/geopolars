@@ -25,8 +25,6 @@ CrsBounds = Literal[
 ]
 OutOfBoundsAction = Literal["set_empty", "drop", "set_null", "clamp"]
 
-# What each `crs_bounds` asks of `_crs_bounds`, as
-# `(allow_wrapped_longitude, within_area_of_use)`.
 _CRS_BOUNDS: dict[str, tuple[bool, bool]] = {
     "crs": (False, False),
     "crs_wrapped_longitude": (True, False),
@@ -37,8 +35,8 @@ _CRS_BOUNDS: dict[str, tuple[bool, bool]] = {
 
 @dataclass(frozen=True, kw_only=True)
 class OutOfBounds:
-    """Which bounds the coordinates have to lie in, and what to do with the ones outside them:
-    as `fix_out_of_bounds` does, with its arguments.
+    """Holds the arguments of `fix_out_of_bounds`,
+    which choose the bounds the coordinates have to lie in and what happens to the coordinates outside them.
     `is_valid_geoarrow` and `is_valid_ogc` only use `crs_bounds`.
     """
 
@@ -93,41 +91,60 @@ def fix_out_of_bounds(
     action: OutOfBoundsAction = "drop",
     short_lines: ShortLines = "null",
 ) -> pl.Expr:
-    """Drops, empties, nulls or clamps the coordinates that lie outside the bounds of the CRS.
+    """Drops, empties, nulls, or clamps the coordinates that lie outside the bounds of the CRS.
 
     {validity_table_start}
     {requires_no_nested_nulls}  {unexpected_results}
     {validity_table_end}
 
-    `crs_bounds` says which bounds the coordinates have to lie in.
-    They only apply to a column that declares a CRS PROJ can read.
-    An opaque SRID is skipped, unless an area of use is asked for, which then raises.
-    Without bounds, the column is returned as it is.
+    `crs_bounds` chooses which bounds the coordinates have to lie in.
+    These bounds only apply to a column that declares a CRS that PROJ can read.
+    A column without bounds, such as one with an opaque SRID, is returned as it is.
+    Asking for an area of use for an opaque SRID raises instead.
 
-    - `"crs"`, the default: in a geographic CRS, latitude has to lie within a quarter turn of the equator,
+    - `"crs"` is the default.
+      In a geographic CRS, latitude has to lie within a quarter turn of the equator,
       and longitude within half a turn of the prime meridian.
-      Each is in the unit of its own axis: ±90 and ±180 for degrees, ±100 and ±200 for grads.
+      Each is measured in the unit of its own axis,
+      so ±90 and ±180 for degrees, and ±100 and ±200 for grads.
       A projected CRS has no bounds of its own.
-    - `"crs_wrapped_longitude"`: as `"crs"`, but longitude may run up to a full turn east (360),
+    - `"crs_wrapped_longitude"` works as `"crs"`, but lets longitude run up to a full turn east (360),
       so that data in the 0 to 360 convention fits as well.
-    - `"area_of_use"`: as `"crs"`, and `x` and `y` also have to lie inside the area
-      PROJ says the CRS is meant for (UTM zone 31N covers 0 to 6 degrees east, for one).
-      Data just past it is common and often fine.
-      An area of use that crosses the antimeridian only bounds the latitude.
-    - `"area_of_use_wrapped_longitude"`: as `"area_of_use"`, with longitude as in `"crs_wrapped_longitude"`.
+    - `"area_of_use"` works as `"crs"`,
+      and also requires `x` and `y` to lie inside the area PROJ says the CRS is meant for.
+      UTM zone 31N, for example, covers 0 to 6 degrees east.
+      In a geographic CRS, an area of use that crosses the antimeridian only bounds the latitude.
+      Data just past the area of use is common. Accuracy of these is often fine,
+      so the default `action="drop"` may remove more than you want.
+    - `"area_of_use_wrapped_longitude"` works as `"area_of_use"`, with longitude as in `"crs_wrapped_longitude"`.
+
+    CRSes written as WKT1, a PROJ string, or PROJJSON without `usages` might now have an 'area of use' set.
+    In such a case, the CRS is looked up in the PROJ database, and its 'area of use' is used.
+    A compound CRS without such a code takes the area of use of its horizontal part, found the same way.
+    A CRS with a shift to WGS 84 (a `TOWGS84` in WKT1) likewise takes it from the same CRS without the shift.
+
+    No matter how extensive the PROJ database is though,
+    you can't guarantee that *every* CRS is present there.
+    If no equivalent CRS can be found, PROJ searches the database for CRSes that are equivalent.
+    If there is only one such CRS, the area of use is taken from it.
+    If there are multiple hits, all of the found (most similar)
+    CRSes need to have have to share one area of use, or this raises.
+    In such a case you must manually declare the CRS as it was intendended (see `set_crs`).
+    This also raises if none of these gives an area of use.
 
     `x` is always the longitude and `y` the latitude, as GeoArrow stores them,
     whatever axis order the CRS declares (EPSG:4326 declares latitude first).
-    Only `x` and `y` are looked at, but the empty point never lies outside the bounds.
+    Only finite values of `x` and `y` are looked at,
+    so neither a NaN or infinite value nor the empty point ever lies outside the bounds.
+    `filter_coordinates` finds those instead.
     {empty_point}
 
     {selected_coordinate_actions}
 
-    `"drop"` is the default.
-    With `action="clamp"`, `x` and `y` are moved onto the nearest bound, and `short_lines` is ignored.
+    `action="clamp"` moves `x` and `y` onto the nearest bound instead.
+    It keeps every vertex, so it ignores `short_lines`.
     A ring's ends move alike, so a closed ring stays closed.
     Clamping can leave the same vertex twice in a row (see `remove_repeats_in_succession`).
-    A NaN in `x` or `y` stays NaN (see `filter_coordinates`).
 
     {short_lines}
 
