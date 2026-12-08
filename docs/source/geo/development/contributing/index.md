@@ -9,7 +9,7 @@ Build GeoPolars from source, as described under _Compile GeoPolars from source_ 
 
 Run `make help` for every target. The ones you'll find yourself needing most:
 
-- `make pre-commit`: formats the code and the docs, checks the Rust docs, and runs `make test`.
+- `make pre-commit`: formats the code and the docs, lints the Rust, checks the Rust docs, and runs `make test`.
   This requires [dprint](https://dprint.dev/install/), which you can get from your package manager or `cargo install dprint`.
 - `make test`: the Python tests, without the slow ones.
 - `make test-all`: the Rust and Python tests, including the slow ones.
