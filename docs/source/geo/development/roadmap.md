@@ -1,4 +1,3 @@
-
 # Roadmap
 
 ## Core IO
@@ -104,9 +103,11 @@ creating new geometries
 
 - [x] do the matching on kind in geopolars_core, not in the plugin.
 - [ ] Consistency pass over all existing kernels to make sure they follow the documented structure.
-- [ ] Ask claude to make a matrix for what we cover compared to geopandas/GEOS for internal referencing
+- [ ] Ask claude to make a matrix for what we cover compared to geopandas/GEOS for internal
+      referencing
 - [ ] The doc decorator does not work with popup hints. That's a dealbreaker.
-- [ ] Instead of doc decorator, see if we can make a central page that we reference to (e.g 'how do we handle errors in geos')
+- [ ] Instead of doc decorator, see if we can make a central page that we reference to (e.g 'how do
+      we handle errors in geos')
 
-setting for accepting/refusing trivial cases (e.g. 'remove duplicate points' for single point)?
-or an envvar? or not at all?
+setting for accepting/refusing trivial cases (e.g. 'remove duplicate points' for single point)? or
+an envvar? or not at all?

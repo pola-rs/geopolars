@@ -1,0 +1,36 @@
+# Run `dprint` on the markdown, TOML and JSON, as `make fmt` does.
+
+name: Lint dprint
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  dprint:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      # https://github.com/marketplace/actions/checkout
+      - name: Check out codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # https://github.com/marketplace/actions/dprint-check-action
+      # shortcut: pinned by tag, not SHA as the other actions are; pin the commit of v2.6 before merging.
+      - name: Run dprint check
+        uses: dprint/check@v2.6

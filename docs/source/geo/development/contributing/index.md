@@ -9,8 +9,9 @@ Build GeoPolars from source, as described under _Compile GeoPolars from source_ 
 
 Run `make help` for every target. The ones you'll find yourself needing most:
 
-- `make pre-commit`: formats the code and the docs, lints the Rust, checks the Rust docs, and runs `make test`.
-  This requires [dprint](https://dprint.dev/install/), which you can get from your package manager or `cargo install dprint`.
+- `make pre-commit`: formats the code and the docs, lints the Rust, checks the Rust docs, and runs
+  `make test`. This requires [dprint](https://dprint.dev/install/), which you can get from your
+  package manager or `cargo install dprint`.
 - `make test`: the Python tests, without the slow ones.
 - `make test-all`: the Rust and Python tests, including the slow ones.
 - `make docs-api`: the API reference, into `target/docs/html`.
@@ -20,20 +21,20 @@ Run `make help` for every target. The ones you'll find yourself needing most:
 
 ## Building against an unreleased Polars
 
-GeoPolars needs to build against Polars.
-Normally (with `make install`), it builds against a pinned release.
-You might run into a situation where you need to fix something
-upstream and check how GeoPolars interacts with it though.
-For these situations, you can build against your own fork or a specific commit instead:
+GeoPolars needs to build against Polars. Normally (with `make install`), it builds against a pinned
+release. You might run into a situation where you need to fix something upstream and check how
+GeoPolars interacts with it though. For these situations, you can build against your own fork or a
+specific commit instead:
 
-1. Point every entry under `[patch.crates-io]` in `Cargo.toml` at your fork, with the full commit hash as `rev`.
-2. Uncomment the two `.polars` sources in the root `pyproject.toml`.
-   If your commit has another version than the `polars` pin there, relax the pin.
-3. Run `uv lock` and `make install`.
-   This checks out the commit into `.polars`, and builds Python polars from it as well.
+1. Point every entry under `[patch.crates-io]` in `Cargo.toml` at your fork, with the full commit
+   hash as `rev`.
+2. Uncomment the two `.polars` sources in the root `pyproject.toml`. If your commit has another
+   version than the `polars` pin there, relax the pin.
+3. Run `uv lock` and `make install`. This checks out the commit into `.polars`, and builds Python
+   polars from it as well.
 
-Switch back to the release before you open a PR,
-by running `git checkout Cargo.toml Cargo.lock pyproject.toml uv.lock` and `make install`.
+Switch back to the release before you open a PR, by running
+`git checkout Cargo.toml Cargo.lock pyproject.toml uv.lock` and `make install`.
 
 ## Developer documentation
 

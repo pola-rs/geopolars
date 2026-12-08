@@ -240,7 +240,7 @@ impl MultiPolygonArray {
     }
 
     /// Gives the range of rings for each polygon in the rows,
-    /// so an [`Untrimmed`](crate::Untrimmed) view can skip the polygons outside its rows.
+    /// so an [`Untrimmed`] view can skip the polygons outside its rows.
     #[inline(always)]
     pub fn rings_per_polygon(&self) -> impl Iterator<Item = Range<usize>> + Clone + '_ {
         self.rows
