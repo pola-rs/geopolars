@@ -334,7 +334,6 @@ def test_an_unknown_distance_method_is_refused() -> None:
         geo.distance("a", "b", distance_method="Geodesic")  # type: ignore[arg-type]
 
 
-# PROJ cannot take this point in UTM zone 31N to longitude/latitude.
 UNREPROJECTABLE = (1e30, 1e30)
 
 

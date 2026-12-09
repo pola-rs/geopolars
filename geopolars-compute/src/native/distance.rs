@@ -6,10 +6,10 @@
 //!
 //! ## `Z`
 //!
-//! [pairwise] and [against_one] turn `include_z` into `Z`,
-//! which is only `true` if both sides have z too.
-//! `pairwise_values`, `against_one_with` and `against_one_values` are generic over it.
-//! If `Z=true`, the difference in z counts towards the distance.
+//! The difference in z only counts towards the distance if `Z=true`.
+//! [pairwise] and [against_one] set `Z` from `include_z`,
+//! but only to `true` if both sides have z too.
+//! `pairwise_values`, `against_one_with`, and `against_one_values` are generic over it.
 //!
 //! ## `NULLS`
 //!
@@ -42,16 +42,19 @@ pub trait DistanceMetric: BaseMetric {
     /// skipping the calculation all together (`FALSE`).
     /// This flag switches between the two behaviours.
     ///
-    /// If `FALSE`,
-    /// That slot can hold anything in its fields,
-    /// so only a metric that measures anything harmlessly should!
-    /// One whose [`vertex`](Self::vertex) can fail on it (e.g. in PROJ) skips null points.
+    /// A null point's slot can hold any values in its fields,
+    /// so only a metric that can measure any value without failing should set this to `TRUE`.
+    /// A metric whose [`vertex`](Self::vertex) can fail on such values (e.g. in PROJ) sets it to `FALSE`.
     const MEASURES_NULL_SLOTS: bool;
-    /// Prepares taking vertices from every coordinate of `coords`,
-    /// including what a null point's slot holds, which must therefore never fail here.
+    /// Prepares every coordinate of `coords` for [`vertex`](Self::vertex),
+    /// including whatever a null point's slot holds,
+    /// so it must not fail on any coordinate.
     fn prepare_chunk(&self, coords: &ValidCoords) -> Self::Chunk;
-    /// Vertex `i` of `coords`; `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
-    /// Its height is read with `Z` (else `0.0`), and only counts in [`segment`](Self::segment) with `Z`.
+    /// Takes vertex `i` from `coords`, ready to measure with [`segment`](Self::segment).
+    /// Its height is `0.0` unless `Z=true`.
+    /// [`segment`](Self::segment) also only counts the height if `Z=true`.
+    ///
+    /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
     fn vertex<const Z: bool>(
         &self,
         chunk: &Self::Chunk,
@@ -97,8 +100,9 @@ fn both_have_z(a: &PointArray, b: &PointArray) -> bool {
     a.coords.dim().has_z() && b.coords.dim().has_z()
 }
 
-/// The distance between the points of `a` and `b`, which are the same length.
-/// With `include_z`, the difference in z counts too, if both have z.
+/// The distance between the points on the same row of `a` and `b`.
+///
+/// `a` and `b` must have the same length.
 pub fn pairwise<M: DistanceMetric>(
     metric: &M,
     a: &PointArray,
@@ -147,9 +151,8 @@ where
     M: DistanceMetric,
 {
     let (coords_a, coords_b) = (a.coords.ignoring_validity(), b.coords.ignoring_validity());
-    // Filled by index, not collected,
-    // because collecting through `Result` loses the length,
-    // so the Vec would grow as it goes, checking its capacity on every row.
+    // Filled by index rather than collected, because collecting through `Result` loses the length.
+    // The Vec would then grow as it goes, checking its capacity on every row.
     let mut values = vec![0.0; a.coords.len()];
     let mut failed = Vec::with_capacity(a.coords.len());
     for (i, value) in values.iter_mut().enumerate() {
@@ -165,15 +168,11 @@ where
                 None => failed.push(i),
             }
         }
-        // A null point keeps its 0.0, which the validity masks out.
     }
     Ok((values, failed))
 }
 
 /// The distance between the single point at `one` and every point of `many`.
-/// `one` is prepared (reprojected) on its own, once.
-/// With `on_row_error=`[OnRowError::Null], an error on `one` makes every row null.
-/// With `include_z`, the difference in z counts too, if both have z.
 ///
 /// `one` must not be null.
 pub fn against_one<M: DistanceMetric>(
@@ -193,16 +192,16 @@ pub fn against_one<M: DistanceMetric>(
     )
 }
 
-/// [against_one], with `one` as the single coordinate of `one`, and `Z` dispatched.
+/// Does the work of [against_one] once `Z` is chosen.
+/// `one` holds just the coordinate of the single point.
 fn against_one_with<const Z: bool, M: DistanceMetric>(
     metric: &M,
     one: &ValidCoords,
     many: &PointArray,
     on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
-    // If any of the 'one' is NaN, then everything will become NaN anyway,
-    // so we might as well exit early.
-    // Null points stay null.
+    // If any coordinate of `one` is NaN, every distance is NaN anyway,
+    // so this returns early.
     if one.position::<Z>(0)[..if Z { 3 } else { 2 }]
         .iter()
         .any(|axis| axis.is_nan())
@@ -265,14 +264,14 @@ where
                 None => failed.push(i),
             }
         }
-        // A null point keeps its 0.0, which the validity masks out.
     }
     Ok((values, failed))
 }
 
 #[cfg(test)]
 mod tests {
-    //! What the Python suite cannot reach: what a null point's slot holds.
+    //! Tests that measuring a null point never raises, whatever its slot holds.
+    //! The Python suite cannot reach what such a slot holds, so these tests live here.
 
     use geopolars_views::Coords;
     use polars_arrow::array::Array;
@@ -282,7 +281,6 @@ mod tests {
     use crate::proj::Transformation;
     use crate::GeodesicMetric;
 
-    /// A null slot goes through the PROJ batch, but must not raise even if PROJ cannot reproject it.
     #[test]
     fn a_null_slot_that_cannot_be_reprojected_does_not_raise() {
         let axes = (vec![500_000.0, 1e30], vec![0.0, 1e30], None, None);
@@ -306,7 +304,6 @@ mod tests {
         assert_eq!(distances.value(0), 0.0);
         assert!(distances.is_null(1));
 
-        // Valid, the same slot does raise.
         let valid = PointArray::new(Coords::from_valid(
             points.coords.ignoring_validity().clone(),
             None,

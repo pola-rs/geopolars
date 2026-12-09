@@ -50,8 +50,6 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     Ok(total)
 }
 
-/// The length of every linestring of a chunk.
-/// A row that fails is handled as `on_row_error` says.
 pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     metric: &M,
     array: &LineStringArray,
@@ -63,8 +61,6 @@ pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetri
     })
 }
 
-/// The length of every multilinestring of a chunk.
-/// A row that fails on any of its parts is handled as `on_row_error` says.
 pub fn multi_line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     metric: &M,
     array: &MultiLineStringArray,

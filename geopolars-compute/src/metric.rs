@@ -58,8 +58,8 @@ impl GeodesicMetric {
         }
     }
 
-    /// The geodesic distance between two `(lon, lat)` in degrees, on this CRS's own datum,
-    /// in the unit the ellipsoid was given in (see [`new`](Self::new)).
+    /// The geodesic distance between two `(lon, lat)` points in degrees, on this CRS's own datum.
+    /// It is in the unit the ellipsoid was given in (see [`new`](Self::new)).
     pub fn between(&self, (lon_a, lat_a): (f64, f64), (lon_b, lat_b): (f64, f64)) -> f64 {
         self.ellipsoid.inverse(lat_a, lon_a, lat_b, lon_b)
     }
@@ -92,8 +92,8 @@ impl AreaMetric for GeodesicMetric {
     }
 }
 
-/// Along the ellipsoid, climbing and descending with `z`:
-/// each segment is its geodesic and its difference in height, by Pythagoras.
+/// Measures along the ellipsoid, climbing and descending with `z`.
+/// A segment's length combines its geodesic length and its difference in height by Pythagoras.
 #[cfg(feature = "native")]
 impl DistanceMetric for GeodesicMetric {
     type Vertex = WithHeight;

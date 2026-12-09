@@ -63,7 +63,7 @@ def _distance(
         raise TypeError(msg)
 
     # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
-    # The kernel counts the height itself, with `include_z` and when both points carry one.
+    # The kernel counts the height itself, if `include_z=True` and both points carry one.
     return register_plugin_function(
         plugin_path=LIB,
         args=[a, b],
@@ -88,39 +88,32 @@ def distance(
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
 
-    =================  =========================  ================
+    =================  =========================  =============================
     `distance_method`  measured                   in
-    =================  =========================  ================
+    =================  =========================  =============================
     `"planar"`         Pythagorean                coordinate units
-    `"geodesic"`       along the CRS's ellipsoid  CRS units
-    =================  =========================  ================
+    `"geodesic"`       along the CRS's ellipsoid  CRS units, metres for degrees
+    `"auto"`           depends on CRS             CRS units
+    =================  =========================  =============================
 
-    The default, `distance_method="auto"`, measures points in a projected CRS, or without one, `"planar"`,
-    and points in any other CRS `"geodesic"`.
-    {crs_without_ellipsoid}
-    Planar is close to geodesic in a projected CRS made for measuring, such as a UTM zone,
-    but Web Mercator (EPSG:3857) stretches distances by 1/cos(latitude):
-    pass `"geodesic"` for such a CRS.
-    With any method, points in different CRSs, or a CRS on only one of them, are refused:
-    reproject one onto the other with `to_crs` first.
-    **Planar** ignores the CRS: for longitude/latitude it comes out in degrees,
-    which are not the same length east-west as north-south.
-    **Geodesic** takes the points to the longitude/latitude the CRS is defined on
-    (for a projected CRS, the one it projects from; no datum is shifted)
-    and measures along the geodesic between them, on that CRS's own ellipsoid.
-    The result is in the unit of the CRS's `x` and `y` (such as US survey feet for EPSG:2263),
-    or in metres when those are degrees.
+    Which method `distance_method="auto"` picks, and why,
+    is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+    **Planar** ignores the CRS.
     Points without a CRS have no ellipsoid, so `"geodesic"` refuses them.
+    {crs_without_ellipsoid}
 
-    When both points have a `z`, the difference in height counts too:
-    the distance is `sqrt(d² + Δz²)`, with `d` the distance above.
-    With `"geodesic"`, `z` is taken to be in the same unit as the result,
-    and the geodesic is measured at the surface of the ellipsoid
-    (a few parts per million short at aircraft heights).
+
+    Both inputs have to be in the same CRS (or neither must have a CRS).
+
+    When both points have a vertical component, the height difference is included in the distance.
+    `include_z=False` deliberately leaves the height out, even when both points have one.
     If only one of the points has a `z`, there is no height difference to count,
     and they are measured as if neither had one.
-    With `include_z=False`, the height is left out even when both points have one.
+    `"geodesic"` takes `z` to be in the same unit as the result,
+    but still measures the geodesic at the surface of the ellipsoid.
+    At aircraft heights of 10 km, this comes out about 0.16% short.
     `m` is always ignored.
+
     An empty point gives a NaN distance.
     Either side may be a single point, in which case its distance to all the other points is measured.
 

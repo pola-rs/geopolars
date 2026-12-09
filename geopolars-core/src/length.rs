@@ -8,8 +8,9 @@ use polars_core::prelude::{polars_err, PolarsResult};
 
 use crate::LineKind;
 
-/// Measures the length of every linestring or multilinestring as `metric` measures it,
-/// for one chunk of a `kind` column's storage.
+/// Measures the length of every linestring or multilinestring in one chunk of storage,
+/// as `metric` measures it.
+/// `kind` says which of the two the chunk holds.
 /// Implements the Python `length`.
 pub fn lengths(
     chunk: &dyn Array,

@@ -85,19 +85,15 @@ def length(
     For details on `distance_method`, see the description in `distance`.
 
     A multilinestring gets the sum of the lengths of its parts.
-    For a line with a `z`, every segment counts its difference in height too
-    (with `"geodesic"`, taken to be in the unit of the result).
+    For a line with a `z`, every segment counts its difference in height too.
     `m` is ignored.
 
-    A vertex with a NaN in `x` or `y` (or `z`, for a line with a `z`) makes the length NaN,
-    unless `ignore_nan` is set: then it is skipped, and the line runs on to the next vertex.
+    Non-finite numbers in a vertex' components lead to non-finite lengths.
+    `ignore_nan=True` skips such a vertex instead, so the line runs on to the next vertex.
 
     An empty linestring, or one of a single vertex, has a length of `0.0`.
-    A null geometry has no length.
-    Every other geometry (points, polygons and their multi forms)
-    is refused while the plan is built,
-    unless `allow_non_lines` is set: then each of them gets `0.0`
-    (and a null stays null).
+    A geometry that is not a line is refused while the plan is built,
+    unless `allow_non_lines=True` gives it a length of `0.0`.
 
     {on_row_error}
     A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
