@@ -14,16 +14,6 @@ pub struct ScalarPoint<'a> {
     pub index: usize,
 }
 
-impl ScalarPoint<'_> {
-    /// Its position: x, y, and with `Z` its z (`0.0` without).
-    /// With `NULLS`, `None` if it is null.
-    /// Without, it assumes it is there.
-    #[inline(always)]
-    pub fn position<const NULLS: bool, const Z: bool>(&self) -> Option<[f64; 3]> {
-        self.coords.position::<NULLS, Z>(self.index)
-    }
-}
-
 /// A column of points: one coordinate per row,
 /// with null rows recorded in the coordinates' own validity.
 pub struct PointArray {
