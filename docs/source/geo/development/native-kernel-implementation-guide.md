@@ -11,7 +11,7 @@ A native kernel has one of the shapes below.
 
 One value per row, such as an area, a count or a `bool`. A private `#[inline(always)]` function
 computes it for one item, and a loop runs it over the rows through the helpers in `per_row`
-(`per_row`, `per_row_count`, `per_row_bool`, `per_row_optional_bool`, …), which take care of the
+(`per_row_or_null`, `per_row_count`, `per_row_bool`, `per_row_optional_bool`, …), which take care of the
 null rows.
 
 ```rust

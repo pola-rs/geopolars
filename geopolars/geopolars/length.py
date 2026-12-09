@@ -13,7 +13,8 @@ import polars as pl
 from polars.plugins import register_plugin_function
 
 from geopolars._dispatch import on_geometry
-from geopolars._typing import DistanceMethod
+from geopolars._docs import doc
+from geopolars._typing import DistanceMethod, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.distance import _auto_distance_method
@@ -47,6 +48,7 @@ def _length(
     distance_method: DistanceMethod,
     allow_non_lines: bool,
     ignore_nan: bool,
+    on_row_error: OnRowError,
 ) -> pl.Expr:
     if distance_method == "auto":
         distance_method = _auto_distance_method(geometry)
@@ -61,17 +63,23 @@ def _length(
         plugin_path=LIB,
         args=[column],
         function_name="length",
-        kwargs={"distance_method": distance_method, "ignore_nan": ignore_nan},
+        kwargs={
+            "distance_method": distance_method,
+            "ignore_nan": ignore_nan,
+            "on_row_error": on_row_error,
+        },
         is_elementwise=True,
     )
 
 
+@doc()
 def length(
     geometry: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
     allow_non_lines: bool = False,
     ignore_nan: bool = False,
+    on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
     For details on `distance_method`, see the description in `distance`.
@@ -91,6 +99,10 @@ def length(
     unless `allow_non_lines` is set: then each of them gets `0.0`
     (and a null stays null).
 
+    {on_row_error}
+    A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
+    A planar row never fails.
+
     =======================  ============
     in                       out
     =======================  ============
@@ -108,6 +120,7 @@ def length(
         df.select(geo.length("route", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
+    validate_one_of("on_row_error", on_row_error, OnRowError)
     return on_geometry(
         geometry,
         partial(
@@ -115,5 +128,6 @@ def length(
             distance_method=distance_method,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
+            on_row_error=on_row_error,
         ),
     )

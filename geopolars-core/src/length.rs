@@ -1,7 +1,7 @@
 use std::fmt::Display;
 
 use geopolars_compute::native::{line_string_lengths, multi_line_string_lengths, LengthMetric};
-use geopolars_compute::with_const_flags;
+use geopolars_compute::{with_const_flags, OnRowError};
 use geopolars_views::{downcast, LineStringArray, MultiLineStringArray};
 use polars_arrow::array::{Array, PrimitiveArray};
 use polars_core::prelude::{polars_err, PolarsResult};
@@ -16,6 +16,7 @@ pub fn lengths(
     kind: LineKind,
     metric: &impl LengthMetric<Error: Display>,
     ignore_nan: bool,
+    on_row_error: OnRowError,
 ) -> PolarsResult<PrimitiveArray<f64>> {
     match kind {
         LineKind::LineString => {
@@ -23,7 +24,7 @@ pub fn lengths(
             let z = array.coords.dim().has_z();
             with_const_flags!(
                 Z = z, IGNORE_NAN = ignore_nan;
-                line_string_lengths::<Z, IGNORE_NAN, _>(metric, &array)
+                line_string_lengths::<Z, IGNORE_NAN, _>(metric, &array, on_row_error)
             )
         }
         LineKind::MultiLineString => {
@@ -31,7 +32,7 @@ pub fn lengths(
             let z = array.coords.dim().has_z();
             with_const_flags!(
                 Z = z, IGNORE_NAN = ignore_nan;
-                multi_line_string_lengths::<Z, IGNORE_NAN, _>(metric, &array)
+                multi_line_string_lengths::<Z, IGNORE_NAN, _>(metric, &array, on_row_error)
             )
         }
     }

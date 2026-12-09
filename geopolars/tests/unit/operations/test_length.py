@@ -186,14 +186,51 @@ def test_a_null_line_has_no_length(crs: str | None) -> None:
     assert _lengths(df)[1] is None
 
 
+UNREPROJECTABLE = (1e30, 1e30)
+FINE = [(500_000.0, 0.0), (500_000.0, 1_000.0)]
+
+
+def _failing_lines(multi: bool) -> pl.DataFrame:
+    """In EPSG:32631: a line PROJ cannot reproject, a fine one, and a null."""
+    failing = [(500_000.0, 0.0), UNREPROJECTABLE]
+    crs = "EPSG:32631"
+    if multi:
+        return _multilines([[FINE, failing], [FINE], None], crs)
+    return _lines([failing, FINE, None], crs)
+
+
 @pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
 def test_a_vertex_that_cannot_be_reprojected_raises(multi: bool) -> None:
-    line = [(500_000.0, 0.0), (1e30, 1e30)]
-    crs = "EPSG:32631"
-    df = _multilines([[line]], crs) if multi else _lines([line], crs)
-
     with pytest.raises(ComputeError, match="failed to reproject"):
-        _lengths(df, "geodesic")
+        _lengths(_failing_lines(multi), "geodesic")
+
+
+@pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
+def test_with_on_row_error_null_a_line_that_cannot_be_reprojected_is_null(
+    multi: bool,
+) -> None:
+    (name,) = (df := _failing_lines(multi)).columns
+    out = df.select(
+        geo.length(name, distance_method="geodesic", on_row_error="null")
+    ).to_series()
+
+    assert out[0] is None
+    assert out[1] == pytest.approx(1_000.0, rel=1e-3)
+    assert out[2] is None
+
+
+def test_on_row_error_goes_through_the_namespace() -> None:
+    df = _failing_lines(multi=False)
+    out = df.select(
+        pl.col("line").geo.length(distance_method="geodesic", on_row_error="null")
+    ).to_series()
+
+    assert out.null_count() == 2
+
+
+def test_an_unknown_on_row_error_is_refused() -> None:
+    with pytest.raises(ValueError, match="`on_row_error` must be one of"):
+        geo.length("line", on_row_error="bogus")  # type: ignore[arg-type]
 
 
 def test_with_a_crs_it_is_measured_along_its_ellipsoid() -> None:

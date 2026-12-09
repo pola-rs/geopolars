@@ -877,6 +877,7 @@ class ExprGeoNameSpace:
         distance_method: DistanceMethod = "auto",
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
+        on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.length import length
 
@@ -885,6 +886,7 @@ class ExprGeoNameSpace:
             distance_method=distance_method,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
+            on_row_error=on_row_error,
         )
 
     def area(

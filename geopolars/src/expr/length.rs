@@ -4,13 +4,14 @@
 use std::fmt::Display;
 
 use geopolars_compute::native::LengthMetric;
-use geopolars_compute::Planar;
+use geopolars_compute::{OnRowError, Planar};
 use geopolars_core::{lengths, LineKind};
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use super::distance::{geodesic_metric_of, DistanceMethod};
+use crate::common_arguments::OnRowErrorDef;
 use crate::geoarrow::{describe, per_chunk};
 
 /// The keyword arguments of the Python `length`.
@@ -19,6 +20,8 @@ use crate::geoarrow::{describe, per_chunk};
 struct LengthKwargs {
     distance_method: DistanceMethod,
     ignore_nan: bool,
+    #[serde(with = "OnRowErrorDef")]
+    on_row_error: OnRowError,
 }
 
 /// Refuses every kind but linestrings and multilinestrings,
@@ -39,21 +42,22 @@ fn kernel_output_type_length(input_fields: &[Field], kwargs: LengthKwargs) -> Po
 fn measure(
     metric: &impl LengthMetric<Error: Display>,
     geometries: &Series,
-    ignore_nan: bool,
+    kwargs: &LengthKwargs,
 ) -> PolarsResult<Series> {
     let kind = LineKind::new("length", describe(geometries.dtype())?.kind)?;
     per_chunk(geometries, &DataType::Float64, |chunk| {
-        Ok(lengths(chunk, kind, metric, ignore_nan)?.boxed())
+        let lengths = lengths(chunk, kind, metric, kwargs.ignore_nan, kwargs.on_row_error)?;
+        Ok(lengths.boxed())
     })
 }
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_length)]
 fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
     match kwargs.distance_method {
-        DistanceMethod::Planar => measure(&Planar, &inputs[0], kwargs.ignore_nan),
+        DistanceMethod::Planar => measure(&Planar, &inputs[0], &kwargs),
         DistanceMethod::Geodesic => {
             let metric = geodesic_metric_of(&inputs[0].field())?;
-            measure(&*metric, &inputs[0], kwargs.ignore_nan)
+            measure(&*metric, &inputs[0], &kwargs)
         }
     }
 }
