@@ -35,9 +35,6 @@ pub struct Planar;
 
 impl BaseMetric for Planar {}
 
-/// A point's `(x, y)` and its `z`, kept apart so the `(x, y)` can go to PROJ as is.
-pub type WithHeight = ((f64, f64), f64);
-
 /// Measures coordinates in one CRS against each other along the ellipsoid that CRS lies on.
 pub struct GeodesicMetric {
     to_lonlat: Transformation,
@@ -96,7 +93,6 @@ impl AreaMetric for GeodesicMetric {
 /// A segment's length combines its geodesic length and its difference in height by Pythagoras.
 #[cfg(feature = "native")]
 impl DistanceMetric for GeodesicMetric {
-    type Vertex = WithHeight;
     type Error = GeoComputeError;
     type Chunk = ReprojectedXy;
     const MEASURES_NULL_SLOTS: bool = false;
@@ -110,19 +106,27 @@ impl DistanceMetric for GeodesicMetric {
     }
 
     #[inline(always)]
-    fn vertex<const Z: bool>(
+    fn check(
         &self,
         lonlats: &ReprojectedXy,
         coords: &ValidCoords,
         i: usize,
-    ) -> Result<WithHeight, GeoComputeError> {
-        lonlats.check(&self.to_lonlat, coords, i..i + 1)?;
-        Ok((lonlats.xy(i), coords.position::<Z>(i)[2]))
+    ) -> Result<(), GeoComputeError> {
+        lonlats.check(&self.to_lonlat, coords, i..i + 1)
     }
 
     #[inline(always)]
-    fn segment<const Z: bool>(&self, (a, z_a): WithHeight, (b, z_b): WithHeight) -> f64 {
-        let along = self.between(a, b);
+    fn xy<'a>(&self, lonlats: &'a ReprojectedXy, _coords: &'a ValidCoords) -> [&'a [f64]; 2] {
+        lonlats.columns()
+    }
+
+    #[inline(always)]
+    fn segment<const Z: bool>(
+        &self,
+        [lon_a, lat_a, z_a]: [f64; 3],
+        [lon_b, lat_b, z_b]: [f64; 3],
+    ) -> f64 {
+        let along = self.between((lon_a, lat_a), (lon_b, lat_b));
         if Z {
             let dz = z_b - z_a;
             (along * along + dz * dz).sqrt()

@@ -336,6 +336,17 @@ impl ReprojectedXy {
         check_batch(transformation, coords, x, vertices, false)
     }
 
+    /// Every reprojected `x` and `y`, the first of them that of the first vertex.
+    /// Only those of vertices that passed [check](Self::check) mean anything.
+    #[inline(always)]
+    pub(crate) fn columns(&self) -> [&[f64]; 2] {
+        debug_assert_eq!(
+            self.first_vertex, 0,
+            "made for a run that starts at the first vertex"
+        );
+        [&self.x, &self.y]
+    }
+
     /// The `x` and `y` of vertex `i` of the coordinates.
     /// `i` must lie in its vertices, in a run that passed [check](Self::check).
     #[inline(always)]
