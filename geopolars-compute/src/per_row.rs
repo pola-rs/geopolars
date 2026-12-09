@@ -5,9 +5,9 @@
 //! ## `ALL_VALID`
 //!
 //! The loop over the rows is generic over `ALL_VALID`.
-//! If `ALL_VALID=true`, every row is there, so none is checked for being null.
+//! Each row is checked for being null, unless `ALL_VALID=true` says every row is valid.
 
-use geopolars_views::output::{bool_array, f64_array, f64_array_masked, list_array};
+use geopolars_views::output::{bool_array, f64_array_masked, list_array};
 use geopolars_views::{Coords, List, PointArray, ValidCoords, ValidList};
 use polars_arrow::array::{BooleanArray, ListArray, PrimitiveArray};
 use polars_arrow::bitmap::Bitmap;
@@ -16,17 +16,9 @@ use polars_arrow::offset::Offsets;
 use crate::utils::validity_with_null_at;
 use crate::{row_or_null, OnRowError};
 
-/// `measure` of every row of a chunk, with the rows' own validity.
-#[inline(always)]
-pub(crate) fn per_row<E>(
-    rows: &List,
-    measure: impl Fn(usize) -> Result<f64, E>,
-) -> Result<PrimitiveArray<f64>, E> {
-    Ok(f64_array(per_row_values(rows, measure)?, rows.validity()))
-}
-
-/// [per_row], where `measure` can also null a row by giving `Ok(None)`,
-/// and a row that fails is handled as `on_row_error` says.
+/// Measures every row of a chunk with `measure`.
+/// A null row stays null, and `measure` can also null a row by returning `Ok(None)`.
+/// A row for which `measure` fails either raises its error or is nulled, as `on_row_error` says.
 #[inline(always)]
 pub(crate) fn per_row_or_null<E>(
     rows: &List,
@@ -116,7 +108,8 @@ fn per_row_point_or_null_with<const ALL_VALID: bool, const Z: bool, const M: boo
     )))
 }
 
-/// [per_row], for a `bool` per row.
+/// Tests every row of a chunk with `test`.
+/// A null row stays null.
 #[inline(always)]
 pub(crate) fn try_per_row_bool<E>(
     rows: &List,
@@ -131,7 +124,8 @@ pub(crate) fn per_row_bool(rows: &List, test: impl Fn(usize) -> bool) -> Boolean
     tested
 }
 
-/// [per_row], for a count per row.
+/// Computes a count for every row of a chunk with `count`.
+/// null rows are passed along unchanged
 #[inline(always)]
 pub(crate) fn per_row_count(rows: &List, count: impl Fn(usize) -> u32) -> PrimitiveArray<u32> {
     let Ok(counts) = per_row_values(rows, |i| Ok::<_, std::convert::Infallible>(count(i)));

@@ -51,9 +51,13 @@ def _multilines(
     return pl.DataFrame(storage.ext.to(MultiLineStringXY(crs=crs)))
 
 
-def _lengths(df: pl.DataFrame, distance_method: Method = "auto") -> list:
+def _lengths(
+    df: pl.DataFrame, distance_method: Method = "auto", *, include_z: bool = True
+) -> list:
     (name,) = df.columns
-    out = df.select(geo.length(name, distance_method=distance_method))
+    out = df.select(
+        geo.length(name, distance_method=distance_method, include_z=include_z)
+    )
     return out.to_series().to_list()
 
 
@@ -85,19 +89,20 @@ def test_a_linestring_adds_up_its_segments() -> None:
     assert _lengths(df) == [6.0, 2.0]
 
 
+@pytest.mark.parametrize("include_z", [True, False])
 def test_z_counts_and_m_does_not(
-    line_coords: pl.DataFrame, dimension: Dimension
+    line_coords: pl.DataFrame, dimension: Dimension, include_z: bool
 ) -> None:
     """Line `a` runs (1, 3, 10) -> (-2.5, 4.5, 20) -> (0, 0, 0);
-    `b` (7, 9, 30) -> (8, 10, 40). Without a `z`, it is flat."""
+    `b` (7, 9, 30) -> (8, 10, 40). Without a `z`, or with `include_z=False`, it is flat."""
     df = dimension.lines(line_coords)
 
-    climb = 1.0 if dimension.has_z else 0.0
+    climb = 1.0 if dimension.has_z and include_z else 0.0
     expected = [
         math.hypot(3.5, 1.5, 10.0 * climb) + math.hypot(2.5, 4.5, 20.0 * climb),
         math.hypot(1.0, 1.0, 10.0 * climb),
     ]
-    assert _lengths(df) == pytest.approx(expected)
+    assert _lengths(df, include_z=include_z) == pytest.approx(expected)
 
 
 def _line_with_heights(
@@ -108,6 +113,20 @@ def _line_with_heights(
     return vertices.select(point.implode()).select(
         geo.line_string("point").alias("line")
     )
+
+
+@pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
+def test_without_include_z_the_height_is_left_out(crs: str | None) -> None:
+    df = _line_with_heights([(0.0, 0.0, 0.0), (0.0, 1.0, 100_000.0)], crs)
+    flat = _line_with_heights([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)], crs)
+
+    out = df.select(
+        geo.length("line", include_z=False),
+        pl.col("line").geo.length(include_z=False).alias("namespace"),
+    )
+
+    assert out.row(0) == pytest.approx((_lengths(flat)[0],) * 2)
+    assert _lengths(df)[0] > _lengths(flat)[0]
 
 
 def test_with_a_crs_straight_up_and_down_is_the_climb() -> None:
@@ -186,6 +205,53 @@ def test_a_null_line_has_no_length(crs: str | None) -> None:
     assert _lengths(df)[1] is None
 
 
+UNREPROJECTABLE = (1e30, 1e30)
+FINE = [(500_000.0, 0.0), (500_000.0, 1_000.0)]
+
+
+def _failing_lines(multi: bool) -> pl.DataFrame:
+    """In EPSG:32631: a line PROJ cannot reproject, a fine one, and a null."""
+    failing = [(500_000.0, 0.0), UNREPROJECTABLE]
+    crs = "EPSG:32631"
+    if multi:
+        return _multilines([[FINE, failing], [FINE], None], crs)
+    return _lines([failing, FINE, None], crs)
+
+
+@pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
+def test_a_vertex_that_cannot_be_reprojected_raises(multi: bool) -> None:
+    with pytest.raises(ComputeError, match="failed to reproject"):
+        _lengths(_failing_lines(multi), "geodesic")
+
+
+@pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
+def test_with_on_row_error_null_a_line_that_cannot_be_reprojected_is_null(
+    multi: bool,
+) -> None:
+    (name,) = (df := _failing_lines(multi)).columns
+    out = df.select(
+        geo.length(name, distance_method="geodesic", on_row_error="null")
+    ).to_series()
+
+    assert out[0] is None
+    assert out[1] == pytest.approx(1_000.0, rel=1e-3)
+    assert out[2] is None
+
+
+def test_on_row_error_goes_through_the_namespace() -> None:
+    df = _failing_lines(multi=False)
+    out = df.select(
+        pl.col("line").geo.length(distance_method="geodesic", on_row_error="null")
+    ).to_series()
+
+    assert out.null_count() == 2
+
+
+def test_an_unknown_on_row_error_is_refused() -> None:
+    with pytest.raises(ValueError, match="`on_row_error` must be one of"):
+        geo.length("line", on_row_error="bogus")  # type: ignore[arg-type]
+
+
 def test_with_a_crs_it_is_measured_along_its_ellipsoid() -> None:
     """On a unit sphere, a quarter of the equator is a quarter turn long,
     however many vertices it is drawn with."""
@@ -242,21 +308,24 @@ def test_a_sliced_multilinestring_keeps_its_own_parts(crs: str | None) -> None:
     assert got == pytest.approx(_lengths(df)[1])
 
 
+@pytest.mark.parametrize("include_z", [True, False])
 def test_every_dimension_of_multilinestring_is_measured(
-    ring_coords: pl.DataFrame, dimension: Dimension
+    ring_coords: pl.DataFrame, dimension: Dimension, include_z: bool
 ) -> None:
     """The rings a polygon of 15.5 is made of, read as curves: the 4x4 square
     and two right triangles with legs of 1 and 2.
     Only the last ring changes height: 1 -> 2 -> 3 -> 1."""
     df = dimension.multilinestrings(ring_coords)
 
-    climb = 1.0 if dimension.has_z else 0.0
+    climb = 1.0 if dimension.has_z and include_z else 0.0
     last_ring = (
         math.hypot(2.0, climb)
         + math.hypot(2.0, 2.0, climb)
         + math.hypot(2.0, 2.0 * climb)
     )
-    assert _lengths(df) == pytest.approx([16.0 + 2.0 + math.sqrt(2.0), last_ring])
+    assert _lengths(df, include_z=include_z) == pytest.approx(
+        [16.0 + 2.0 + math.sqrt(2.0), last_ring]
+    )
 
 
 def test_metadata_without_a_crs_is_still_planar() -> None:

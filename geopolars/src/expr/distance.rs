@@ -7,7 +7,7 @@ use std::rc::Rc;
 
 use geopolars_compute::native::DistanceMetric;
 use geopolars_compute::proj::Transformation;
-use geopolars_compute::{GeodesicMetric, Planar};
+use geopolars_compute::{GeodesicMetric, OnRowError, Planar};
 use geopolars_core::{distances_to_one, pairwise_distances};
 use geopolars_views::Kind;
 use polars::prelude::*;
@@ -15,6 +15,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::cache::ThreadCache;
+use crate::common_arguments::OnRowErrorDef;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
@@ -71,6 +72,9 @@ pub(crate) enum DistanceMethod {
 #[serde(deny_unknown_fields)]
 pub(crate) struct DistanceKwargs {
     pub(crate) distance_method: DistanceMethod,
+    pub(crate) include_z: bool,
+    #[serde(with = "OnRowErrorDef")]
+    pub(crate) on_row_error: OnRowError,
     // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
     // Should be false by default (which raises plan-time error)
 }
@@ -133,15 +137,21 @@ fn kernel_output_type_distance(
 fn measure(
     metric: &impl DistanceMetric<Error: Display>,
     inputs: &[Series],
+    kwargs: &DistanceKwargs,
 ) -> PolarsResult<Series> {
+    let DistanceKwargs {
+        include_z,
+        on_row_error,
+        ..
+    } = *kwargs;
     let pairs = aligned_pairs(&inputs[0], &inputs[1])?;
     let name = inputs[0].name().clone();
     pairs_per_chunk(name, pairs, &DataType::Float64, |a, b, pairing| {
         let distances = match pairing {
-            Pairing::Pairwise => pairwise_distances(a, b, metric),
+            Pairing::Pairwise => pairwise_distances(a, b, metric, include_z, on_row_error),
             // Distance goes both ways, so it does not matter which side `one` came from.
-            Pairing::OneAgainstMany => distances_to_one(a, b, metric),
-            Pairing::ManyAgainstOne => distances_to_one(b, a, metric),
+            Pairing::OneAgainstMany => distances_to_one(a, b, metric, include_z, on_row_error),
+            Pairing::ManyAgainstOne => distances_to_one(b, a, metric, include_z, on_row_error),
         };
         Ok(distances?.boxed())
     })
@@ -156,9 +166,11 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
     match kwargs.distance_method {
         DistanceMethod::Planar => {
             shared_crs(&fields)?;
-            measure(&Planar, inputs)
+            measure(&Planar, inputs, &kwargs)
         }
-        DistanceMethod::Geodesic => measure(&*geodesic_metric(&geodesic_crs(&fields)?)?, inputs),
+        DistanceMethod::Geodesic => {
+            measure(&*geodesic_metric(&geodesic_crs(&fields)?)?, inputs, &kwargs)
+        }
     }
 }
 

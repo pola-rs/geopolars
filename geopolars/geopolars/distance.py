@@ -14,7 +14,7 @@ from polars.plugins import register_plugin_function
 
 from geopolars._dispatch import ensure_same_crs, on_geometry_pair
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod
+from geopolars._typing import DistanceMethod, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import PointType
 
@@ -43,6 +43,8 @@ def _distance(
     b_dtype: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    include_z: bool,
+    on_row_error: OnRowError,
 ) -> pl.Expr:
     # TODO: for other shapes, calculate centroid, and take distance on that.
     if not (isinstance(a_dtype, PointType) and isinstance(b_dtype, PointType)):
@@ -61,12 +63,16 @@ def _distance(
         raise TypeError(msg)
 
     # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
-    # The kernel counts the height itself, when both points carry one.
+    # The kernel counts the height itself, if `include_z=True` and both points carry one.
     return register_plugin_function(
         plugin_path=LIB,
         args=[a, b],
         function_name="distance",
-        kwargs={"distance_method": distance_method},
+        kwargs={
+            "distance_method": distance_method,
+            "include_z": include_z,
+            "on_row_error": on_row_error,
+        },
         is_elementwise=True,
     )
 
@@ -77,43 +83,45 @@ def distance(
     b: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
+    include_z: bool = True,
+    on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
 
-    =================  =========================  ================
+    =================  =========================  =============================
     `distance_method`  measured                   in
-    =================  =========================  ================
+    =================  =========================  =============================
     `"planar"`         Pythagorean                coordinate units
-    `"geodesic"`       along the CRS's ellipsoid  CRS units
-    =================  =========================  ================
+    `"geodesic"`       along the CRS's ellipsoid  CRS units, metres for degrees
+    `"auto"`           depends on CRS             CRS units
+    =================  =========================  =============================
 
-    The default, `distance_method="auto"`, measures points in a projected CRS, or without one, `"planar"`,
-    and points in any other CRS `"geodesic"`.
-    {crs_without_ellipsoid}
-    Planar is close to geodesic in a projected CRS made for measuring, such as a UTM zone,
-    but Web Mercator (EPSG:3857) stretches distances by 1/cos(latitude):
-    pass `"geodesic"` for such a CRS.
-    With any method, points in different CRSs, or a CRS on only one of them, are refused:
-    reproject one onto the other with `to_crs` first.
-    **Planar** ignores the CRS: for longitude/latitude it comes out in degrees,
-    which are not the same length east-west as north-south.
-    **Geodesic** takes the points to the longitude/latitude the CRS is defined on
-    (for a projected CRS, the one it projects from; no datum is shifted)
-    and measures along the geodesic between them, on that CRS's own ellipsoid.
-    The result is in the unit of the CRS's `x` and `y` (such as US survey feet for EPSG:2263),
-    or in metres when those are degrees.
+    Which method `distance_method="auto"` picks, and why,
+    is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+    **Planar** ignores the CRS.
     Points without a CRS have no ellipsoid, so `"geodesic"` refuses them.
+    {crs_without_ellipsoid}
 
-    When both points have a `z`, the difference in height counts too:
-    the distance is `sqrt(d² + Δz²)`, with `d` the distance above.
-    With `"geodesic"`, `z` is taken to be in the same unit as the result,
-    and the geodesic is measured at the surface of the ellipsoid
-    (a few parts per million short at aircraft heights).
+
+    Both inputs have to be in the same CRS (or neither must have a CRS).
+
+    When both points have a vertical component, the height difference is included in the distance.
+    `include_z=False` deliberately leaves the height out, even when both points have one.
     If only one of the points has a `z`, there is no height difference to count,
     and they are measured as if neither had one.
+    `"geodesic"` takes `z` to be in the same unit as the result,
+    but still measures the geodesic at the surface of the ellipsoid.
+    At aircraft heights of 10 km, this comes out about 0.16% short.
     `m` is always ignored.
+
     An empty point gives a NaN distance.
     Either side may be a single point, in which case its distance to all the other points is measured.
+
+    {on_row_error}
+    A geodesic row fails when PROJ cannot take one of its points to longitude/latitude.
+    A planar row never fails.
+    When the single point on one side fails, every row fails with it,
+    so with `on_row_error="null"` every row is null.
 
     .. code-block:: python
 
@@ -121,4 +129,14 @@ def distance(
         df.select(geo.distance("home", "work", distance_method="planar"))
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
-    return on_geometry_pair(a, b, partial(_distance, distance_method=distance_method))
+    validate_one_of("on_row_error", on_row_error, OnRowError)
+    return on_geometry_pair(
+        a,
+        b,
+        partial(
+            _distance,
+            distance_method=distance_method,
+            include_z=include_z,
+            on_row_error=on_row_error,
+        ),
+    )

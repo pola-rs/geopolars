@@ -252,7 +252,7 @@ handling inside of the loop.
 
 An error caused by a single row goes must be handled by `on_row_error`. If it is set to `"raise"`,
 it should return it. If it is `"null"`, it should null that row. Regardless, it should never fail
-the whole chunk (e.g. with `?` inside `per_row`).
+the whole chunk (e.g. with `?` inside a `per_row` helper).
 
 A kernel that aggregates (combines many rows into far fewer results) asks the caller what to do with
 errors, with an `IGNORE_ERRORS` const `bool`. The default is to return the error.
