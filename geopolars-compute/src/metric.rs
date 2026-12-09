@@ -21,9 +21,9 @@ use geopolars_views::{ScalarLineString, ValidCoords};
 
 #[cfg(feature = "native")]
 use crate::native::{AreaMetric, DistanceMetric};
-#[cfg(feature = "native")]
-use crate::proj::ReprojectedXy;
 use crate::proj::Transformation;
+#[cfg(feature = "native")]
+use crate::proj::{check_reprojected, ReprojectedXy};
 #[cfg(feature = "native")]
 use crate::GeoComputeError;
 
@@ -94,30 +94,31 @@ impl AreaMetric for GeodesicMetric {
 #[cfg(feature = "native")]
 impl DistanceMetric for GeodesicMetric {
     type Error = GeoComputeError;
-    type Chunk = ReprojectedXy;
+    /// The coordinates in lon/lat, with the heights of the originals.
+    type Chunk = ValidCoords;
     const MEASURES_NULL_SLOTS: bool = false;
 
-    fn prepare_chunk(&self, coords: &ValidCoords) -> ReprojectedXy {
+    fn prepare_chunk(&self, coords: &ValidCoords) -> ValidCoords {
         // One PROJ batch is what makes this fast. A null slot goes through it too,
         // but is never checked, so whatever it holds cannot fail.
         // Deliberately no `early_coord_check` for non-finite x/y:
         // it would be an extra pass, nearly as costly as this batch.
-        ReprojectedXy::new(&self.to_lonlat, coords, 0..coords.len())
+        ReprojectedXy::new(&self.to_lonlat, coords, 0..coords.len()).into_coords(coords)
     }
 
     #[inline(always)]
     fn check(
         &self,
-        lonlats: &ReprojectedXy,
+        lonlats: &ValidCoords,
         coords: &ValidCoords,
         i: usize,
     ) -> Result<(), GeoComputeError> {
-        lonlats.check(&self.to_lonlat, coords, i..i + 1)
+        check_reprojected(&self.to_lonlat, coords, lonlats, i..i + 1)
     }
 
     #[inline(always)]
-    fn xy<'a>(&self, lonlats: &'a ReprojectedXy, _coords: &'a ValidCoords) -> [&'a [f64]; 2] {
-        lonlats.columns()
+    fn measured<'a>(&self, lonlats: &'a ValidCoords, _coords: &'a ValidCoords) -> &'a ValidCoords {
+        lonlats
     }
 
     #[inline(always)]

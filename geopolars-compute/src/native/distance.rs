@@ -25,7 +25,7 @@ use crate::{row_or_null, BaseMetric, OnRowError, Planar};
 /// How a segment is measured: on the plane, or along an ellipsoid.
 /// Generic, so every metric and dimension gets a loop of its own.
 ///
-/// A metric hands out whole columns ([`xy`](Self::xy)) rather than one vertex at a time,
+/// A metric hands out whole coordinates ([`measured`](Self::measured)) rather than one vertex at a time,
 /// so that the loops over them run on plain slices, which the compiler can vectorise.
 pub trait DistanceMetric: BaseMetric {
     /// Why a vertex cannot be measured (e.g. a failed reprojection).
@@ -48,18 +48,17 @@ pub trait DistanceMetric: BaseMetric {
     /// so it must not fail on any coordinate.
     fn prepare_chunk(&self, coords: &ValidCoords) -> Self::Chunk;
     /// Fails vertex `i` if it cannot be measured.
-    /// Its x and y from [`xy`](Self::xy) mean nothing unless it passes.
+    /// Its position in [`measured`](Self::measured) means nothing unless it passes.
     ///
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
     fn check(&self, chunk: &Self::Chunk, coords: &ValidCoords, i: usize)
         -> Result<(), Self::Error>;
-    /// The x and y columns that [`segment`](Self::segment) measures on:
-    /// those of `coords` themselves, or what `chunk` made of them.
-    /// The heights are always those of `coords`.
+    /// The coordinates [`segment`](Self::segment) measures on:
+    /// `coords` itself, or what `chunk` made of it, as many and with the same heights.
     ///
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
-    fn xy<'a>(&self, chunk: &'a Self::Chunk, coords: &'a ValidCoords) -> [&'a [f64]; 2];
-    /// How long the segment `ab` is, between two `[x, y, z]` taken from [`xy`](Self::xy).
+    fn measured<'a>(&self, chunk: &'a Self::Chunk, coords: &'a ValidCoords) -> &'a ValidCoords;
+    /// How long the segment `ab` is, between two `[x, y, z]` taken from [`measured`](Self::measured).
     /// It only counts the height if `Z=true`.
     fn segment<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> f64;
 }
@@ -78,8 +77,8 @@ impl DistanceMetric for Planar {
     }
 
     #[inline(always)]
-    fn xy<'a>(&self, _chunk: &'a (), coords: &'a ValidCoords) -> [&'a [f64]; 2] {
-        [coords.x(), coords.y()]
+    fn measured<'a>(&self, _chunk: &'a (), coords: &'a ValidCoords) -> &'a ValidCoords {
+        coords
     }
 
     #[inline(always)]
@@ -94,42 +93,19 @@ impl DistanceMetric for Planar {
     }
 }
 
-/// The columns a [DistanceMetric] measures a run of coordinates on,
-/// each cut to the same length, so that indexing them needs no bounds check
-/// once the loop is known to stay within it.
-pub(crate) struct Columns<'a, const Z: bool> {
-    x: &'a [f64],
-    y: &'a [f64],
-    /// Empty unless `Z=true`.
-    z: &'a [f64],
-}
-
-impl<'a, const Z: bool> Columns<'a, Z> {
-    #[inline(always)]
-    pub(crate) fn new<M: DistanceMetric>(
-        metric: &M,
-        chunk: &'a M::Chunk,
-        coords: &'a ValidCoords,
-    ) -> Self {
-        let len = coords.len();
-        let [x, y] = metric.xy(chunk, coords);
-        let z = if Z {
-            &coords.z().expect("Z needs a z")[..len]
-        } else {
-            &[]
-        };
-        Self {
-            x: &x[..len],
-            y: &y[..len],
-            z,
-        }
-    }
-
-    /// `[x, y, z]` of vertex `i`, its `z` `0.0` unless `Z=true`.
-    #[inline(always)]
-    pub(crate) fn position(&self, i: usize) -> [f64; 3] {
-        [self.x[i], self.y[i], if Z { self.z[i] } else { 0.0 }]
-    }
+/// `[x, y, z]` of each coordinate of `coords` by index, its `z` `0.0` unless `Z=true`.
+/// Its slices are taken once and cut to one length,
+/// so that a loop over it runs without bounds checks and can vectorise.
+#[inline(always)]
+pub(crate) fn positions<const Z: bool>(coords: &ValidCoords) -> impl Fn(usize) -> [f64; 3] + '_ {
+    let len = coords.len();
+    let (x, y) = (&coords.x()[..len], &coords.y()[..len]);
+    let z = if Z {
+        &coords.z().expect("Z needs a z")[..len]
+    } else {
+        &[][..]
+    };
+    move |i| [x[i], y[i], if Z { z[i] } else { 0.0 }]
 }
 
 fn both_have_z(a: &PointArray, b: &PointArray) -> bool {
@@ -168,9 +144,9 @@ fn pairwise_with<const Z: bool, M: DistanceMetric>(
         metric.prepare_chunk(coords_a),
         metric.prepare_chunk(coords_b),
     );
-    let (columns_a, columns_b) = (
-        Columns::<Z>::new(metric, &chunk_a, coords_a),
-        Columns::<Z>::new(metric, &chunk_b, coords_b),
+    let (at_a, at_b) = (
+        positions::<Z>(metric.measured(&chunk_a, coords_a)),
+        positions::<Z>(metric.measured(&chunk_b, coords_b)),
     );
     let all_valid = M::MEASURES_NULL_SLOTS || (a.coords.is_all_valid() && b.coords.is_all_valid());
     let validities = [a.coords.validity(), b.coords.validity()];
@@ -179,10 +155,7 @@ fn pairwise_with<const Z: bool, M: DistanceMetric>(
     per_slot_or_null(a.coords.len(), validities, all_valid, on_row_error, |i| {
         metric.check(&chunk_a, coords_a, i)?;
         metric.check(&chunk_b, coords_b, i)?;
-        Ok(Some(metric.segment::<Z>(
-            columns_a.position(i),
-            columns_b.position(i),
-        )))
+        Ok(Some(metric.segment::<Z>(at_a(i), at_b(i))))
     })
 }
 
@@ -223,7 +196,7 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
         ));
     }
     let one_chunk = metric.prepare_chunk(one);
-    let one_position = Columns::<Z>::new(metric, &one_chunk, one).position(0);
+    let one_position = positions::<Z>(metric.measured(&one_chunk, one))(0);
     let one = metric
         .check(&one_chunk, one, 0)
         .map(|()| Some(one_position));
@@ -238,7 +211,7 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
     };
     let coords = many.coords.ignoring_validity();
     let chunk = metric.prepare_chunk(coords);
-    let columns = Columns::<Z>::new(metric, &chunk, coords);
+    let position = positions::<Z>(metric.measured(&chunk, coords));
     let all_valid = M::MEASURES_NULL_SLOTS || many.coords.is_all_valid();
     let validities = [many.coords.validity(), None];
     // An empty point goes through, as in [pairwise_with].
@@ -249,7 +222,7 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
         on_row_error,
         |i| {
             metric.check(&chunk, coords, i)?;
-            Ok(Some(metric.segment::<Z>(one, columns.position(i))))
+            Ok(Some(metric.segment::<Z>(one, position(i))))
         },
     )
 }
