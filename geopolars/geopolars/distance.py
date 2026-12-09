@@ -43,6 +43,7 @@ def _distance(
     b_dtype: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    include_z: bool,
     on_row_error: OnRowError,
 ) -> pl.Expr:
     # TODO: for other shapes, calculate centroid, and take distance on that.
@@ -62,12 +63,16 @@ def _distance(
         raise TypeError(msg)
 
     # Whether PROJ can use the CRS is for the kernel to check while resolving the schema.
-    # The kernel counts the height itself, when both points carry one.
+    # The kernel counts the height itself, with `include_z` and when both points carry one.
     return register_plugin_function(
         plugin_path=LIB,
         args=[a, b],
         function_name="distance",
-        kwargs={"distance_method": distance_method, "on_row_error": on_row_error},
+        kwargs={
+            "distance_method": distance_method,
+            "include_z": include_z,
+            "on_row_error": on_row_error,
+        },
         is_elementwise=True,
     )
 
@@ -78,6 +83,7 @@ def distance(
     b: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
+    include_z: bool = True,
     on_row_error: OnRowError = "raise",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
@@ -113,6 +119,7 @@ def distance(
     (a few parts per million short at aircraft heights).
     If only one of the points has a `z`, there is no height difference to count,
     and they are measured as if neither had one.
+    With `include_z=False`, the height is left out even when both points have one.
     `m` is always ignored.
     An empty point gives a NaN distance.
     Either side may be a single point, in which case its distance to all the other points is measured.
@@ -133,5 +140,10 @@ def distance(
     return on_geometry_pair(
         a,
         b,
-        partial(_distance, distance_method=distance_method, on_row_error=on_row_error),
+        partial(
+            _distance,
+            distance_method=distance_method,
+            include_z=include_z,
+            on_row_error=on_row_error,
+        ),
     )

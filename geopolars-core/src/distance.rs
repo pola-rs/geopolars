@@ -1,17 +1,13 @@
 use std::fmt::Display;
 
 use geopolars_compute::native::{against_one, pairwise, DistanceMetric};
-use geopolars_compute::{with_const_flags, OnRowError};
+use geopolars_compute::OnRowError;
 use geopolars_views::{Coords, PointArray};
 use polars_arrow::array::{Array, PrimitiveArray};
 use polars_core::prelude::{polars_err, PolarsResult};
 
 fn points(chunk: &dyn Array) -> PolarsResult<PointArray> {
     Ok(PointArray::new(Coords::new(chunk)?))
-}
-
-fn both_have_z(a: &PointArray, b: &PointArray) -> bool {
-    a.coords.dim().has_z() && b.coords.dim().has_z()
 }
 
 /// Measures the distance between the points on the same row of two chunks of point storage,
@@ -23,11 +19,11 @@ pub fn pairwise_distances(
     a: &dyn Array,
     b: &dyn Array,
     metric: &impl DistanceMetric<Error: Display>,
+    include_z: bool,
     on_row_error: OnRowError,
 ) -> PolarsResult<PrimitiveArray<f64>> {
     let (a, b) = (points(a)?, points(b)?);
-    with_const_flags!(Z = both_have_z(&a, &b); pairwise::<Z, _>(metric, &a, &b, on_row_error))
-        .map_err(|e| polars_err!(ComputeError: "{e}"))
+    pairwise(metric, &a, &b, include_z, on_row_error).map_err(|e| polars_err!(ComputeError: "{e}"))
 }
 
 /// Measures the distance from the point in `one`
@@ -39,15 +35,10 @@ pub fn distances_to_one(
     one: &dyn Array,
     many: &dyn Array,
     metric: &impl DistanceMetric<Error: Display>,
+    include_z: bool,
     on_row_error: OnRowError,
 ) -> PolarsResult<PrimitiveArray<f64>> {
     let (one, many) = (points(one)?, points(many)?);
-    with_const_flags!(Z = both_have_z(&one, &many); {
-        let one = one
-            .get(0)
-            .position::<false, Z>()
-            .expect("`NULLS=false` always gives one");
-        against_one::<Z, _>(metric, one, &many, on_row_error)
-    })
-    .map_err(|e| polars_err!(ComputeError: "{e}"))
+    against_one(metric, one.get(0), &many, include_z, on_row_error)
+        .map_err(|e| polars_err!(ComputeError: "{e}"))
 }

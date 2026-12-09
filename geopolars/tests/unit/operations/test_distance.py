@@ -141,6 +141,42 @@ def test_with_a_crs_in_feet_the_height_is_in_feet() -> None:
     assert _distances(df, "geodesic") == pytest.approx([1000.0])
 
 
+@pytest.mark.parametrize(
+    ("crs", "flat"),
+    [(None, 5.0), (WGS84, None)],
+    ids=["planar", "geodesic"],
+)
+def test_without_include_z_the_height_is_left_out(
+    crs: str | None, flat: float | None
+) -> None:
+    a, b = (0.0, 0.0), (3.0, 4.0)
+    # High enough to show next to a geodesic of hundreds of kilometres.
+    df = _heights((*a, 0.0), (*b, 100_000.0), crs=crs)
+    if flat is None:
+        (flat,) = _distances(_pairs([a], [b], crs=crs))
+    one = df["b"]
+
+    for got in [
+        df.select(geo.distance("a", "b", include_z=False)),
+        df.select(geo.distance("a", one, include_z=False)),
+        df.select(geo.distance(one, "a", include_z=False)),
+        df.select(geo.col("a").geo.distance("b", include_z=False)),
+    ]:
+        assert got.to_series().to_list() == pytest.approx([flat])
+    assert _distances(df) != pytest.approx([flat])
+
+
+def test_without_include_z_a_point_without_z_is_measured_the_same() -> None:
+    df = pl.DataFrame({"i": [0]}).select(
+        geo.point(pl.lit(0.0), pl.lit(0.0)).alias("a"),
+        geo.point(pl.lit(3.0), pl.lit(4.0), pl.lit(12.0)).alias("b"),
+    )
+
+    got = df.select(geo.distance("a", "b", include_z=False)).to_series()
+
+    assert got.to_list() == _distances(df) == [5.0]
+
+
 def test_with_a_crs_in_feet_the_height_is_added_to_the_geodesic() -> None:
     a, b = (984_000.0, 200_000.0), (987_000.0, 204_000.0)
     df = _heights((*a, 0.0), (*b, 12_000.0), NY_FEET)

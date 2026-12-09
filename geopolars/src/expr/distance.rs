@@ -72,6 +72,7 @@ pub(crate) enum DistanceMethod {
 #[serde(deny_unknown_fields)]
 pub(crate) struct DistanceKwargs {
     pub(crate) distance_method: DistanceMethod,
+    pub(crate) include_z: bool,
     #[serde(with = "OnRowErrorDef")]
     pub(crate) on_row_error: OnRowError,
     // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
@@ -136,16 +137,21 @@ fn kernel_output_type_distance(
 fn measure(
     metric: &impl DistanceMetric<Error: Display>,
     inputs: &[Series],
-    on_row_error: OnRowError,
+    kwargs: &DistanceKwargs,
 ) -> PolarsResult<Series> {
+    let DistanceKwargs {
+        include_z,
+        on_row_error,
+        ..
+    } = *kwargs;
     let pairs = aligned_pairs(&inputs[0], &inputs[1])?;
     let name = inputs[0].name().clone();
     pairs_per_chunk(name, pairs, &DataType::Float64, |a, b, pairing| {
         let distances = match pairing {
-            Pairing::Pairwise => pairwise_distances(a, b, metric, on_row_error),
+            Pairing::Pairwise => pairwise_distances(a, b, metric, include_z, on_row_error),
             // Distance goes both ways, so it does not matter which side `one` came from.
-            Pairing::OneAgainstMany => distances_to_one(a, b, metric, on_row_error),
-            Pairing::ManyAgainstOne => distances_to_one(b, a, metric, on_row_error),
+            Pairing::OneAgainstMany => distances_to_one(a, b, metric, include_z, on_row_error),
+            Pairing::ManyAgainstOne => distances_to_one(b, a, metric, include_z, on_row_error),
         };
         Ok(distances?.boxed())
     })
@@ -160,13 +166,11 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
     match kwargs.distance_method {
         DistanceMethod::Planar => {
             shared_crs(&fields)?;
-            measure(&Planar, inputs, kwargs.on_row_error)
+            measure(&Planar, inputs, &kwargs)
         }
-        DistanceMethod::Geodesic => measure(
-            &*geodesic_metric(&geodesic_crs(&fields)?)?,
-            inputs,
-            kwargs.on_row_error,
-        ),
+        DistanceMethod::Geodesic => {
+            measure(&*geodesic_metric(&geodesic_crs(&fields)?)?, inputs, &kwargs)
+        }
     }
 }
 

@@ -6,7 +6,9 @@
 //!
 //! ## `Z`
 //!
-//! Every function here is generic over `Z`.
+//! [pairwise] and [against_one] turn `include_z` into `Z`,
+//! which is only `true` if both sides have z too.
+//! `pairwise_values`, `against_one_with` and `against_one_values` are generic over it.
 //! If `Z=true`, the difference in z counts towards the distance.
 //!
 //! ## `NULLS`
@@ -18,7 +20,7 @@
 use std::convert::Infallible;
 
 use geopolars_views::output::{f64_array, f64_array_masked};
-use geopolars_views::PointArray;
+use geopolars_views::{PointArray, ScalarPoint};
 use polars_arrow::array::PrimitiveArray;
 
 use crate::{
@@ -96,11 +98,17 @@ impl DistanceMetric for GeodesicMetric {
     }
 }
 
+fn both_have_z(a: &PointArray, b: &PointArray) -> bool {
+    a.coords.dim().has_z() && b.coords.dim().has_z()
+}
+
 /// The distance between the points of `a` and `b`, which are the same length.
-pub fn pairwise<const Z: bool, M: DistanceMetric>(
+/// With `include_z`, the difference in z counts too, if both have z.
+pub fn pairwise<M: DistanceMetric>(
     metric: &M,
     a: &PointArray,
     b: &PointArray,
+    include_z: bool,
     on_row_error: OnRowError,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
     debug_assert!(
@@ -114,6 +122,7 @@ pub fn pairwise<const Z: bool, M: DistanceMetric>(
     let measure_null_points_anyway =
         M::MEASURES_NULL_SLOTS || (a.coords.is_all_valid() && b.coords.is_all_valid());
     let (values, failed) = with_const_flags!(
+        Z = include_z && both_have_z(a, b),
         NULLS = !measure_null_points_anyway;
         pairwise_values::<NULLS, Z, _>(metric, a, b, on_row_error)
     )?;
@@ -165,7 +174,25 @@ where
 /// The distance between the single point at `one` and every point of `many`.
 /// `one` is prepared (reprojected) once, rather than on every row.
 /// With `on_row_error=`[OnRowError::Null], an error on `one` makes every row null.
-pub fn against_one<const Z: bool, M: DistanceMetric>(
+/// With `include_z`, the difference in z counts too, if both have z.
+///
+/// `one` must not be null.
+pub fn against_one<M: DistanceMetric>(
+    metric: &M,
+    one: ScalarPoint<'_>,
+    many: &PointArray,
+    include_z: bool,
+    on_row_error: OnRowError,
+) -> Result<PrimitiveArray<f64>, M::Error> {
+    with_const_flags!(Z = include_z && one.coords.dim().has_z() && many.coords.dim().has_z(); {
+        // `NULLS=false` never gives `None`; the caller guarantees `one` is not null.
+        let one = one.position::<false, Z>().expect("`NULLS=false` always gives one");
+        against_one_with::<Z, _>(metric, one, many, on_row_error)
+    })
+}
+
+/// [against_one], with `one`'s position read and `Z` dispatched.
+fn against_one_with<const Z: bool, M: DistanceMetric>(
     metric: &M,
     one: [f64; 3],
     many: &PointArray,

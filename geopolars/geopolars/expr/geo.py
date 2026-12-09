@@ -858,6 +858,7 @@ class ExprGeoNameSpace:
         other: IntoExprColumn,
         *,
         distance_method: DistanceMethod = "auto",
+        include_z: bool = True,
         on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.distance import distance
@@ -866,6 +867,7 @@ class ExprGeoNameSpace:
             self._expr,
             other,
             distance_method=distance_method,
+            include_z=include_z,
             on_row_error=on_row_error,
         )
 
