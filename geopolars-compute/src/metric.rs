@@ -20,13 +20,12 @@ use geographiclib_rs::{PolygonArea, Winding};
 use geopolars_views::{ScalarLineString, ValidCoords};
 
 #[cfg(feature = "native")]
-use crate::native::AreaMetric;
+use crate::native::{AreaMetric, DistanceMetric};
 #[cfg(feature = "native")]
 use crate::proj::ReprojectedXy;
-use crate::proj::{reproject_position, Transformation};
+use crate::proj::Transformation;
 #[cfg(feature = "native")]
 use crate::GeoComputeError;
-use crate::GeoComputeResult;
 
 /// Marker trait so we can trace all the metrics to one place :)
 pub trait BaseMetric {}
@@ -59,18 +58,7 @@ impl GeodesicMetric {
         }
     }
 
-    /// `(lon, lat)` in degrees, on this CRS's own datum.
-    ///
-    /// Reprojecting is the expensive part of measuring,
-    /// so something measuring many segments should do this once per vertex.
-    pub fn lonlat(&self, (x, y): (f64, f64)) -> GeoComputeResult<(f64, f64)> {
-        // TODO: `length` and `distance` still call this once per vertex.
-        // Batch them through `ReprojectedXy`, as `area` does.
-        let [lon, lat, _] = reproject_position(&self.to_lonlat, [x, y, 0.0])?;
-        Ok((lon, lat))
-    }
-
-    /// The geodesic distance between two coordinates already in [`lonlat`](Self::lonlat),
+    /// The geodesic distance between two `(lon, lat)` in degrees, on this CRS's own datum,
     /// in the unit the ellipsoid was given in (see [`new`](Self::new)).
     pub fn between(&self, (lon_a, lat_a): (f64, f64), (lon_b, lat_b): (f64, f64)) -> f64 {
         self.ellipsoid.inverse(lat_a, lon_a, lat_b, lon_b)
@@ -101,6 +89,44 @@ impl AreaMetric for GeodesicMetric {
 
     fn ring_area(&self, lonlats: &ReprojectedXy, ring: &ScalarLineString) -> f64 {
         ring_signed_area(&self.ellipsoid, lonlats, ring).abs()
+    }
+}
+
+/// Along the ellipsoid, climbing and descending with `z`:
+/// each segment is its geodesic and its difference in height, by Pythagoras.
+#[cfg(feature = "native")]
+impl DistanceMetric for GeodesicMetric {
+    type Vertex = WithHeight;
+    type Error = GeoComputeError;
+    type Chunk = ReprojectedXy;
+    const MEASURES_NULL_SLOTS: bool = false;
+
+    fn prepare_chunk(&self, coords: &ValidCoords) -> ReprojectedXy {
+        // One PROJ batch is what makes this fast. A null slot goes through it too,
+        // but is never checked, so whatever it holds cannot fail.
+        ReprojectedXy::new(&self.to_lonlat, coords, 0..coords.len())
+    }
+
+    #[inline(always)]
+    fn vertex<const Z: bool>(
+        &self,
+        lonlats: &ReprojectedXy,
+        coords: &ValidCoords,
+        i: usize,
+    ) -> Result<WithHeight, GeoComputeError> {
+        lonlats.check(&self.to_lonlat, coords, i..i + 1)?;
+        Ok((lonlats.xy(i), coords.position::<Z>(i)[2]))
+    }
+
+    #[inline(always)]
+    fn segment<const Z: bool>(&self, (a, z_a): WithHeight, (b, z_b): WithHeight) -> f64 {
+        let along = self.between(a, b);
+        if Z {
+            let dz = z_b - z_a;
+            (along * along + dz * dz).sqrt()
+        } else {
+            along
+        }
     }
 }
 

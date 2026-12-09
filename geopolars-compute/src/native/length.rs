@@ -30,18 +30,20 @@ impl LengthMetric for GeodesicMetric {}
 #[inline(always)]
 fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     metric: &M,
+    chunk: &M::Chunk,
     line: &ScalarLineString,
 ) -> Result<f64, M::Error> {
-    let mut vertices = line
-        .positions::<Z>()
-        .filter(|&[x, y, z]| !IGNORE_NAN || !(x.is_nan() || y.is_nan() || (Z && z.is_nan())));
+    let mut vertices = line.vertices.clone().filter(|&i| {
+        let [x, y, z] = line.coords.position::<Z>(i);
+        !IGNORE_NAN || !(x.is_nan() || y.is_nan() || (Z && z.is_nan()))
+    });
     let Some(first) = vertices.next() else {
         return Ok(0.0);
     };
-    let mut previous = metric.vertex(first)?;
+    let mut previous = metric.vertex::<Z>(chunk, line.coords, first)?;
     let mut total = 0.0;
-    for position in vertices {
-        let here = metric.vertex(position)?;
+    for i in vertices {
+        let here = metric.vertex::<Z>(chunk, line.coords, i)?;
         total += metric.segment::<Z>(previous, here);
         previous = here;
     }
@@ -53,8 +55,9 @@ pub fn line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: LengthMetri
     metric: &M,
     array: &LineStringArray,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
+    let chunk = metric.prepare_chunk(&array.coords);
     per_row(&array.rows, |i| {
-        line_length::<Z, IGNORE_NAN, _>(metric, &array.get(i))
+        line_length::<Z, IGNORE_NAN, _>(metric, &chunk, &array.get(i))
     })
 }
 
@@ -63,11 +66,12 @@ pub fn multi_line_string_lengths<const Z: bool, const IGNORE_NAN: bool, M: Lengt
     metric: &M,
     array: &MultiLineStringArray,
 ) -> Result<PrimitiveArray<f64>, M::Error> {
+    let chunk = metric.prepare_chunk(&array.coords);
     per_row(&array.rows, |i| {
         array
             .get(i)
             .line_strings()
-            .map(|line| line_length::<Z, IGNORE_NAN, _>(metric, &line))
+            .map(|line| line_length::<Z, IGNORE_NAN, _>(metric, &chunk, &line))
             .sum()
     })
 }

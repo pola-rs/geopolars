@@ -186,6 +186,16 @@ def test_a_null_line_has_no_length(crs: str | None) -> None:
     assert _lengths(df)[1] is None
 
 
+@pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
+def test_a_vertex_that_cannot_be_reprojected_raises(multi: bool) -> None:
+    line = [(500_000.0, 0.0), (1e30, 1e30)]
+    crs = "EPSG:32631"
+    df = _multilines([[line]], crs) if multi else _lines([line], crs)
+
+    with pytest.raises(ComputeError, match="failed to reproject"):
+        _lengths(df, "geodesic")
+
+
 def test_with_a_crs_it_is_measured_along_its_ellipsoid() -> None:
     """On a unit sphere, a quarter of the equator is a quarter turn long,
     however many vertices it is drawn with."""
