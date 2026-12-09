@@ -6,10 +6,10 @@
 //!
 //! ## `Z`
 //!
-//! The difference in z only counts towards the distance if `Z=true`.
+//! `pairwise_with` and `against_one_with` are generic over `Z`,
+//! and only count the difference in z towards the distance if `Z=true`.
 //! [pairwise] and [against_one] set `Z` from `include_z`,
 //! but only to `true` if both sides have z too.
-//! `pairwise_with` and `against_one_with` are generic over it.
 
 use std::convert::Infallible;
 
@@ -23,10 +23,6 @@ use crate::utils::has_nan;
 use crate::{row_or_null, BaseMetric, OnRowError, Planar};
 
 /// How a segment is measured: on the plane, or along an ellipsoid.
-/// Generic, so every metric and dimension gets a loop of its own.
-///
-/// A metric hands out whole coordinates ([`measured`](Self::measured)) rather than one vertex at a time,
-/// so that the loops over them run on plain slices, which the compiler can vectorise.
 pub trait DistanceMetric: BaseMetric {
     /// Why a vertex cannot be measured (e.g. a failed reprojection).
     type Error;
@@ -53,13 +49,13 @@ pub trait DistanceMetric: BaseMetric {
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
     fn check(&self, chunk: &Self::Chunk, coords: &ValidCoords, i: usize)
         -> Result<(), Self::Error>;
-    /// The coordinates [`segment`](Self::segment) measures on:
-    /// `coords` itself, or what `chunk` made of it, as many and with the same heights.
+    /// The coordinates [`segment`](Self::segment) measures on.
+    /// They are either `coords` itself or what `chunk` made of it,
+    /// with as many coordinates and the same heights as `coords`.
     ///
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
     fn measured<'a>(&self, chunk: &'a Self::Chunk, coords: &'a ValidCoords) -> &'a ValidCoords;
     /// How long the segment `ab` is, between two `[x, y, z]` taken from [`measured`](Self::measured).
-    /// It only counts the height if `Z=true`.
     fn segment<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> f64;
 }
 
@@ -93,9 +89,8 @@ impl DistanceMetric for Planar {
     }
 }
 
-/// `[x, y, z]` of each coordinate of `coords` by index, its `z` `0.0` unless `Z=true`.
-/// Its slices are taken once and cut to one length,
-/// so that a loop over it runs without bounds checks and can vectorise.
+/// Gives a function that looks up the `[x, y, z]` of a coordinate of `coords` by its index.
+/// Its `z` is `0.0` unless `Z=true`.
 #[inline(always)]
 pub(crate) fn positions<const Z: bool>(coords: &ValidCoords) -> impl Fn(usize) -> [f64; 3] + '_ {
     let len = coords.len();
@@ -131,7 +126,6 @@ pub fn pairwise<M: DistanceMetric>(
     )
 }
 
-/// Does the work of [pairwise] once `Z` is chosen.
 #[inline(always)]
 fn pairwise_with<const Z: bool, M: DistanceMetric>(
     metric: &M,
@@ -150,8 +144,8 @@ fn pairwise_with<const Z: bool, M: DistanceMetric>(
     );
     let all_valid = M::MEASURES_NULL_SLOTS || (a.coords.is_all_valid() && b.coords.is_all_valid());
     let validities = [a.coords.validity(), b.coords.validity()];
-    // An empty point (NaN coordinates) does go through, and comes out as a NaN distance:
-    // empty points are assumed rare enough not to warrant an extra check on every valid point.
+    // An empty point (NaN coordinates) is measured too, and comes out as a NaN distance.
+    // Empty points are assumed to be rare, so they do not warrant an extra check on every valid point.
     per_slot_or_null(a.coords.len(), validities, all_valid, on_row_error, |i| {
         metric.check(&chunk_a, coords_a, i)?;
         metric.check(&chunk_b, coords_b, i)?;
@@ -214,7 +208,7 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
     let position = positions::<Z>(metric.measured(&chunk, coords));
     let all_valid = M::MEASURES_NULL_SLOTS || many.coords.is_all_valid();
     let validities = [many.coords.validity(), None];
-    // An empty point goes through, as in [pairwise_with].
+    // An empty point is measured too, as in [pairwise_with].
     per_slot_or_null(
         many.coords.len(),
         validities,

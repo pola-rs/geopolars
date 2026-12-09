@@ -20,7 +20,7 @@ pub(crate) fn offsets_of(lengths: impl Iterator<Item = usize>) -> OffsetsBuffer<
         .into()
 }
 
-/// Whether `x`, `y` or, with `Z`, `z` of `position` is NaN.
+/// Whether the `x` or `y` of `position` is NaN, or its `z` if `Z=true`.
 #[inline(always)]
 pub(crate) fn has_nan<const Z: bool>([x, y, z]: [f64; 3]) -> bool {
     x.is_nan() || y.is_nan() || (Z && z.is_nan())

@@ -17,8 +17,8 @@ use crate::utils::validity_with_null_at;
 use crate::{row_or_null, OnRowError};
 
 /// Measures every row of a chunk with `measure`.
-/// A null row stays null, and `measure` can also null a row by returning `Ok(None)`.
-/// A row for which `measure` fails either raises its error or is nulled, as `on_row_error` says.
+/// `measure` can also null a row by returning `Ok(None)`.
+/// `on_row_error`: see [OnRowError]
 #[inline(always)]
 pub(crate) fn per_row_or_null<E>(
     rows: &List,
@@ -35,10 +35,10 @@ pub(crate) fn per_row_or_null<E>(
     )
 }
 
-/// [per_row_or_null] over `len` slots, null where either of `validities` is,
-/// such as the points of two point arrays.
-/// `all_valid` skips checking each slot for being null:
-/// pass it when every slot is valid, or when measuring a null slot is harmless.
+/// Measures `len` slots (such as the points of two point arrays) like [per_row_or_null].
+/// A slot is null where either of `validities` is null.
+/// Each slot is checked for being null, unless `all_valid=true`.
+/// Set it when every slot is valid, or when measuring a null slot is harmless.
 #[inline(always)]
 pub(crate) fn per_slot_or_null<E>(
     len: usize,
@@ -59,7 +59,6 @@ pub(crate) fn per_slot_or_null<E>(
     ))
 }
 
-/// [per_slot_or_null]'s values, and the slots to null.
 #[inline(always)]
 fn per_slot_or_null_with<const ALL_VALID: bool, E>(
     len: usize,
@@ -73,7 +72,6 @@ fn per_slot_or_null_with<const ALL_VALID: bool, E>(
     let mut values = vec![0.0; len];
     let mut nulled = Vec::new();
     for (i, value) in values.iter_mut().enumerate() {
-        // What sits under a null slot means nothing, so it is not measured.
         if ALL_VALID || is_valid(i) {
             match row_or_null(measure(i), on_row_error)? {
                 Some(measured) => *value = measured,

@@ -114,8 +114,8 @@ def distance(
     At aircraft heights of 10 km, this comes out about 0.16% short.
     `m` is always ignored.
 
-    A distance to any point with a NaN (including an empty points) is NaN.
-    An infinite gives `inf` when planar, and NaN or a failed row depending on the CRS for geodesic.
+    A distance to any point with a NaN (including an empty point) is NaN.
+    {infinite_distance}
     Either side may be a single point, in which case its distance to all the other points is measured.
 
     {on_row_error}

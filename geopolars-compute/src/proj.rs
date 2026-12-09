@@ -296,7 +296,8 @@ fn check_batch(
     Ok(())
 }
 
-/// [ReprojectedXy::check] for coordinates made with [ReprojectedXy::into_coords].
+/// Checks that PROJ reprojected each of the `vertices` in `reprojected`.
+/// It is [ReprojectedXy::check] for coordinates made with [ReprojectedXy::into_coords].
 #[inline(always)]
 pub(crate) fn check_reprojected(
     transformation: &Transformation,
@@ -348,8 +349,10 @@ impl ReprojectedXy {
         check_batch(transformation, coords, x, vertices, false)
     }
 
-    /// `original` with the reprojected `x` and `y` in place of its own, sharing its other axes.
-    /// It must be the coordinates this was made from, all of them.
+    /// Builds coordinates from `original`, with the reprojected `x` and `y` in place of its own.
+    /// They share its other axes.
+    ///
+    /// `original` must be all of the coordinates this was made from.
     pub(crate) fn into_coords(self, original: &ValidCoords) -> ValidCoords {
         debug_assert!(
             self.first_vertex == 0 && self.x.len() == original.len(),

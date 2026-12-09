@@ -55,6 +55,18 @@ def test_without_a_crs_it_is_pythagoras() -> None:
     assert _distances(df) == [5.0, 0.0]
 
 
+def test_without_a_crs_infinity_is_inf_unless_both_share_it() -> None:
+    inf = math.inf
+    df = _pairs(
+        [(inf, 0.0), (inf, 0.0), (inf, 0.0)], [(0.0, 0.0), (-inf, 0.0), (inf, 0.0)]
+    )
+
+    distances = _distances(df)
+
+    assert distances[:2] == [inf, inf]
+    assert math.isnan(distances[2])
+
+
 def test_negative_offsets_measure_the_same() -> None:
     df = _pairs([(0.0, 0.0), (-1.0, 2.0)], [(3.0, 4.0), (5.0, -6.0)])
 

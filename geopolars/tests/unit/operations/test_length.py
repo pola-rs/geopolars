@@ -198,6 +198,16 @@ def test_without_ignore_nan_a_nan_vertex_makes_the_length_nan() -> None:
     assert math.isnan(_lengths(df)[0])
 
 
+def test_without_a_crs_infinity_is_inf_unless_a_segment_shares_it() -> None:
+    inf = math.inf
+    df = _lines([[(0.0, 0.0), (inf, 0.0)], [(0.0, 0.0), (inf, 0.0), (inf, 0.0)]])
+
+    lengths = _lengths(df)
+
+    assert lengths[0] == inf
+    assert math.isnan(lengths[1])
+
+
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
 def test_a_null_line_has_no_length(crs: str | None) -> None:
     df = _lines([[(0.0, 0.0), (3.0, 4.0)], None], crs=crs)

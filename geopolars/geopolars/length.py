@@ -92,8 +92,9 @@ def length(
     With `include_z=False`, the height is left out.
     `m` is ignored.
 
-    NaNs in a vertex' components lead to NaN lengths ,unless `ignore_nan=True` skips that vertex.
-    An infinite gives `inf` when planar, and NaN or a failed row depending on the CRS for geodesic.
+    A NaN in a vertex' components leads to a NaN length, unless `ignore_nan=True` skips that vertex.
+    Each segment is measured as in `distance`.
+    {infinite_distance}
 
     An empty linestring, or one of a single vertex, has a length of `0.0`.
     A geometry that is not a line is refused while the plan is built,
