@@ -23,9 +23,10 @@ pub fn pairwise_distances(
     a: &dyn Array,
     b: &dyn Array,
     metric: &impl DistanceMetric<Error: Display>,
+    on_row_error: OnRowError,
 ) -> PolarsResult<PrimitiveArray<f64>> {
     let (a, b) = (points(a)?, points(b)?);
-    with_const_flags!(Z = both_have_z(&a, &b); pairwise::<Z, _>(metric, &a, &b, OnRowError::Raise))
+    with_const_flags!(Z = both_have_z(&a, &b); pairwise::<Z, _>(metric, &a, &b, on_row_error))
         .map_err(|e| polars_err!(ComputeError: "{e}"))
 }
 
@@ -38,6 +39,7 @@ pub fn distances_to_one(
     one: &dyn Array,
     many: &dyn Array,
     metric: &impl DistanceMetric<Error: Display>,
+    on_row_error: OnRowError,
 ) -> PolarsResult<PrimitiveArray<f64>> {
     let (one, many) = (points(one)?, points(many)?);
     with_const_flags!(Z = both_have_z(&one, &many); {
@@ -45,7 +47,7 @@ pub fn distances_to_one(
             .get(0)
             .position::<false, Z>()
             .expect("`NULLS=false` always gives one");
-        against_one::<Z, _>(metric, one, &many, OnRowError::Raise)
+        against_one::<Z, _>(metric, one, &many, on_row_error)
     })
     .map_err(|e| polars_err!(ComputeError: "{e}"))
 }

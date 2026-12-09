@@ -298,6 +298,66 @@ def test_an_unknown_distance_method_is_refused() -> None:
         geo.distance("a", "b", distance_method="Geodesic")  # type: ignore[arg-type]
 
 
+# PROJ cannot take this point in UTM zone 31N to longitude/latitude.
+UNREPROJECTABLE = (1e30, 1e30)
+
+
+def _failing_pairs() -> pl.DataFrame:
+    return _pairs(
+        [UNREPROJECTABLE, (500_000.0, 0.0), None],
+        [(500_000.0, 0.0)] * 3,
+        crs="EPSG:32631",
+    )
+
+
+def test_a_row_that_fails_raises_by_default() -> None:
+    df = _failing_pairs()
+
+    with pytest.raises(ComputeError, match="failed to reproject"):
+        df.select(geo.distance("a", "b", distance_method="geodesic"))
+
+
+def test_a_row_that_fails_is_null_with_on_row_error_null() -> None:
+    df = _failing_pairs()
+    one = df["b"].head(1)
+
+    for b in ["b", one]:
+        got = df.select(
+            geo.distance("a", b, distance_method="geodesic", on_row_error="null")
+        ).to_series()
+        assert got.to_list() == [None, 0.0, None]
+    namespace = df.select(
+        geo.col("a").geo.distance("b", distance_method="geodesic", on_row_error="null")
+    ).to_series()
+    assert namespace.to_list() == [None, 0.0, None]
+
+
+def test_a_single_point_that_fails_makes_every_row_null() -> None:
+    df = _failing_pairs()
+    one = df["a"].head(1)
+
+    with pytest.raises(ComputeError, match="failed to reproject"):
+        df.select(geo.distance(one, "b", distance_method="geodesic"))
+    got = df.select(
+        geo.distance(one, "b", distance_method="geodesic", on_row_error="null")
+    ).to_series()
+    assert got.to_list() == [None, None, None]
+
+
+def test_planar_never_fails_a_row() -> None:
+    df = _failing_pairs()
+
+    assert_series_equal(
+        df.select(geo.distance("a", "b", on_row_error="null")).to_series(),
+        df.select(geo.distance("a", "b")).to_series(),
+    )
+
+
+def test_an_unknown_on_row_error_is_refused() -> None:
+    with pytest.raises(ValueError, match="`on_row_error` must be one of"):
+        geo.distance("a", "b", on_row_error="bogus")  # type: ignore[arg-type]
+
+
 def test_points_in_different_crss_are_refused_while_resolving_the_schema() -> None:
     a = _pairs([NEW_YORK], [LONDON], crs=WGS84)
     lf = a.lazy().select(geo.distance("a", geo.to_crs("b", "EPSG:3857")))

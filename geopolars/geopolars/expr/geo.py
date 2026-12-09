@@ -858,10 +858,16 @@ class ExprGeoNameSpace:
         other: IntoExprColumn,
         *,
         distance_method: DistanceMethod = "auto",
+        on_row_error: OnRowError = "raise",
     ) -> pl.Expr:
         from geopolars.distance import distance
 
-        return distance(self._expr, other, distance_method=distance_method)
+        return distance(
+            self._expr,
+            other,
+            distance_method=distance_method,
+            on_row_error=on_row_error,
+        )
 
     def length(
         self,
