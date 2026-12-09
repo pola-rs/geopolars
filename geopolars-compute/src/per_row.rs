@@ -18,7 +18,7 @@ use crate::{row_or_null, OnRowError};
 
 /// Measures every row of a chunk with `measure`.
 /// `measure` can also null a row by returning `Ok(None)`.
-/// `on_row_error`: see [OnRowError]
+/// `on_row_error`: see [enum@OnRowError]
 #[inline(always)]
 pub(crate) fn per_row_or_null<E>(
     rows: &List,

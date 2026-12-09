@@ -141,8 +141,8 @@ Compute over `coords.ignoring_validity()`, and give the output the validity of t
 `native/fix_out_of_bounds.rs`. This is only allowed when the computation is harmless on any value
 (see "Values under a null" in the
 [Kernel implementation guide](kernel-implementation-guide.md#nulls)). If it is not, only take the
-branchless route when there are no nulls, with an `ALL_VALID` const generic (see
-`per_slot_or_null` in `per_row.rs`, which `pairwise` in `native/distance.rs` uses).
+branchless route when there are no nulls, with an `ALL_VALID` const generic (see `per_slot_or_null`
+in `per_row.rs`, which `pairwise` in `native/distance.rs` uses).
 
 ### Empties
 
