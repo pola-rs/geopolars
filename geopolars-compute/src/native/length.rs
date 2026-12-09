@@ -18,6 +18,7 @@ use polars_arrow::array::PrimitiveArray;
 
 use super::DistanceMetric;
 use crate::per_row::per_row_or_null;
+use crate::utils::has_nan;
 use crate::{GeodesicMetric, OnRowError, Planar};
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
@@ -33,10 +34,10 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     chunk: &M::Chunk,
     line: &ScalarLineString,
 ) -> Result<f64, M::Error> {
-    let mut vertices = line.vertices.clone().filter(|&i| {
-        let [x, y, z] = line.coords.position::<Z>(i);
-        !IGNORE_NAN || !(x.is_nan() || y.is_nan() || (Z && z.is_nan()))
-    });
+    let mut vertices = line
+        .vertices
+        .clone()
+        .filter(|&i| !IGNORE_NAN || !has_nan::<Z>(line.coords.position::<Z>(i)));
     let Some(first) = vertices.next() else {
         return Ok(0.0);
     };

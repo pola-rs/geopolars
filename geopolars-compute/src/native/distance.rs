@@ -23,6 +23,7 @@ use geopolars_views::output::{f64_array, f64_array_masked};
 use geopolars_views::{PointArray, ScalarPoint, ValidCoords};
 use polars_arrow::array::PrimitiveArray;
 
+use crate::utils::has_nan;
 use crate::{row_or_null, BaseMetric, OnRowError, Planar};
 
 /// How a segment is measured: on the plane, or along an ellipsoid.
@@ -202,10 +203,7 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
 ) -> Result<PrimitiveArray<f64>, M::Error> {
     // If any coordinate of `one` is NaN, every distance is NaN anyway,
     // so this returns early.
-    if one.position::<Z>(0)[..if Z { 3 } else { 2 }]
-        .iter()
-        .any(|axis| axis.is_nan())
-    {
+    if has_nan::<Z>(one.position::<Z>(0)) {
         return Ok(f64_array(
             vec![f64::NAN; many.coords.len()],
             many.coords.validity(),
