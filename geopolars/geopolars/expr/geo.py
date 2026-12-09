@@ -875,6 +875,7 @@ class ExprGeoNameSpace:
         self,
         *,
         distance_method: DistanceMethod = "auto",
+        include_z: bool = True,
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
         on_row_error: OnRowError = "raise",
@@ -884,6 +885,7 @@ class ExprGeoNameSpace:
         return length(
             self._expr,
             distance_method=distance_method,
+            include_z=include_z,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
             on_row_error=on_row_error,

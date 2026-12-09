@@ -46,6 +46,7 @@ def _length(
     geometry: GeoArrowType,
     *,
     distance_method: DistanceMethod,
+    include_z: bool,
     allow_non_lines: bool,
     ignore_nan: bool,
     on_row_error: OnRowError,
@@ -65,6 +66,7 @@ def _length(
         function_name="length",
         kwargs={
             "distance_method": distance_method,
+            "include_z": include_z,
             "ignore_nan": ignore_nan,
             "on_row_error": on_row_error,
         },
@@ -77,6 +79,7 @@ def length(
     geometry: IntoExprColumn,
     *,
     distance_method: DistanceMethod = "auto",
+    include_z: bool = True,
     allow_non_lines: bool = False,
     ignore_nan: bool = False,
     on_row_error: OnRowError = "raise",
@@ -86,6 +89,7 @@ def length(
 
     A multilinestring gets the sum of the lengths of its parts.
     For a line with a `z`, every segment counts its difference in height too.
+    With `include_z=False`, the height is left out.
     `m` is ignored.
 
     Non-finite numbers in a vertex' components lead to non-finite lengths.
@@ -122,6 +126,7 @@ def length(
         partial(
             _length,
             distance_method=distance_method,
+            include_z=include_z,
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
             on_row_error=on_row_error,

@@ -19,6 +19,7 @@ use crate::geoarrow::{describe, per_chunk};
 #[serde(deny_unknown_fields)]
 struct LengthKwargs {
     distance_method: DistanceMethod,
+    include_z: bool,
     ignore_nan: bool,
     #[serde(with = "OnRowErrorDef")]
     on_row_error: OnRowError,
@@ -46,7 +47,14 @@ fn measure(
 ) -> PolarsResult<Series> {
     let kind = LineKind::new("length", describe(geometries.dtype())?.kind)?;
     per_chunk(geometries, &DataType::Float64, |chunk| {
-        let lengths = lengths(chunk, kind, metric, kwargs.ignore_nan, kwargs.on_row_error)?;
+        let lengths = lengths(
+            chunk,
+            kind,
+            metric,
+            kwargs.include_z,
+            kwargs.ignore_nan,
+            kwargs.on_row_error,
+        )?;
         Ok(lengths.boxed())
     })
 }
