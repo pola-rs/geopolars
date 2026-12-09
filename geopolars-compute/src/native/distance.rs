@@ -22,6 +22,7 @@ use std::convert::Infallible;
 use geopolars_views::output::{f64_array, f64_array_masked};
 use geopolars_views::{PointArray, ScalarPoint, ValidCoords};
 use polars_arrow::array::PrimitiveArray;
+use polars_arrow::datatypes::ArrowDataType;
 
 use crate::utils::has_nan;
 use crate::{row_or_null, BaseMetric, OnRowError, Planar};
@@ -213,13 +214,10 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
     let one = match row_or_null(one.map(Some), on_row_error)? {
         Some(one) => one,
         None => {
-            let every_row = (0..many.coords.len()).collect::<Vec<_>>();
-            return Ok(f64_array_masked(
-                vec![0.0; many.coords.len()],
-                None,
-                None,
-                &every_row,
-            ));
+            return Ok(PrimitiveArray::new_null(
+                ArrowDataType::Float64,
+                many.coords.len(),
+            ))
         }
     };
     let measure_null_points_anyway = M::MEASURES_NULL_SLOTS || many.coords.is_all_valid();
