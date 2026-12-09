@@ -104,6 +104,8 @@ impl DistanceMetric for GeodesicMetric {
     fn prepare_chunk(&self, coords: &ValidCoords) -> ReprojectedXy {
         // One PROJ batch is what makes this fast. A null slot goes through it too,
         // but is never checked, so whatever it holds cannot fail.
+        // Deliberately no `early_coord_check` for non-finite x/y:
+        // it would be an extra pass, nearly as costly as this batch.
         ReprojectedXy::new(&self.to_lonlat, coords, 0..coords.len())
     }
 
