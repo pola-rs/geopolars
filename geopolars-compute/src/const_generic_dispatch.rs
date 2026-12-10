@@ -58,6 +58,9 @@ macro_rules! with_const_flags {
 /// A kernel takes it as `const M: u8`, and matches on `const { Mode::from_u8(M) }`.
 ///
 /// The dispatch only works within the crate that declares the enum.
+///
+/// Being only a macro, this cannot clash with the enum of the same name,
+/// but rustdoc links to the enum need `enum@`.
 #[macro_export]
 macro_rules! const_enum {
     (

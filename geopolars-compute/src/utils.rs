@@ -20,6 +20,12 @@ pub(crate) fn offsets_of(lengths: impl Iterator<Item = usize>) -> OffsetsBuffer<
         .into()
 }
 
+/// Whether the `x` or `y` of `position` is NaN, or its `z` if `Z=true`.
+#[inline(always)]
+pub(crate) fn has_nan<const Z: bool>([x, y, z]: [f64; 3]) -> bool {
+    x.is_nan() || y.is_nan() || (Z && z.is_nan())
+}
+
 /// Copies the coordinates into new buffers, reversing each of `ranges`.
 /// `ranges` is iterated once per axis.
 pub(crate) fn with_ranges_reversed(

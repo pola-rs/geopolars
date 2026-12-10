@@ -21,9 +21,9 @@ use geopolars_views::{ScalarLineString, ValidCoords};
 
 #[cfg(feature = "native")]
 use crate::native::{AreaMetric, DistanceMetric};
-#[cfg(feature = "native")]
-use crate::proj::ReprojectedXy;
 use crate::proj::Transformation;
+#[cfg(feature = "native")]
+use crate::proj::{check_reprojected, ReprojectedXy};
 #[cfg(feature = "native")]
 use crate::GeoComputeError;
 
@@ -34,9 +34,6 @@ pub trait BaseMetric {}
 pub struct Planar;
 
 impl BaseMetric for Planar {}
-
-/// A point's `(x, y)` and its `z`, kept apart so the `(x, y)` can go to PROJ as is.
-pub type WithHeight = ((f64, f64), f64);
 
 /// Measures coordinates in one CRS against each other along the ellipsoid that CRS lies on.
 pub struct GeodesicMetric {
@@ -96,31 +93,40 @@ impl AreaMetric for GeodesicMetric {
 /// A segment's length combines its geodesic length and its difference in height by Pythagoras.
 #[cfg(feature = "native")]
 impl DistanceMetric for GeodesicMetric {
-    type Vertex = WithHeight;
     type Error = GeoComputeError;
-    type Chunk = ReprojectedXy;
+    /// The coordinates in lon/lat, with the heights of the originals.
+    type Chunk = ValidCoords;
     const MEASURES_NULL_SLOTS: bool = false;
 
-    fn prepare_chunk(&self, coords: &ValidCoords) -> ReprojectedXy {
-        // One PROJ batch is what makes this fast. A null slot goes through it too,
-        // but is never checked, so whatever it holds cannot fail.
-        ReprojectedXy::new(&self.to_lonlat, coords, 0..coords.len())
+    fn prepare_chunk(&self, coords: &ValidCoords) -> ValidCoords {
+        // One PROJ batch is what makes this fast.
+        // There is deliberately no `early_coord_check` for non-finite x/y,
+        // as that extra pass would cost nearly as much as this batch.
+        ReprojectedXy::new(&self.to_lonlat, coords, 0..coords.len()).into_coords(coords)
     }
 
     #[inline(always)]
-    fn vertex<const Z: bool>(
+    fn check(
         &self,
-        lonlats: &ReprojectedXy,
+        lonlats: &ValidCoords,
         coords: &ValidCoords,
         i: usize,
-    ) -> Result<WithHeight, GeoComputeError> {
-        lonlats.check(&self.to_lonlat, coords, i..i + 1)?;
-        Ok((lonlats.xy(i), coords.position::<Z>(i)[2]))
+    ) -> Result<(), GeoComputeError> {
+        check_reprojected(&self.to_lonlat, coords, lonlats, i..i + 1)
     }
 
     #[inline(always)]
-    fn segment<const Z: bool>(&self, (a, z_a): WithHeight, (b, z_b): WithHeight) -> f64 {
-        let along = self.between(a, b);
+    fn measured<'a>(&self, lonlats: &'a ValidCoords, _coords: &'a ValidCoords) -> &'a ValidCoords {
+        lonlats
+    }
+
+    #[inline(always)]
+    fn segment<const Z: bool>(
+        &self,
+        [lon_a, lat_a, z_a]: [f64; 3],
+        [lon_b, lat_b, z_b]: [f64; 3],
+    ) -> f64 {
+        let along = self.between((lon_a, lat_a), (lon_b, lat_b));
         if Z {
             let dz = z_b - z_a;
             (along * along + dz * dz).sqrt()

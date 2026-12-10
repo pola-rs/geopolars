@@ -17,35 +17,62 @@ use crate::utils::validity_with_null_at;
 use crate::{row_or_null, OnRowError};
 
 /// Measures every row of a chunk with `measure`.
-/// A null row stays null, and `measure` can also null a row by returning `Ok(None)`.
-/// A row for which `measure` fails either raises its error or is nulled, as `on_row_error` says.
+/// `measure` can also null a row by returning `Ok(None)`.
+/// `on_row_error`: see [enum@OnRowError]
 #[inline(always)]
 pub(crate) fn per_row_or_null<E>(
     rows: &List,
     on_row_error: OnRowError,
     measure: impl Fn(usize) -> Result<Option<f64>, E>,
 ) -> Result<PrimitiveArray<f64>, E> {
-    let (values, nulled) = with_const_flags!(
-        ALL_VALID = rows.is_all_valid();
-        per_row_or_null_with::<ALL_VALID, E>(rows, on_row_error, measure)
-    )?;
-    Ok(f64_array_masked(values, rows.validity(), None, &nulled))
+    let validities = [rows.validity(), None];
+    per_slot_or_null(
+        rows.len(),
+        validities,
+        rows.is_all_valid(),
+        on_row_error,
+        measure,
+    )
 }
 
-/// [per_row_or_null]'s values, and the rows to null.
+/// Measures `len` slots (such as the points of two point arrays) like [per_row_or_null].
+/// A slot is null where either of `validities` is null.
+/// Each slot is checked for being null, unless `all_valid=true`.
+/// Set it when every slot is valid, or when measuring a null slot is harmless.
 #[inline(always)]
-fn per_row_or_null_with<const ALL_VALID: bool, E>(
-    rows: &List,
+pub(crate) fn per_slot_or_null<E>(
+    len: usize,
+    validities: [Option<&Bitmap>; 2],
+    all_valid: bool,
+    on_row_error: OnRowError,
+    measure: impl Fn(usize) -> Result<Option<f64>, E>,
+) -> Result<PrimitiveArray<f64>, E> {
+    let (values, nulled) = with_const_flags!(
+        ALL_VALID = all_valid;
+        per_slot_or_null_with::<ALL_VALID, E>(len, validities, on_row_error, measure)
+    )?;
+    Ok(f64_array_masked(
+        values,
+        validities[0],
+        validities[1],
+        &nulled,
+    ))
+}
+
+#[inline(always)]
+fn per_slot_or_null_with<const ALL_VALID: bool, E>(
+    len: usize,
+    [a, b]: [Option<&Bitmap>; 2],
     on_row_error: OnRowError,
     measure: impl Fn(usize) -> Result<Option<f64>, E>,
 ) -> Result<(Vec<f64>, Vec<usize>), E> {
+    let is_valid = |i| a.is_none_or(|a| a.get_bit(i)) && b.is_none_or(|b| b.get_bit(i));
     // Filled by index, not collected,
     // because collecting through `Result` loses the length.
-    let mut values = vec![0.0; rows.len()];
+    let mut values = vec![0.0; len];
     let mut nulled = Vec::new();
     for (i, value) in values.iter_mut().enumerate() {
-        // The vertices under a null row mean nothing, so it is not measured.
-        if ALL_VALID || rows.is_valid(i) {
+        if ALL_VALID || is_valid(i) {
             match row_or_null(measure(i), on_row_error)? {
                 Some(measured) => *value = measured,
                 None => nulled.push(i),

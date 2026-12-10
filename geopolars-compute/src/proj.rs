@@ -296,6 +296,19 @@ fn check_batch(
     Ok(())
 }
 
+/// Checks that PROJ reprojected each of the `vertices` in `reprojected`.
+/// It is [ReprojectedXy::check] for coordinates made with [ReprojectedXy::into_coords].
+#[inline(always)]
+pub(crate) fn check_reprojected(
+    transformation: &Transformation,
+    original: &ValidCoords,
+    reprojected: &ValidCoords,
+    vertices: Range<usize>,
+) -> GeoComputeResult<()> {
+    let x = &reprojected.x()[vertices.clone()];
+    check_batch(transformation, original, x, vertices, false)
+}
+
 /// A run of vertices, with their `x` and `y` moved through PROJ in a single call.
 pub struct ReprojectedXy {
     x: Vec<f64>,
@@ -334,6 +347,18 @@ impl ReprojectedXy {
     ) -> GeoComputeResult<()> {
         let x = &self.x[vertices.start - self.first_vertex..vertices.end - self.first_vertex];
         check_batch(transformation, coords, x, vertices, false)
+    }
+
+    /// Builds coordinates from `original`, with the reprojected `x` and `y` in place of its own.
+    /// They share its other axes.
+    ///
+    /// `original` must be all of the coordinates this was made from.
+    pub(crate) fn into_coords(self, original: &ValidCoords) -> ValidCoords {
+        debug_assert!(
+            self.first_vertex == 0 && self.x.len() == original.len(),
+            "made from every coordinate of `original`"
+        );
+        original.with_positions([Some(self.x), Some(self.y), None])
     }
 
     /// The `x` and `y` of vertex `i` of the coordinates.

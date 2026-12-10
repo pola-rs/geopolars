@@ -6,33 +6,27 @@
 //!
 //! ## `Z`
 //!
-//! The difference in z only counts towards the distance if `Z=true`.
+//! `pairwise_with` and `against_one_with` are generic over `Z`,
+//! and only count the difference in z towards the distance if `Z=true`.
 //! [pairwise] and [against_one] set `Z` from `include_z`,
 //! but only to `true` if both sides have z too.
-//! `pairwise_values`, `against_one_with`, and `against_one_values` are generic over it.
-//!
-//! ## `NULLS`
-//!
-//! `pairwise_values` and `against_one_values` are generic over `NULLS`.
-//! If `NULLS=true`, a null point is not measured.
-//! If `NULLS=false`, every point is measured, null or not.
 
 use std::convert::Infallible;
 
-use geopolars_views::output::{f64_array, f64_array_masked};
+use geopolars_views::output::f64_array;
 use geopolars_views::{PointArray, ScalarPoint, ValidCoords};
 use polars_arrow::array::PrimitiveArray;
+use polars_arrow::datatypes::ArrowDataType;
 
+use crate::per_row::per_slot_or_null;
+use crate::utils::has_nan;
 use crate::{row_or_null, BaseMetric, OnRowError, Planar};
 
 /// How a segment is measured: on the plane, or along an ellipsoid.
-/// Generic, so every metric and dimension gets a loop of its own.
 pub trait DistanceMetric: BaseMetric {
-    /// A vertex, ready to measure from (reprojected once, for the ellipsoid).
-    type Vertex: Copy;
-    /// Why a vertex could not be prepared (e.g. a failed reprojection).
+    /// Why a vertex cannot be measured (e.g. a failed reprojection).
     type Error;
-    /// What is worked out once for a run of coordinates before vertices are taken from it
+    /// What is worked out once for a run of coordinates before they are measured
     /// (for the ellipsoid: all of them reprojected in one PROJ call).
     type Chunk;
     /// Sometimes it is faster to just *do* a calculation and then
@@ -43,30 +37,29 @@ pub trait DistanceMetric: BaseMetric {
     /// This flag switches between the two behaviours.
     ///
     /// A null point's slot can hold any values in its fields,
-    /// so only a metric that can measure any value without failing should set this to `TRUE`.
-    /// A metric whose [`vertex`](Self::vertex) can fail on such values (e.g. in PROJ) sets it to `FALSE`.
+    /// so only a metric whose [`check`](Self::check) cannot fail should set this to `TRUE`.
     const MEASURES_NULL_SLOTS: bool;
-    /// Prepares every coordinate of `coords` for [`vertex`](Self::vertex),
+    /// Prepares every coordinate of `coords` for measuring,
     /// including whatever a null point's slot holds,
     /// so it must not fail on any coordinate.
     fn prepare_chunk(&self, coords: &ValidCoords) -> Self::Chunk;
-    /// Takes vertex `i` from `coords`, ready to measure with [`segment`](Self::segment).
-    /// Its height is `0.0` unless `Z=true`.
-    /// [`segment`](Self::segment) also only counts the height if `Z=true`.
+    /// Fails vertex `i` if it cannot be measured.
+    /// Its position in [`measured`](Self::measured) means nothing unless it passes.
     ///
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
-    fn vertex<const Z: bool>(
-        &self,
-        chunk: &Self::Chunk,
-        coords: &ValidCoords,
-        i: usize,
-    ) -> Result<Self::Vertex, Self::Error>;
-    /// How long the segment `ab` is.
-    fn segment<const Z: bool>(&self, a: Self::Vertex, b: Self::Vertex) -> f64;
+    fn check(&self, chunk: &Self::Chunk, coords: &ValidCoords, i: usize)
+        -> Result<(), Self::Error>;
+    /// The coordinates [`segment`](Self::segment) measures on.
+    /// They are either `coords` itself or what `chunk` made of it,
+    /// with as many coordinates and the same heights as `coords`.
+    ///
+    /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
+    fn measured<'a>(&self, chunk: &'a Self::Chunk, coords: &'a ValidCoords) -> &'a ValidCoords;
+    /// How long the segment `ab` is, between two `[x, y, z]` taken from [`measured`](Self::measured).
+    fn segment<const Z: bool>(&self, a: [f64; 3], b: [f64; 3]) -> f64;
 }
 
 impl DistanceMetric for Planar {
-    type Vertex = [f64; 3];
     type Error = Infallible;
     type Chunk = ();
     const MEASURES_NULL_SLOTS: bool = true;
@@ -75,13 +68,13 @@ impl DistanceMetric for Planar {
     fn prepare_chunk(&self, _coords: &ValidCoords) {}
 
     #[inline(always)]
-    fn vertex<const Z: bool>(
-        &self,
-        _chunk: &(),
-        coords: &ValidCoords,
-        i: usize,
-    ) -> Result<[f64; 3], Infallible> {
-        Ok(coords.position::<Z>(i))
+    fn check(&self, _chunk: &(), _coords: &ValidCoords, _i: usize) -> Result<(), Infallible> {
+        Ok(())
+    }
+
+    #[inline(always)]
+    fn measured<'a>(&self, _chunk: &'a (), coords: &'a ValidCoords) -> &'a ValidCoords {
+        coords
     }
 
     #[inline(always)]
@@ -94,6 +87,20 @@ impl DistanceMetric for Planar {
             (dx * dx + dy * dy).sqrt()
         }
     }
+}
+
+/// Gives a function that looks up the `[x, y, z]` of a coordinate of `coords` by its index.
+/// Its `z` is `0.0` unless `Z=true`.
+#[inline(always)]
+pub(crate) fn positions<const Z: bool>(coords: &ValidCoords) -> impl Fn(usize) -> [f64; 3] + '_ {
+    let len = coords.len();
+    let (x, y) = (&coords.x()[..len], &coords.y()[..len]);
+    let z = if Z {
+        &coords.z().expect("Z needs a z")[..len]
+    } else {
+        &[][..]
+    };
+    move |i| [x[i], y[i], if Z { z[i] } else { 0.0 }]
 }
 
 fn both_have_z(a: &PointArray, b: &PointArray) -> bool {
@@ -114,62 +121,36 @@ pub fn pairwise<M: DistanceMetric>(
         a.coords.len() == b.coords.len(),
         "Chunks must be the same size"
     );
-    // Can't just pass the M::MEASURES_NULL_SLOTS into the function on rust stable,
-    // so dispatch on it at runtime. I know we use nightly at polars,
-    // but this is nicer if other people would want to use this crate :)
-    // Without null points there is nothing to skip either.
-    let measure_null_points_anyway =
-        M::MEASURES_NULL_SLOTS || (a.coords.is_all_valid() && b.coords.is_all_valid());
-    let chunks = (
-        metric.prepare_chunk(a.coords.ignoring_validity()),
-        metric.prepare_chunk(b.coords.ignoring_validity()),
-    );
-    let (values, failed) = with_const_flags!(
-        Z = include_z && both_have_z(a, b),
-        NULLS = !measure_null_points_anyway;
-        pairwise_values::<NULLS, Z, _>(metric, a, b, &chunks, on_row_error)
-    )?;
-    Ok(f64_array_masked(
-        values,
-        a.coords.validity(),
-        b.coords.validity(),
-        &failed,
-    ))
+    with_const_flags!(Z = include_z && both_have_z(a, b);
+        pairwise_with::<Z, _>(metric, a, b, on_row_error)
+    )
 }
 
-/// [pairwise]'s distances, and the rows that failed.
-/// A null point's distance is masked by the validity afterwards.
 #[inline(always)]
-fn pairwise_values<const NULLS: bool, const Z: bool, M>(
+fn pairwise_with<const Z: bool, M: DistanceMetric>(
     metric: &M,
     a: &PointArray,
     b: &PointArray,
-    (chunk_a, chunk_b): &(M::Chunk, M::Chunk),
     on_row_error: OnRowError,
-) -> Result<(Vec<f64>, Vec<usize>), M::Error>
-where
-    M: DistanceMetric,
-{
+) -> Result<PrimitiveArray<f64>, M::Error> {
     let (coords_a, coords_b) = (a.coords.ignoring_validity(), b.coords.ignoring_validity());
-    // Filled by index rather than collected, because collecting through `Result` loses the length.
-    // The Vec would then grow as it goes, checking its capacity on every row.
-    let mut values = vec![0.0; a.coords.len()];
-    let mut failed = Vec::with_capacity(a.coords.len());
-    for (i, value) in values.iter_mut().enumerate() {
-        // An empty point (NaN coordinates) does go through, and comes out as a NaN distance:
-        // empty points are assumed rare enough not to warrant an extra check on every valid point.
-        if !NULLS || (a.coords.is_valid(i) && b.coords.is_valid(i)) {
-            let distance = metric.vertex::<Z>(chunk_a, coords_a, i).and_then(|here| {
-                let there = metric.vertex::<Z>(chunk_b, coords_b, i)?;
-                Ok(metric.segment::<Z>(here, there))
-            });
-            match row_or_null(distance.map(Some), on_row_error)? {
-                Some(distance) => *value = distance,
-                None => failed.push(i),
-            }
-        }
-    }
-    Ok((values, failed))
+    let (chunk_a, chunk_b) = (
+        metric.prepare_chunk(coords_a),
+        metric.prepare_chunk(coords_b),
+    );
+    let (at_a, at_b) = (
+        positions::<Z>(metric.measured(&chunk_a, coords_a)),
+        positions::<Z>(metric.measured(&chunk_b, coords_b)),
+    );
+    let all_valid = M::MEASURES_NULL_SLOTS || (a.coords.is_all_valid() && b.coords.is_all_valid());
+    let validities = [a.coords.validity(), b.coords.validity()];
+    // An empty point (NaN coordinates) is measured too, and comes out as a NaN distance.
+    // Empty points are assumed to be rare, so they do not warrant an extra check on every valid point.
+    per_slot_or_null(a.coords.len(), validities, all_valid, on_row_error, |i| {
+        metric.check(&chunk_a, coords_a, i)?;
+        metric.check(&chunk_b, coords_b, i)?;
+        Ok(Some(metric.segment::<Z>(at_a(i), at_b(i))))
+    })
 }
 
 /// The distance between the single point at `one` and every point of `many`.
@@ -202,70 +183,42 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
 ) -> Result<PrimitiveArray<f64>, M::Error> {
     // If any coordinate of `one` is NaN, every distance is NaN anyway,
     // so this returns early.
-    if one.position::<Z>(0)[..if Z { 3 } else { 2 }]
-        .iter()
-        .any(|axis| axis.is_nan())
-    {
+    if has_nan::<Z>(one.position::<Z>(0)) {
         return Ok(f64_array(
             vec![f64::NAN; many.coords.len()],
             many.coords.validity(),
         ));
     }
-    let one = metric.vertex::<Z>(&metric.prepare_chunk(one), one, 0);
-    let one = match row_or_null(one.map(Some), on_row_error)? {
+    let one_chunk = metric.prepare_chunk(one);
+    let one_position = positions::<Z>(metric.measured(&one_chunk, one))(0);
+    let one = metric
+        .check(&one_chunk, one, 0)
+        .map(|()| Some(one_position));
+    let one = match row_or_null(one, on_row_error)? {
         Some(one) => one,
         None => {
-            let every_row = (0..many.coords.len()).collect::<Vec<_>>();
-            return Ok(f64_array_masked(
-                vec![0.0; many.coords.len()],
-                None,
-                None,
-                &every_row,
-            ));
+            return Ok(PrimitiveArray::new_null(
+                ArrowDataType::Float64,
+                many.coords.len(),
+            ))
         }
     };
-    let measure_null_points_anyway = M::MEASURES_NULL_SLOTS || many.coords.is_all_valid();
-    let chunk = metric.prepare_chunk(many.coords.ignoring_validity());
-    let (values, failed) = with_const_flags!(
-        NULLS = !measure_null_points_anyway;
-        against_one_values::<NULLS, Z, _>(metric, one, many, &chunk, on_row_error)
-    )?;
-    Ok(f64_array_masked(
-        values,
-        many.coords.validity(),
-        None,
-        &failed,
-    ))
-}
-
-/// [against_one]'s distances, and the rows that failed.
-/// A null point's distance is masked by the validity afterwards.
-#[inline(always)]
-fn against_one_values<const NULLS: bool, const Z: bool, M>(
-    metric: &M,
-    one: M::Vertex,
-    many: &PointArray,
-    chunk: &M::Chunk,
-    on_row_error: OnRowError,
-) -> Result<(Vec<f64>, Vec<usize>), M::Error>
-where
-    M: DistanceMetric,
-{
     let coords = many.coords.ignoring_validity();
-    // Filled by index, as in `pairwise_values`.
-    let mut values = vec![0.0; many.coords.len()];
-    let mut failed = Vec::new();
-    for (i, value) in values.iter_mut().enumerate() {
-        // An empty point (NaN coordinates) does go through, and comes out as a NaN distance:
-        // empty points are assumed rare enough not to warrant an extra check on every valid point.
-        if !NULLS || many.coords.is_valid(i) {
-            match row_or_null(metric.vertex::<Z>(chunk, coords, i).map(Some), on_row_error)? {
-                Some(there) => *value = metric.segment::<Z>(one, there),
-                None => failed.push(i),
-            }
-        }
-    }
-    Ok((values, failed))
+    let chunk = metric.prepare_chunk(coords);
+    let position = positions::<Z>(metric.measured(&chunk, coords));
+    let all_valid = M::MEASURES_NULL_SLOTS || many.coords.is_all_valid();
+    let validities = [many.coords.validity(), None];
+    // An empty point is measured too, as in [pairwise_with].
+    per_slot_or_null(
+        many.coords.len(),
+        validities,
+        all_valid,
+        on_row_error,
+        |i| {
+            metric.check(&chunk, coords, i)?;
+            Ok(Some(metric.segment::<Z>(one, position(i))))
+        },
+    )
 }
 
 #[cfg(test)]

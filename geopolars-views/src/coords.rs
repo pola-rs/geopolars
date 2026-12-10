@@ -343,22 +343,7 @@ impl Coords {
     }
 
     pub fn xy(&self, i: usize) -> Option<(f64, f64)> {
-        self.xy_checking_nulls::<true>(i)
-    }
-
-    /// [`xy`](Self::xy), checking whether it is null only with `NULLS`.
-    /// Without, it assumes every coordinate is there.
-    #[inline(always)]
-    pub fn xy_checking_nulls<const NULLS: bool>(&self, i: usize) -> Option<(f64, f64)> {
-        (!NULLS || self.is_valid(i)).then(|| (self.axes.x[i], self.axes.y[i]))
-    }
-
-    /// The position of coordinate `i`: x, y, and with `Z` its z (`0.0` without).
-    /// With `NULLS`, `None` if it is null.
-    /// Without, it assumes every coordinate is there.
-    #[inline(always)]
-    pub fn position<const NULLS: bool, const Z: bool>(&self, i: usize) -> Option<[f64; 3]> {
-        (!NULLS || self.is_valid(i)).then(|| self.axes.position::<Z>(i))
+        self.is_valid(i).then(|| (self.axes.x[i], self.axes.y[i]))
     }
 
     /// See [`ValidCoords::len`].
