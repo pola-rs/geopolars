@@ -104,13 +104,14 @@ def length(
     With `include_z=False`, the height is left out.
     `m` is ignored.
 
-    A NaN in a vertex' components leads to a NaN length, unless `ignore_nan=True` skips that vertex.
-    Each segment is measured as in `distance`.
-    {infinite_distance}
+    You'd typically only want to run this on geometries that are based on lines,
+    so this function raises at plan time for any geometry that is not,
+    unless `allow_non_lines=True` is set (which gives it a length of `0.0`).
 
-    An empty linestring, or one of a single vertex, has a length of `0.0`.
-    A geometry that is not a line is refused while the plan is built,
-    unless `allow_non_lines=True` gives it a length of `0.0`.
+    Each segment individual segment is measured the same way it is in `distance`,
+    so you would always requires >1 coordinate.
+    Anything with a single coordinate or none at all (including NaN or empty geometries) has length 0.
+    {infinite_distance}
 
     {on_row_error}
     In planar mode, a row can only fail on bounds issues.
