@@ -7,13 +7,13 @@
 //! The loop over the rows is generic over `ALL_VALID`.
 //! Each row is checked for being null, unless `ALL_VALID=true` says every row is valid.
 
-use geopolars_views::output::{bool_array, f64_array_masked, list_array};
+use geopolars_views::output::{bool_array, list_array};
 use geopolars_views::{Coords, List, PointArray, ValidCoords, ValidList};
 use polars_arrow::array::{BooleanArray, ListArray, PrimitiveArray};
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::offset::Offsets;
 
-use crate::utils::validity_with_null_at;
+use crate::utils::{f64_array_masked, validity_with_null_at};
 use crate::{row_or_null, OnRowError};
 
 /// Measures every row of a chunk with `measure`.
