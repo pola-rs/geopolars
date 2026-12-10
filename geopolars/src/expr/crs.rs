@@ -46,7 +46,8 @@ fn kernel_output_type_to_crs(input_fields: &[Field], kwargs: ToCrsKwargs) -> Pol
 /// Creating one costs milliseconds, more than reprojecting a streaming batch,
 /// and threads creating them queue for the one connection PROJ shares to its database.
 /// A clone costs a few percent of that.
-/// It is cloned under the cache's lock, as only one thread at a time may use a template's PROJ objects.
+/// It is cloned under the lock of its pair, as only one thread at a time may use a template's PROJ objects.
+/// A pair being built does not hold up threads that want a pair already built.
 static TEMPLATES: SharedCache<(String, String), Transformation> = SharedCache::new();
 
 thread_local! {
