@@ -11,7 +11,7 @@
 //! ## `IGNORE_NAN`
 //!
 //! Every function here but [run_length] is generic over `IGNORE_NAN`.
-//! If `IGNORE_NAN=true`, a vertex with a NaN is skipped, so the line runs on to the next one.
+//! If `IGNORE_NAN=true`, a vertex with a NaN or an infinity is skipped, so the line runs on to the next one.
 //!
 //! ## `CHECK_BOUNDS`
 //!
@@ -24,7 +24,7 @@ use polars_arrow::array::PrimitiveArray;
 use super::{Bounds, DistanceMetric};
 use crate::on_out_of_bounds::{out_of_bounds_outcome, split_bounds};
 use crate::per_row::per_row_or_null;
-use crate::utils::has_nan;
+use crate::utils::is_finite;
 use crate::{GeoComputeError, GeoComputeResult, GeodesicMetric, OnOutOfBounds, OnRowError, Planar};
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
@@ -47,7 +47,9 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     measured: &ValidCoords,
     line: &ScalarLineString,
 ) -> Result<f64, M::Error> {
-    let skipped = |i: usize| IGNORE_NAN && has_nan::<Z>(line.coords.position::<Z>(line.vertices.start + i));
+    let skipped = |i: usize| {
+        IGNORE_NAN && !is_finite::<Z>(line.coords.position::<Z>(line.vertices.start + i))
+    };
     for i in line.vertices.clone() {
         if !skipped(i - line.vertices.start) {
             metric.check(chunk, line.coords, i)?;
@@ -56,7 +58,11 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     let x = &measured.x()[line.vertices.clone()];
     let y = &measured.y()[line.vertices.clone()];
     // `segment::<false>` never reads z, so x stands in for it.
-    let z = if Z { &measured.z().expect("Z needs a z")[line.vertices.clone()] } else { x };
+    let z = if Z {
+        &measured.z().expect("Z needs a z")[line.vertices.clone()]
+    } else {
+        x
+    };
     let n = x.len();
     let mut total = 0.0;
     let mut last_of_previous_run = None;
@@ -68,7 +74,8 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
         }
         let end = (start..n).find(|&i| skipped(i)).unwrap_or(n);
         if let Some(last) = last_of_previous_run {
-            total += metric.segment::<Z>([x[last], y[last], z[last]], [x[start], y[start], z[start]]);
+            total +=
+                metric.segment::<Z>([x[last], y[last], z[last]], [x[start], y[start], z[start]]);
         }
         total += run_length::<Z, _>(metric, &x[start..end], &y[start..end], &z[start..end]);
         last_of_previous_run = Some(end - 1);

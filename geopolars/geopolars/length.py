@@ -111,6 +111,7 @@ def length(
     Each segment individual segment is measured the same way it is in `distance`,
     so you would always requires >1 coordinate.
     Anything with a single coordinate or none at all (including NaN or empty geometries) has length 0.
+    This includes strings that are effectively shorter than 1 due to `ignore_nan`.
     {infinite_distance}
 
     {on_row_error}
