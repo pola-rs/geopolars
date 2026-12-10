@@ -35,11 +35,20 @@ use crate::utils::has_nan;
 use crate::{GeoComputeError, GeoComputeResult, GeodesicMetric, OnOutOfBounds, OnRowError, Planar};
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
-pub trait LengthMetric: DistanceMetric {}
+pub trait LengthMetric: DistanceMetric {
+    /// Whether [run_length] spreads a run's segments over [PARTIAL_SUMS] sums.
+    /// That only pays off when a segment is cheap enough for several to overlap.
+    const USE_PARTIAL_SUMS: bool;
+}
 
-impl LengthMetric for Planar {}
+impl LengthMetric for Planar {
+    const USE_PARTIAL_SUMS: bool = true;
+}
 
-impl LengthMetric for GeodesicMetric {}
+impl LengthMetric for GeodesicMetric {
+    // A segment is an opaque call into geographiclib, so the sums would only be spilled around it.
+    const USE_PARTIAL_SUMS: bool = false;
+}
 
 // `native/area.rs` uses the same number of partial sums, so keep the two in step.
 const PARTIAL_SUMS: usize = 8;
@@ -95,6 +104,16 @@ fn run_length<const Z: bool, M: LengthMetric>(metric: &M, x: &[f64], y: &[f64], 
     let segment = |x: &[f64], y: &[f64], z: &[f64], i: usize| {
         metric.segment::<Z>([x[i], y[i], z[i]], [x[i + 1], y[i + 1], z[i + 1]])
     };
+    if !M::USE_PARTIAL_SUMS {
+        let mut previous = [x[0], y[0], z[0]];
+        let mut total = 0.0;
+        for i in 1..n {
+            let here = [x[i], y[i], z[i]];
+            total += metric.segment::<Z>(previous, here);
+            previous = here;
+        }
+        return total;
+    }
     let segments = n - 1;
     let in_chunks = segments - segments % PARTIAL_SUMS;
     let mut sums = [0.0; PARTIAL_SUMS];
