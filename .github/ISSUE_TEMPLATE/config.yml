@@ -1,0 +1,11 @@
+# Ref: https://help.github.com/en/github/building-a-strong-community/configuring-issue-templates-for-your-repository#configuring-the-template-chooser
+blank_issues_enabled: true
+contact_links:
+- name: '❓ Question'
+  url: https://github.com/pola-rs/geopolars/discussions
+  about: |
+    Ask a question about GeoPolars in GitHub Discussions.
+- name: '💬 Discord server'
+  url: https://discord.gg/4UfP5cfBE7
+  about: |
+    Chat with the community and Polars maintainers about the usage and development of the project.
