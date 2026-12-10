@@ -258,6 +258,31 @@ def test_with_on_row_error_null_a_line_that_cannot_be_reprojected_is_null(
     assert out[2] is None
 
 
+@pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
+def test_a_line_that_cannot_be_reprojected_does_not_reach_a_slice_without_it(
+    multi: bool,
+) -> None:
+    out = _lengths(_failing_lines(multi).slice(1), "geodesic")
+
+    assert out == [pytest.approx(1_000.0, rel=1e-3), None]
+
+
+@pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
+@pytest.mark.parametrize("ignore_nan", [False, True])
+def test_a_sliced_linestring_is_measured_on_its_own_vertices(
+    crs: str | None, ignore_nan: bool
+) -> None:
+    nan = math.nan
+    middle = [(4.9041, 52.3676), (nan, 1.0), (4.3571, 52.0116), (5.1214, 52.0907)]
+    df = _lines([[(0.0, 0.0), (1.0, 1.0)], middle, [(1.0, 2.0), (2.0, 3.0)]], crs)
+
+    def lengths(df: pl.DataFrame) -> list:
+        out = df.select(geo.length("line", ignore_nan=ignore_nan))
+        return out.to_series().to_list()
+
+    assert lengths(df.slice(1)) == pytest.approx(lengths(df)[1:], nan_ok=True)
+
+
 def test_on_row_error_goes_through_the_namespace() -> None:
     df = _failing_lines(multi=False)
     out = df.select(

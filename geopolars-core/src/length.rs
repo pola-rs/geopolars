@@ -26,7 +26,7 @@ pub fn lengths(
 ) -> PolarsResult<PrimitiveArray<f64>> {
     match kind {
         LineKind::LineString => {
-            let array = LineStringArray::new(downcast(chunk, "a list of coordinates")?)?;
+            let array = LineStringArray::new_untrimmed(downcast(chunk, "a list of coordinates")?)?;
             line_string_lengths(
                 metric,
                 &array,
@@ -38,7 +38,8 @@ pub fn lengths(
             )
         }
         LineKind::MultiLineString => {
-            let array = MultiLineStringArray::new(downcast(chunk, "a list of linestrings")?)?;
+            let array =
+                MultiLineStringArray::new_untrimmed(downcast(chunk, "a list of linestrings")?)?;
             multi_line_string_lengths(
                 metric,
                 &array,

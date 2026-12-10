@@ -23,7 +23,9 @@
 use std::iter;
 use std::ops::Range;
 
-use geopolars_views::{LineStringArray, List, MultiLineStringArray, ScalarLineString, ValidCoords};
+use geopolars_views::{
+    LineStringArray, List, MultiLineStringArray, ScalarLineString, Untrimmed, ValidCoords,
+};
 use polars_arrow::array::PrimitiveArray;
 
 use super::{Bounds, DistanceMetric};
@@ -42,16 +44,17 @@ impl LengthMetric for GeodesicMetric {}
 // `native/area.rs` uses the same number of partial sums, so keep the two in step.
 const PARTIAL_SUMS: usize = 8;
 
-/// How long `line` is, on its contiguous coordinates in `measured`.
+/// How long `line` is, on its contiguous coordinates in what `metric` measures on.
+/// `chunk` must come from [`prepare_chunk`](DistanceMetric::prepare_chunk)`(line.coords)`.
 #[inline(always)]
 fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     metric: &M,
     chunk: &M::Chunk,
-    measured: &ValidCoords,
     line: &ScalarLineString,
 ) -> Result<f64, M::Error> {
     let skipped =
         |i: usize| IGNORE_NAN && has_nan::<Z>(line.coords.position::<Z>(line.vertices.start + i));
+    let measured = metric.measured(chunk, line.coords);
     let x = &measured.x()[line.vertices.clone()];
     let y = &measured.y()[line.vertices.clone()];
     // `segment::<false>` never reads z, so x stands in for it.
@@ -114,17 +117,19 @@ fn run_length<const Z: bool, M: LengthMetric>(metric: &M, x: &[f64], y: &[f64], 
 /// With `ignore_nan`, a vertex with a NaN is skipped.
 pub fn line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
     metric: &M,
-    array: &LineStringArray,
+    array: &Untrimmed<LineStringArray>,
     include_z: bool,
     ignore_nan: bool,
     on_row_error: OnRowError,
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
+    let rows = array.rows();
     lengths_with(
         metric,
-        &array.rows,
-        &array.coords,
+        rows,
+        array.coords(),
+        array.rows_vertices(0..rows.len()),
         |i| array.row_vertices(i),
         |i| iter::once(array.get(i)),
         include_z,
@@ -140,17 +145,19 @@ pub fn line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
 /// With `ignore_nan`, a vertex with a NaN is skipped.
 pub fn multi_line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
     metric: &M,
-    array: &MultiLineStringArray,
+    array: &Untrimmed<MultiLineStringArray>,
     include_z: bool,
     ignore_nan: bool,
     on_row_error: OnRowError,
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
+    let rows = array.rows();
     lengths_with(
         metric,
-        &array.rows,
-        &array.coords,
+        rows,
+        array.coords(),
+        array.rows_vertices(0..rows.len()),
         |i| array.row_vertices(i),
         |i| array.get(i).line_strings(),
         include_z,
@@ -168,6 +175,7 @@ fn lengths_with<'a, M: LengthMetric<Error: Into<GeoComputeError>>, L>(
     metric: &M,
     rows: &List,
     coords: &'a ValidCoords,
+    chunk_vertices: Range<usize>,
     row_vertices: impl Fn(usize) -> Range<usize>,
     row_lines: impl Fn(usize) -> L,
     include_z: bool,
@@ -179,8 +187,9 @@ fn lengths_with<'a, M: LengthMetric<Error: Into<GeoComputeError>>, L>(
 where
     L: Iterator<Item = ScalarLineString<'a>>,
 {
-    let chunk = metric.prepare_chunk(coords);
-    let measured = metric.measured(&chunk, coords);
+    // Only the vertices of this chunk's rows, as `coords` may hold those of a larger array.
+    let chunk_coords = coords.sliced(chunk_vertices.clone());
+    let chunk = metric.prepare_chunk(&chunk_coords);
     let (check_bounds, bounds) = split_bounds(bounds, on_out_of_bounds);
     with_const_flags!(
         Z = include_z && coords.dim().has_z(),
@@ -195,7 +204,12 @@ where
             }
             let mut total = 0.0;
             for line in row_lines(i) {
-                total += line_length::<Z, IGNORE_NAN, _>(metric, &chunk, measured, &line)
+                let first = chunk_vertices.start;
+                let line = ScalarLineString {
+                    coords: &chunk_coords,
+                    vertices: line.vertices.start - first..line.vertices.end - first,
+                };
+                total += line_length::<Z, IGNORE_NAN, _>(metric, &chunk, &line)
                     .map_err(Into::into)?;
             }
             Ok(Some(total))
