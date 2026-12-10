@@ -63,6 +63,8 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     chunk: &M::Chunk,
     line: &ScalarLineString,
 ) -> Result<f64, M::Error> {
+    // PERF: `position` checks z for every vertex; the axis slices, taken once, would skip that
+    // (as in `distance`). Check the assembly first: the compiler may already hoist it here.
     let skipped =
         |i: usize| IGNORE_NAN && has_nan::<Z>(line.coords.position::<Z>(line.vertices.start + i));
     let measured = metric.measured(chunk, line.coords);
