@@ -91,9 +91,11 @@ a plausible finite number, unless non-finite values have a special meaning (like
 some CRSes it is used to denote the poles). You will always be able to find the invalid data, and it
 is never fixed silently.
 
-!!! warning This holds with the default `early_coord_check`. With `early_coord_check="off"`, a
-GEOS-backed operation cannot guarantee that the result stays non-finite, as GEOS sometimes handles
-these internally inconsistently.
+!!! warning "Only with the default `early_coord_check`"
+
+    This holds with the default `early_coord_check`.
+    With `early_coord_check="off"`, a GEOS-backed operation cannot guarantee that the result stays non-finite,
+    as GEOS sometimes handles these internally inconsistently.
 
 Non-finite numbers can also have implications on the validity of a geometry. It also becomes
 impossible to tell whether two shapes cross. Such a geometry is therefore not valid by OGC.
