@@ -34,6 +34,7 @@ impl LengthMetric for Planar {}
 
 impl LengthMetric for GeodesicMetric {}
 
+// `native/area.rs` sums in the same way: keep the two in step.
 const PARTIAL_SUMS: usize = 8;
 
 /// How long `line` is, on its contiguous coordinates in `measured`.

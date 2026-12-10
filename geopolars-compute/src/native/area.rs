@@ -68,6 +68,7 @@ impl AreaMetric for Planar {
     }
 }
 
+// `native/length.rs` sums in the same way: keep the two in step.
 const PARTIAL_SUMS: usize = 8;
 
 /// Twice the area the closed `ring` encloses in x and y, positive when it runs counter-clockwise.
