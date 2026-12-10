@@ -10,6 +10,11 @@
 //! and only count the difference in z towards the distance if `Z=true`.
 //! [pairwise] and [against_one] set `Z` from `include_z`,
 //! but only to `true` if both sides have z too.
+//!
+//! ## `CHECK_BOUNDS`
+//!
+//! Whether to check each point against the bounds of its CRS first (see `on_out_of_bounds`).
+//! A null point's slot is never checked, as it can hold anything.
 
 use std::convert::Infallible;
 
@@ -18,9 +23,13 @@ use geopolars_views::{PointArray, ScalarPoint, ValidCoords};
 use polars_arrow::array::PrimitiveArray;
 use polars_arrow::datatypes::ArrowDataType;
 
+use super::Bounds;
+use crate::on_out_of_bounds::{out_of_bounds_outcome, split_bounds};
 use crate::per_row::per_slot_or_null;
 use crate::utils::has_nan;
-use crate::{row_or_null, BaseMetric, OnRowError, Planar};
+use crate::{
+    row_or_null, BaseMetric, GeoComputeError, GeoComputeResult, OnOutOfBounds, OnRowError, Planar,
+};
 
 /// How a segment is measured: on the plane, or along an ellipsoid.
 pub trait DistanceMetric: BaseMetric {
@@ -110,29 +119,38 @@ fn both_have_z(a: &PointArray, b: &PointArray) -> bool {
 /// The distance between the points on the same row of `a` and `b`.
 ///
 /// `a` and `b` must have the same length.
-pub fn pairwise<M: DistanceMetric>(
+pub fn pairwise<M: DistanceMetric<Error: Into<GeoComputeError>>>(
     metric: &M,
     a: &PointArray,
     b: &PointArray,
     include_z: bool,
     on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, M::Error> {
+    bounds: Option<Bounds>,
+    on_out_of_bounds: OnOutOfBounds,
+) -> GeoComputeResult<PrimitiveArray<f64>> {
     debug_assert!(
         a.coords.len() == b.coords.len(),
         "Chunks must be the same size"
     );
-    with_const_flags!(Z = include_z && both_have_z(a, b);
-        pairwise_with::<Z, _>(metric, a, b, on_row_error)
+    let (check_bounds, bounds) = split_bounds(bounds, on_out_of_bounds);
+    with_const_flags!(Z = include_z && both_have_z(a, b), CHECK_BOUNDS = check_bounds;
+        pairwise_with::<Z, CHECK_BOUNDS, _>(metric, a, b, on_row_error, &bounds, on_out_of_bounds)
     )
 }
 
 #[inline(always)]
-fn pairwise_with<const Z: bool, M: DistanceMetric>(
+fn pairwise_with<
+    const Z: bool,
+    const CHECK_BOUNDS: bool,
+    M: DistanceMetric<Error: Into<GeoComputeError>>,
+>(
     metric: &M,
     a: &PointArray,
     b: &PointArray,
     on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, M::Error> {
+    bounds: &Bounds,
+    on_out_of_bounds: OnOutOfBounds,
+) -> GeoComputeResult<PrimitiveArray<f64>> {
     let (coords_a, coords_b) = (a.coords.ignoring_validity(), b.coords.ignoring_validity());
     let (chunk_a, chunk_b) = (
         metric.prepare_chunk(coords_a),
@@ -142,13 +160,25 @@ fn pairwise_with<const Z: bool, M: DistanceMetric>(
         positions::<Z>(metric.measured(&chunk_a, coords_a)),
         positions::<Z>(metric.measured(&chunk_b, coords_b)),
     );
-    let all_valid = M::MEASURES_NULL_SLOTS || (a.coords.is_all_valid() && b.coords.is_all_valid());
+    let all_valid = (M::MEASURES_NULL_SLOTS && !CHECK_BOUNDS)
+        || (a.coords.is_all_valid() && b.coords.is_all_valid());
     let validities = [a.coords.validity(), b.coords.validity()];
     // An empty point (NaN coordinates) is measured too, and comes out as a NaN distance.
     // Empty points are assumed to be rare, so they do not warrant an extra check on every valid point.
     per_slot_or_null(a.coords.len(), validities, all_valid, on_row_error, |i| {
-        metric.check(&chunk_a, coords_a, i)?;
-        metric.check(&chunk_b, coords_b, i)?;
+        for coords in [coords_a, coords_b] {
+            let outcome = out_of_bounds_outcome::<CHECK_BOUNDS, _>(
+                coords,
+                i..i + 1,
+                bounds,
+                on_out_of_bounds,
+            );
+            if let Some(instead) = outcome {
+                return instead;
+            }
+        }
+        metric.check(&chunk_a, coords_a, i).map_err(Into::into)?;
+        metric.check(&chunk_b, coords_b, i).map_err(Into::into)?;
         Ok(Some(metric.segment::<Z>(at_a(i), at_b(i))))
     })
 }
@@ -156,33 +186,47 @@ fn pairwise_with<const Z: bool, M: DistanceMetric>(
 /// The distance between the single point at `one` and every point of `many`.
 ///
 /// `one` must not be null.
-pub fn against_one<M: DistanceMetric>(
+/// When `one` is outside `bounds`, or fails the metric's check, every row fails with it.
+pub fn against_one<M: DistanceMetric<Error: Into<GeoComputeError>>>(
     metric: &M,
     one: ScalarPoint<'_>,
     many: &PointArray,
     include_z: bool,
     on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, M::Error> {
+    bounds: Option<Bounds>,
+    on_out_of_bounds: OnOutOfBounds,
+) -> GeoComputeResult<PrimitiveArray<f64>> {
     // Only `one`'s own coordinate, so that only it is prepared, not the array it sits in.
     let one_coords = one
         .coords
         .ignoring_validity()
         .sliced(one.index..one.index + 1);
-    with_const_flags!(Z = include_z && one.coords.dim().has_z() && many.coords.dim().has_z();
-        against_one_with::<Z, _>(metric, &one_coords, many, on_row_error)
+    let (check_bounds, bounds) = split_bounds(bounds, on_out_of_bounds);
+    with_const_flags!(
+        Z = include_z && one.coords.dim().has_z() && many.coords.dim().has_z(),
+        CHECK_BOUNDS = check_bounds;
+        against_one_with::<Z, CHECK_BOUNDS, _>(
+            metric, &one_coords, many, on_row_error, &bounds, on_out_of_bounds,
+        )
     )
 }
 
 /// Does the work of [against_one] once `Z` is chosen.
 /// `one` holds just the coordinate of the single point.
-fn against_one_with<const Z: bool, M: DistanceMetric>(
+fn against_one_with<
+    const Z: bool,
+    const CHECK_BOUNDS: bool,
+    M: DistanceMetric<Error: Into<GeoComputeError>>,
+>(
     metric: &M,
     one: &ValidCoords,
     many: &PointArray,
     on_row_error: OnRowError,
-) -> Result<PrimitiveArray<f64>, M::Error> {
+    bounds: &Bounds,
+    on_out_of_bounds: OnOutOfBounds,
+) -> GeoComputeResult<PrimitiveArray<f64>> {
     // If any coordinate of `one` is NaN, every distance is NaN anyway,
-    // so this returns early.
+    // so this returns early. A NaN is never outside the bounds.
     if has_nan::<Z>(one.position::<Z>(0)) {
         return Ok(f64_array(
             vec![f64::NAN; many.coords.len()],
@@ -191,9 +235,13 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
     }
     let one_chunk = metric.prepare_chunk(one);
     let one_position = positions::<Z>(metric.measured(&one_chunk, one))(0);
-    let one = metric
-        .check(&one_chunk, one, 0)
-        .map(|()| Some(one_position));
+    let one = out_of_bounds_outcome::<CHECK_BOUNDS, _>(one, 0..1, bounds, on_out_of_bounds)
+        .unwrap_or_else(|| {
+            metric
+                .check(&one_chunk, one, 0)
+                .map(|()| Some(one_position))
+                .map_err(Into::into)
+        });
     let one = match row_or_null(one, on_row_error)? {
         Some(one) => one,
         None => {
@@ -206,7 +254,7 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
     let coords = many.coords.ignoring_validity();
     let chunk = metric.prepare_chunk(coords);
     let position = positions::<Z>(metric.measured(&chunk, coords));
-    let all_valid = M::MEASURES_NULL_SLOTS || many.coords.is_all_valid();
+    let all_valid = (M::MEASURES_NULL_SLOTS && !CHECK_BOUNDS) || many.coords.is_all_valid();
     let validities = [many.coords.validity(), None];
     // An empty point is measured too, as in [pairwise_with].
     per_slot_or_null(
@@ -215,7 +263,16 @@ fn against_one_with<const Z: bool, M: DistanceMetric>(
         all_valid,
         on_row_error,
         |i| {
-            metric.check(&chunk, coords, i)?;
+            let outcome = out_of_bounds_outcome::<CHECK_BOUNDS, _>(
+                coords,
+                i..i + 1,
+                bounds,
+                on_out_of_bounds,
+            );
+            if let Some(instead) = outcome {
+                return instead;
+            }
+            metric.check(&chunk, coords, i).map_err(Into::into)?;
             Ok(Some(metric.segment::<Z>(one, position(i))))
         },
     )
@@ -245,7 +302,16 @@ mod tests {
         let to_lonlat = Transformation::new("EPSG:32631", "EPSG:4326").unwrap();
         let metric = GeodesicMetric::new(to_lonlat, 6_378_137.0, 1.0 / 298.257_223_563);
 
-        let distances = pairwise(&metric, &points, &points, false, OnRowError::Raise).unwrap();
+        let distances = pairwise(
+            &metric,
+            &points,
+            &points,
+            false,
+            OnRowError::Raise,
+            None,
+            OnOutOfBounds::Ignore,
+        )
+        .unwrap();
         assert_eq!(distances.value(0), 0.0);
         assert!(distances.is_null(1));
 
@@ -253,7 +319,16 @@ mod tests {
             coords: &points.coords,
             index: 0,
         };
-        let distances = against_one(&metric, one, &points, false, OnRowError::Raise).unwrap();
+        let distances = against_one(
+            &metric,
+            one,
+            &points,
+            false,
+            OnRowError::Raise,
+            None,
+            OnOutOfBounds::Ignore,
+        )
+        .unwrap();
         assert_eq!(distances.value(0), 0.0);
         assert!(distances.is_null(1));
 
@@ -261,6 +336,56 @@ mod tests {
             points.coords.ignoring_validity().clone(),
             None,
         ));
-        assert!(pairwise(&metric, &valid, &valid, false, OnRowError::Raise).is_err());
+        assert!(pairwise(
+            &metric,
+            &valid,
+            &valid,
+            false,
+            OnRowError::Raise,
+            None,
+            OnOutOfBounds::Ignore
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn a_null_slot_outside_the_bounds_does_not_raise() {
+        let axes = (vec![1.0, 1e30], vec![2.0, 1e30], None, None);
+        let points = PointArray::new(Coords::from_valid(
+            ValidCoords::from_axes(axes),
+            Some(Bitmap::from([true, false])),
+        ));
+        let bounds = Some([-180.0, -90.0, 180.0, 90.0]);
+        let error = OnOutOfBounds::Error;
+
+        let distances = pairwise(
+            &Planar,
+            &points,
+            &points,
+            false,
+            OnRowError::Raise,
+            bounds,
+            error,
+        )
+        .unwrap();
+        assert_eq!(distances.value(0), 0.0);
+        assert!(distances.is_null(1));
+
+        let one = ScalarPoint {
+            coords: &points.coords,
+            index: 0,
+        };
+        let distances = against_one(
+            &Planar,
+            one,
+            &points,
+            false,
+            OnRowError::Raise,
+            bounds,
+            error,
+        )
+        .unwrap();
+        assert_eq!(distances.value(0), 0.0);
+        assert!(distances.is_null(1));
     }
 }

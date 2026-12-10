@@ -2,12 +2,11 @@
 //! Implements the Python `distance`.
 //! Also holds the [`geodesic_metric`] cache, which `area` and `length` measure with too.
 
-use std::fmt::Display;
 use std::rc::Rc;
 
-use geopolars_compute::native::DistanceMetric;
+use geopolars_compute::native::{Bounds, DistanceMetric};
 use geopolars_compute::proj::Transformation;
-use geopolars_compute::{GeodesicMetric, OnRowError, Planar};
+use geopolars_compute::{GeoComputeError, GeodesicMetric, OnOutOfBounds, OnRowError, Planar};
 use geopolars_core::{distances_to_one, pairwise_distances};
 use geopolars_views::Kind;
 use polars::prelude::*;
@@ -15,7 +14,7 @@ use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use crate::cache::ThreadCache;
-use crate::common_arguments::OnRowErrorDef;
+use crate::common_arguments::{OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
 };
@@ -75,6 +74,10 @@ pub(crate) struct DistanceKwargs {
     pub(crate) include_z: bool,
     #[serde(with = "OnRowErrorDef")]
     pub(crate) on_row_error: OnRowError,
+    /// The bounds `crs_bounds` names, looked up at plan time.
+    pub(crate) bounds: Option<Bounds>,
+    #[serde(with = "OnOutOfBoundsDef")]
+    pub(crate) on_out_of_bounds: OnOutOfBounds,
     // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
     // Should be false by default (which raises plan-time error)
 }
@@ -135,23 +138,49 @@ fn kernel_output_type_distance(
 }
 
 fn measure(
-    metric: &impl DistanceMetric<Error: Display>,
+    metric: &impl DistanceMetric<Error: Into<GeoComputeError>>,
     inputs: &[Series],
     kwargs: &DistanceKwargs,
 ) -> PolarsResult<Series> {
     let DistanceKwargs {
         include_z,
         on_row_error,
+        bounds,
+        on_out_of_bounds,
         ..
     } = *kwargs;
     let pairs = aligned_pairs(&inputs[0], &inputs[1])?;
     let name = inputs[0].name().clone();
     pairs_per_chunk(name, pairs, &DataType::Float64, |a, b, pairing| {
         let distances = match pairing {
-            Pairing::Pairwise => pairwise_distances(a, b, metric, include_z, on_row_error),
+            Pairing::Pairwise => pairwise_distances(
+                a,
+                b,
+                metric,
+                include_z,
+                on_row_error,
+                bounds,
+                on_out_of_bounds,
+            ),
             // Distance goes both ways, so it does not matter which side `one` came from.
-            Pairing::OneAgainstMany => distances_to_one(a, b, metric, include_z, on_row_error),
-            Pairing::ManyAgainstOne => distances_to_one(b, a, metric, include_z, on_row_error),
+            Pairing::OneAgainstMany => distances_to_one(
+                a,
+                b,
+                metric,
+                include_z,
+                on_row_error,
+                bounds,
+                on_out_of_bounds,
+            ),
+            Pairing::ManyAgainstOne => distances_to_one(
+                b,
+                a,
+                metric,
+                include_z,
+                on_row_error,
+                bounds,
+                on_out_of_bounds,
+            ),
         };
         Ok(distances?.boxed())
     })

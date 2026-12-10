@@ -14,7 +14,8 @@ from polars.plugins import register_plugin_function
 
 from geopolars._dispatch import on_geometry
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod, OnRowError
+from geopolars._on_out_of_bounds import _kwargs, _validate
+from geopolars._typing import DistanceMethod, OnOutOfBounds, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import LineStringType, MultiLineStringType
 from geopolars.distance import _auto_distance_method
@@ -22,6 +23,7 @@ from geopolars.distance import _auto_distance_method
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
     from geopolars.datatypes import GeoArrowType
+    from geopolars.fix_out_of_bounds import CrsBounds
 
 
 def _has_no_length(
@@ -50,6 +52,8 @@ def _length(
     allow_non_lines: bool,
     ignore_nan: bool,
     on_row_error: OnRowError,
+    on_out_of_bounds: OnOutOfBounds,
+    crs_bounds: CrsBounds,
 ) -> pl.Expr:
     if distance_method == "auto":
         distance_method = _auto_distance_method(geometry)
@@ -69,6 +73,12 @@ def _length(
             "include_z": include_z,
             "ignore_nan": ignore_nan,
             "on_row_error": on_row_error,
+            **_kwargs(
+                geometry,
+                distance_method=distance_method,
+                on_out_of_bounds=on_out_of_bounds,
+                crs_bounds=crs_bounds,
+            ),
         },
         is_elementwise=True,
     )
@@ -83,6 +93,8 @@ def length(
     allow_non_lines: bool = False,
     ignore_nan: bool = False,
     on_row_error: OnRowError = "raise",
+    on_out_of_bounds: OnOutOfBounds = "auto",
+    crs_bounds: CrsBounds = "crs_wrapped_longitude",
 ) -> pl.Expr:
     """How long a linestring is, as an `f64`.
     For details on `distance_method`, see the description in `distance`.
@@ -101,8 +113,10 @@ def length(
     unless `allow_non_lines=True` gives it a length of `0.0`.
 
     {on_row_error}
-    A geodesic row fails when PROJ cannot take one of its vertices to longitude/latitude.
-    A planar row never fails.
+    In planar mode, a row can only fail on bounds issues.
+    In geodesic mode, it can additionally fail when PROJ cannot take one of its points to longitude/latitude.
+
+    {on_out_of_bounds}
 
     =======================  ============
     in                       out
@@ -122,6 +136,7 @@ def length(
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
     validate_one_of("on_row_error", on_row_error, OnRowError)
+    _validate(on_out_of_bounds, crs_bounds)
     return on_geometry(
         geometry,
         partial(
@@ -131,5 +146,7 @@ def length(
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
             on_row_error=on_row_error,
+            on_out_of_bounds=on_out_of_bounds,
+            crs_bounds=crs_bounds,
         ),
     )

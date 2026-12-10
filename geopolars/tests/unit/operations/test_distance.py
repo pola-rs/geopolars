@@ -405,6 +405,90 @@ def test_an_unknown_on_row_error_is_refused() -> None:
         geo.distance("a", "b", on_row_error="bogus")  # type: ignore[arg-type]
 
 
+OUTSIDE = (0.0, 91.0)
+
+
+def _outside_pairs() -> pl.DataFrame:
+    """In WGS84: a point north of the pole, a fine one, and a null, each against (0, 0)."""
+    return _pairs([OUTSIDE, (0.0, 1.0), None], [(0.0, 0.0)] * 3, crs=WGS84)
+
+
+def test_a_geodesic_point_outside_the_bounds_raises_by_default() -> None:
+    with pytest.raises(ComputeError, match=r"\(0, 91\) lies outside the bounds"):
+        _distances(_outside_pairs())
+
+
+@pytest.mark.parametrize("distance_method", ["geodesic", "planar"])
+def test_on_out_of_bounds_null_nulls_the_row(distance_method: DistanceMethod) -> None:
+    df = _outside_pairs()
+    one = df["b"].head(1)
+
+    for b in ["b", one]:
+        got = df.select(
+            geo.distance(
+                "a", b, distance_method=distance_method, on_out_of_bounds="null"
+            )
+        ).to_series()
+        assert got[0] is None
+        assert got[1] == pytest.approx(
+            1.0 if distance_method == "planar" else 110_574.0, rel=1e-3
+        )
+        assert got[2] is None
+
+
+def test_on_out_of_bounds_ignore_measures_the_row() -> None:
+    df = _outside_pairs()
+    got = df.select(geo.distance("a", "b", on_out_of_bounds="ignore")).to_series()
+
+    assert got.null_count() == 1
+    assert got[0] is not None
+
+
+def test_planar_checks_no_bounds_unless_asked() -> None:
+    df = _outside_pairs()
+
+    assert _distances(df, "planar")[0] == 91.0
+    with pytest.raises(ComputeError, match="lies outside the bounds"):
+        df.select(
+            geo.distance("a", "b", distance_method="planar", on_out_of_bounds="error")
+        )
+
+
+def test_a_single_point_outside_the_bounds_fails_every_row() -> None:
+    df = _outside_pairs()
+    one = df["a"].head(1)
+
+    with pytest.raises(ComputeError, match="lies outside the bounds"):
+        df.select(geo.distance(one, "b"))
+    got = df.select(geo.distance(one, "b", on_out_of_bounds="null")).to_series()
+    assert got.to_list() == [None, None, None]
+
+
+def test_by_default_longitudes_up_to_a_full_turn_are_within_the_bounds() -> None:
+    df = _pairs([(200.0, 0.0)], [(0.0, 0.0)], crs=WGS84)
+
+    assert _distances(df)[0] is not None
+    got = df.select(
+        geo.distance("a", "b", crs_bounds="crs", on_out_of_bounds="null")
+    ).to_series()
+    assert got.to_list() == [None]
+
+
+def test_on_out_of_bounds_goes_through_the_namespace() -> None:
+    df = _outside_pairs()
+    got = df.select(
+        geo.col("a").geo.distance("b", on_out_of_bounds="null", crs_bounds="crs")
+    ).to_series()
+
+    assert got.null_count() == 2
+
+
+@pytest.mark.parametrize("argument", ["on_out_of_bounds", "crs_bounds"])
+def test_an_unknown_bounds_option_is_refused(argument: str) -> None:
+    with pytest.raises(ValueError, match=f"`{argument}` must be one of"):
+        geo.distance("a", "b", **{argument: "bogus"})  # type: ignore[arg-type]
+
+
 def test_points_in_different_crss_are_refused_while_resolving_the_schema() -> None:
     a = _pairs([NEW_YORK], [LONDON], crs=WGS84)
     lf = a.lazy().select(geo.distance("a", geo.to_crs("b", "EPSG:3857")))

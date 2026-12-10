@@ -1,17 +1,15 @@
 //! How long a linestring is.
 //! Implements the Python `length`.
 
-use std::fmt::Display;
-
-use geopolars_compute::native::LengthMetric;
-use geopolars_compute::{OnRowError, Planar};
+use geopolars_compute::native::{Bounds, LengthMetric};
+use geopolars_compute::{GeoComputeError, OnOutOfBounds, OnRowError, Planar};
 use geopolars_core::{lengths, LineKind};
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
 use super::distance::{geodesic_metric_of, DistanceMethod};
-use crate::common_arguments::OnRowErrorDef;
+use crate::common_arguments::{OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{describe, per_chunk};
 
 /// The keyword arguments of the Python `length`.
@@ -23,6 +21,10 @@ struct LengthKwargs {
     ignore_nan: bool,
     #[serde(with = "OnRowErrorDef")]
     on_row_error: OnRowError,
+    /// The bounds `crs_bounds` names, looked up at plan time.
+    bounds: Option<Bounds>,
+    #[serde(with = "OnOutOfBoundsDef")]
+    on_out_of_bounds: OnOutOfBounds,
 }
 
 /// Refuses every kind but linestrings and multilinestrings,
@@ -41,7 +43,7 @@ fn kernel_output_type_length(input_fields: &[Field], kwargs: LengthKwargs) -> Po
 }
 
 fn measure(
-    metric: &impl LengthMetric<Error: Display>,
+    metric: &impl LengthMetric<Error: Into<GeoComputeError>>,
     geometries: &Series,
     kwargs: &LengthKwargs,
 ) -> PolarsResult<Series> {
@@ -54,6 +56,8 @@ fn measure(
             kwargs.include_z,
             kwargs.ignore_nan,
             kwargs.on_row_error,
+            kwargs.bounds,
+            kwargs.on_out_of_bounds,
         )?;
         Ok(lengths.boxed())
     })

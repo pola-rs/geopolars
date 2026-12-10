@@ -9,9 +9,9 @@ use geopolars_views::{
 };
 use polars_arrow::array::PrimitiveArray;
 
-use super::coordinate_selection::first_outside;
 use super::Bounds;
 use crate::early_coord_check::every_xy_passes_at;
+use crate::on_out_of_bounds::{out_of_bounds_outcome, split_bounds};
 use crate::per_row::per_row_or_null;
 use crate::{
     BaseMetric, EarlyCoordCheck, GeoComputeError, GeoComputeResult, OnOutOfBounds, OnRowError,
@@ -202,7 +202,7 @@ fn areas_with<M: AreaMetric<Error: Into<GeoComputeError>>>(
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
-    let (check_bounds, bounds) = areas_with_split_bounds(bounds, on_out_of_bounds);
+    let (check_bounds, bounds) = split_bounds(bounds, on_out_of_bounds);
     let chunk = metric.prepare_chunk(coords, chunk_vertices);
     // A metric without `CHECKS_COORDS_EARLY` gets the `Off` path, whatever the user passed.
     // `early_coord_check` is ignored for a metric without
@@ -239,28 +239,5 @@ fn areas_with_failed_check<const EARLY_COORD_CHECK: u8, const CHECK_BOUNDS: bool
     if !every_xy_passes_at::<EARLY_COORD_CHECK>(coords.x(), coords.y(), vertices.clone()) {
         return Some(Ok(Some(f64::NAN)));
     }
-    if !CHECK_BOUNDS {
-        return None;
-    }
-    let (x, y) = (&coords.x()[vertices.clone()], &coords.y()[vertices]);
-    let position = first_outside(bounds, x, y)?;
-    // `Ignore` never gets here, as it gives `CHECK_BOUNDS=false`.
-    Some(match on_out_of_bounds {
-        OnOutOfBounds::Null => Ok(None),
-        _ => Err(GeoComputeError::OutOfBounds {
-            position,
-            bounds: *bounds,
-        }),
-    })
-}
-
-/// Splits `bounds` into whether to check them and the bounds themselves,
-/// dropping them for [OnOutOfBounds::Ignore].
-/// The bounds are a placeholder when there is no check.
-fn areas_with_split_bounds(
-    bounds: Option<Bounds>,
-    on_out_of_bounds: OnOutOfBounds,
-) -> (bool, Bounds) {
-    let bounds = bounds.filter(|_| on_out_of_bounds != OnOutOfBounds::Ignore);
-    (bounds.is_some(), bounds.unwrap_or_default())
+    out_of_bounds_outcome::<CHECK_BOUNDS, _>(coords, vertices, bounds, on_out_of_bounds)
 }
