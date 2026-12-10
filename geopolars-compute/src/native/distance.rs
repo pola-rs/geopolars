@@ -152,10 +152,19 @@ fn pairwise_with<
         metric.prepare_chunk(coords_a),
         metric.prepare_chunk(coords_b),
     );
-    let (at_a, at_b) = (
+    // z is unwrapped here, once, rather than for every point.
+    let [axes_a, axes_b] = [
         metric.measured(&chunk_a, coords_a),
         metric.measured(&chunk_b, coords_b),
-    );
+    ]
+    .map(|measured| {
+        let z = if Z {
+            measured.z().expect("Z needs a z")
+        } else {
+            &[]
+        };
+        [measured.x(), measured.y(), z]
+    });
     let all_valid = (M::MEASURES_NULL_SLOTS && !CHECK_BOUNDS)
         || (a.coords.is_all_valid() && b.coords.is_all_valid());
     let validities = [a.coords.validity(), b.coords.validity()];
@@ -179,10 +188,8 @@ fn pairwise_with<
         metric
             .check(&chunk_b, coords_b, i..i + 1)
             .map_err(Into::into)?;
-        Ok(Some(metric.segment::<Z>(
-            at_a.position::<Z>(i),
-            at_b.position::<Z>(i),
-        )))
+        let at = |[x, y, z]: [&[f64]; 3]| [x[i], y[i], if Z { z[i] } else { 0.0 }];
+        Ok(Some(metric.segment::<Z>(at(axes_a), at(axes_b))))
     })
 }
 
@@ -257,6 +264,13 @@ fn against_one_with<
     let coords = many.coords.ignoring_validity();
     let chunk = metric.prepare_chunk(coords);
     let measured = metric.measured(&chunk, coords);
+    // z is unwrapped once, as in [pairwise_with].
+    let z = if Z {
+        measured.z().expect("Z needs a z")
+    } else {
+        &[]
+    };
+    let (x, y) = (measured.x(), measured.y());
     let all_valid = (M::MEASURES_NULL_SLOTS && !CHECK_BOUNDS) || many.coords.is_all_valid();
     let validities = [many.coords.validity(), None];
     // An empty point is measured too, as in [pairwise_with].
@@ -276,7 +290,10 @@ fn against_one_with<
                 return instead;
             }
             metric.check(&chunk, coords, i..i + 1).map_err(Into::into)?;
-            Ok(Some(metric.segment::<Z>(one, measured.position::<Z>(i))))
+            Ok(Some(metric.segment::<Z>(
+                one,
+                [x[i], y[i], if Z { z[i] } else { 0.0 }],
+            )))
         },
     )
 }
