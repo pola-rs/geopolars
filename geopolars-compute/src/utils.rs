@@ -28,7 +28,7 @@ pub(crate) fn has_nan<const Z: bool>([x, y, z]: [f64; 3]) -> bool {
 
 /// Whether the `x` and `y` of `position` are finite, and its `z` if `Z=true`.
 #[inline(always)]
-pub(crate) fn is_finite<const Z: bool>([x, y, z]: [f64; 3]) -> bool {
+pub fn is_finite<const Z: bool>([x, y, z]: [f64; 3]) -> bool {
     x.is_finite() && y.is_finite() && (!Z || z.is_finite())
 }
 
