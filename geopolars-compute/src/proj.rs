@@ -284,6 +284,8 @@ fn check_batch(
     }
     for (i, &x) in vertices.zip(new_xs) {
         if failed_in_batch(x) {
+            // PERF: `position` checks z for every vertex; the axis slices, taken once, would skip
+            // that (as in `distance`). Only failed vertices get here, so it is rarely worth it.
             let position = if z {
                 original.position::<true>(i)
             } else {

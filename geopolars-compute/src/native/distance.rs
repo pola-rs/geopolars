@@ -108,20 +108,6 @@ impl DistanceMetric for Planar {
     }
 }
 
-/// Gives a function that looks up the `[x, y, z]` of a coordinate of `coords` by its index.
-/// Its `z` is `0.0` unless `Z=true`.
-#[inline(always)]
-pub(crate) fn positions<const Z: bool>(coords: &ValidCoords) -> impl Fn(usize) -> [f64; 3] + '_ {
-    let len = coords.len();
-    let (x, y) = (&coords.x()[..len], &coords.y()[..len]);
-    let z = if Z {
-        &coords.z().expect("Z needs a z")[..len]
-    } else {
-        &[][..]
-    };
-    move |i| [x[i], y[i], if Z { z[i] } else { 0.0 }]
-}
-
 fn both_have_z(a: &PointArray, b: &PointArray) -> bool {
     a.coords.dim().has_z() && b.coords.dim().has_z()
 }
@@ -166,10 +152,19 @@ fn pairwise_with<
         metric.prepare_chunk(coords_a),
         metric.prepare_chunk(coords_b),
     );
-    let (at_a, at_b) = (
-        positions::<Z>(metric.measured(&chunk_a, coords_a)),
-        positions::<Z>(metric.measured(&chunk_b, coords_b)),
-    );
+    // z is unwrapped here, once, rather than for every point.
+    let [axes_a, axes_b] = [
+        metric.measured(&chunk_a, coords_a),
+        metric.measured(&chunk_b, coords_b),
+    ]
+    .map(|measured| {
+        let z = if Z {
+            measured.z().expect("Z needs a z")
+        } else {
+            &[]
+        };
+        [measured.x(), measured.y(), z]
+    });
     let all_valid = (M::MEASURES_NULL_SLOTS && !CHECK_BOUNDS)
         || (a.coords.is_all_valid() && b.coords.is_all_valid());
     let validities = [a.coords.validity(), b.coords.validity()];
@@ -193,7 +188,8 @@ fn pairwise_with<
         metric
             .check(&chunk_b, coords_b, i..i + 1)
             .map_err(Into::into)?;
-        Ok(Some(metric.segment::<Z>(at_a(i), at_b(i))))
+        let at = |[x, y, z]: [&[f64]; 3]| [x[i], y[i], if Z { z[i] } else { 0.0 }];
+        Ok(Some(metric.segment::<Z>(at(axes_a), at(axes_b))))
     })
 }
 
@@ -248,7 +244,7 @@ fn against_one_with<
         ));
     }
     let one_chunk = metric.prepare_chunk(one);
-    let one_position = positions::<Z>(metric.measured(&one_chunk, one))(0);
+    let one_position = metric.measured(&one_chunk, one).position::<Z>(0);
     let one = out_of_bounds_outcome::<CHECK_BOUNDS, _>(one, 0..1, bounds, on_out_of_bounds)
         .unwrap_or_else(|| {
             metric
@@ -267,7 +263,14 @@ fn against_one_with<
     };
     let coords = many.coords.ignoring_validity();
     let chunk = metric.prepare_chunk(coords);
-    let position = positions::<Z>(metric.measured(&chunk, coords));
+    let measured = metric.measured(&chunk, coords);
+    // z is unwrapped once, as in [pairwise_with].
+    let z = if Z {
+        measured.z().expect("Z needs a z")
+    } else {
+        &[]
+    };
+    let (x, y) = (measured.x(), measured.y());
     let all_valid = (M::MEASURES_NULL_SLOTS && !CHECK_BOUNDS) || many.coords.is_all_valid();
     let validities = [many.coords.validity(), None];
     // An empty point is measured too, as in [pairwise_with].
@@ -287,7 +290,10 @@ fn against_one_with<
                 return instead;
             }
             metric.check(&chunk, coords, i..i + 1).map_err(Into::into)?;
-            Ok(Some(metric.segment::<Z>(one, position(i))))
+            Ok(Some(metric.segment::<Z>(
+                one,
+                [x[i], y[i], if Z { z[i] } else { 0.0 }],
+            )))
         },
     )
 }
