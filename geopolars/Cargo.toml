@@ -26,7 +26,7 @@ pyo3 = { workspace = true, features = ["abi3-py311"] }
 pyo3-polars = { workspace = true, features = ["derive"] }
 
 geo-traits = "0.3.0"
-geoarrow-schema = "0.9.0"
+geoarrow-schema = "0.10.0"
 # The kernels on the views.
 geopolars-compute = { path = "../geopolars-compute" }
 # Picks the kernel for each kind of geometry.
