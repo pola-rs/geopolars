@@ -211,7 +211,8 @@ documents. Rules and helpers for single coordinates (empty, not finite, outside 
 `native/coordinate_selection.rs`.
 
 The one hard rule for a NaN or infinite coordinate is that it never becomes a plausible finite
-result. See [the nulls and empty guide](../concepts/nulls-nan-and-empty.md#non-finite). Check for
+result, unless the non-finite value has a special meaning.
+See [the nulls and empty guide](../concepts/nulls-nan-and-empty.md#non-finite). Check for
 non-finite coordinates only where the kernel needs it to uphold this rule, and never normalise an
 infinity to NaN or a NaN to an error just to look uniform.
 
