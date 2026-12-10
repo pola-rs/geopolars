@@ -389,7 +389,10 @@ def test_a_multilinestring_is_the_sum_of_its_parts(crs: str | None) -> None:
 def test_a_multilinestring_without_parts_is_zero_long(crs: str | None) -> None:
     df = _multilines([[], [[]], None], crs=crs)
 
-    assert _lengths(df) == [0.0, 0.0, None]
+    lengths = _lengths(df)
+    assert lengths == [0.0, 0.0, None]
+    # `-0.0 == 0.0`, so the sign needs its own check.
+    assert [math.copysign(1.0, length) for length in lengths[:2]] == [1.0, 1.0]
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
