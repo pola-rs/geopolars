@@ -5,12 +5,12 @@
 //!
 //! ## `Z`
 //!
-//! Every private function here is generic over `Z`.
+//! [line_length] and [run_length] are generic over `Z`.
 //! The difference in z of a segment only counts towards its length if `Z=true`.
 //!
 //! ## `IGNORE_NAN`
 //!
-//! Every private function here but [run_length] is generic over `IGNORE_NAN`.
+//! Only [line_length] is generic over `IGNORE_NAN`.
 //! A vertex with a NaN is only skipped if `IGNORE_NAN=true`.
 //! The line then runs on from the vertex before it to the next one.
 //!
@@ -18,7 +18,7 @@
 //!
 //! A row is only checked against the bounds of its CRS if `CHECK_BOUNDS=true`.
 //! This check runs before the row is measured.
-//! The public functions set `CHECK_BOUNDS` themselves, from `bounds` and `on_out_of_bounds`.
+//! [lengths_with] sets `CHECK_BOUNDS` itself, from `bounds` and `on_out_of_bounds` (see [split_bounds]).
 
 use std::iter;
 use std::ops::Range;
@@ -36,7 +36,7 @@ use crate::{GeoComputeError, GeoComputeResult, GeodesicMetric, OnOutOfBounds, On
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
 pub trait LengthMetric: DistanceMetric {
-    /// Whether [run_length] spreads a run's segments over [PARTIAL_SUMS] sums.
+    /// Whether a linestring's segments are added up in several partial sums at once, rather than one by one.
     /// That only pays off when a segment is cheap enough for several to overlap.
     const USE_PARTIAL_SUMS: bool;
 }
@@ -53,7 +53,9 @@ impl LengthMetric for GeodesicMetric {
 // `native/area.rs` uses the same number of partial sums, so keep the two in step.
 const PARTIAL_SUMS: usize = 8;
 
-/// How long `line` is, on its contiguous coordinates in what `metric` measures on.
+/// Measures how long `line` is with `metric`,
+/// on the contiguous coordinates that `metric` measures on (see [`measured`](DistanceMetric::measured)).
+///
 /// `chunk` must come from [`prepare_chunk`](DistanceMetric::prepare_chunk)`(line.coords)`.
 #[inline(always)]
 fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
@@ -131,9 +133,8 @@ fn run_length<const Z: bool, M: LengthMetric>(metric: &M, x: &[f64], y: &[f64], 
     total
 }
 
-/// The length of every linestring of a chunk.
-/// With `include_z`, the difference in z counts too, if the lines have z.
-/// With `ignore_nan`, a vertex with a NaN is skipped.
+/// Measures the length of each linestring in a chunk.
+/// `include_z`, `ignore_nan`: see the Python `length`.
 pub fn line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
     metric: &M,
     array: &Untrimmed<LineStringArray>,
@@ -159,9 +160,8 @@ pub fn line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
     )
 }
 
-/// The length of every multilinestring of a chunk: the sum of the lengths of its parts.
-/// With `include_z`, the difference in z counts too, if the lines have z.
-/// With `ignore_nan`, a vertex with a NaN is skipped.
+/// Measures the length of each multilinestring in a chunk.
+/// `include_z`, `ignore_nan`: see the Python `length`.
 pub fn multi_line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
     metric: &M,
     array: &Untrimmed<MultiLineStringArray>,
@@ -187,7 +187,7 @@ pub fn multi_line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
     )
 }
 
-/// The length of every row of a chunk: the sum of the lengths of the lines `row_lines` gives it.
+/// Measures each row in a chunk as the total length of the lines `row_lines` returns for it.
 #[allow(clippy::too_many_arguments)]
 #[inline(always)]
 fn lengths_with<'a, M: LengthMetric<Error: Into<GeoComputeError>>, L>(

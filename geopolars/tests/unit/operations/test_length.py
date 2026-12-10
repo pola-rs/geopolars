@@ -177,8 +177,8 @@ def test_it_is_the_distance_between_consecutive_vertices(crs: str | None) -> Non
 def test_a_long_line_is_the_distance_between_consecutive_vertices(
     crs: str | None,
 ) -> None:
-    """Long enough that the kernel adds its segments up in blocks of eight:
-    8 segments fill one block exactly, 19 leave 3 over."""
+    """The lines are long enough that the planar kernel adds their segments up in blocks of eight.
+    The 8 segments of the short line fill one block exactly, and the 19 of the long one leave 3 over."""
     zigzag = [(4.0 + i * 0.1, 52.0 + (i * i % 7) * 0.05) for i in range(20)]
     df = _lines([zigzag[:9], zigzag], crs=crs)
 
