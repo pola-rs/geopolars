@@ -105,13 +105,13 @@ def length(
     `m` is ignored.
 
     You'd typically only want to run this on geometries that are based on lines,
-    so this function raises at plan time for any geometry that is not,
-    unless `allow_non_lines=True` is set (which gives it a length of `0.0`).
+    so this function raises at plan time for any other geometry.
+    Setting `allow_non_lines=True` gives such a geometry a length of `0.0` instead.
 
-    Each segment individual segment is measured the same way it is in `distance`,
-    so you would always requires >1 coordinate.
-    Anything with a single coordinate or none at all (including NaN or empty geometries) has length 0.
-    This includes strings that are effectively shorter than 1 due to `ignore_nan`.
+    Each segment is measured the same way as in `distance`,
+    so a line needs at least two coordinates to have a length.
+    Anything with fewer (including NaN or empty geometries) has length 0.
+    This also holds for a line that is left with fewer once `ignore_nan` skips its NaN and infinite vertices.
     {infinite_distance}
 
     {on_row_error}

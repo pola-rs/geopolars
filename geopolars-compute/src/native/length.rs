@@ -6,17 +6,19 @@
 //! ## `Z`
 //!
 //! Every function here is generic over `Z`.
-//! If `Z=true`, the difference in z of a segment counts towards its length.
+//! The difference in z of a segment only counts towards its length if `Z=true`.
 //!
 //! ## `IGNORE_NAN`
 //!
 //! Every function here but [run_length] is generic over `IGNORE_NAN`.
-//! If `IGNORE_NAN=true`, a vertex with a NaN or an infinity is skipped, so the line runs on to the next one.
+//! A vertex with a NaN or an infinity is only skipped if `IGNORE_NAN=true`.
+//! The line then runs on from the vertex before it to the next one.
 //!
 //! ## `CHECK_BOUNDS`
 //!
+//! A row is only checked against the bounds of its CRS if `CHECK_BOUNDS=true`.
+//! This check runs before the row is measured.
 //! The public functions set `CHECK_BOUNDS` themselves, from `bounds` and `on_out_of_bounds`.
-//! If `CHECK_BOUNDS=true`, a row is checked against the bounds of its CRS before it is measured.
 
 use geopolars_views::{LineStringArray, MultiLineStringArray, ScalarLineString, ValidCoords};
 use polars_arrow::array::PrimitiveArray;
@@ -34,12 +36,10 @@ impl LengthMetric for Planar {}
 
 impl LengthMetric for GeodesicMetric {}
 
-// `native/area.rs` sums in the same way: keep the two in step.
+// `native/area.rs` uses the same number of partial sums, so keep the two in step.
 const PARTIAL_SUMS: usize = 8;
 
 /// How long `line` is, on its contiguous coordinates in `measured`.
-/// The vertices that are not skipped come in runs: each run is checked at once, measured by [run_length],
-/// and joined to the run before it by one segment.
 #[inline(always)]
 fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     metric: &M,
@@ -81,7 +81,6 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     Ok(total)
 }
 
-/// How long the line through the vertices `x`, `y` and `z` is, in partial sums so the segments vectorise.
 #[inline(always)]
 fn run_length<const Z: bool, M: LengthMetric>(metric: &M, x: &[f64], y: &[f64], z: &[f64]) -> f64 {
     let n = x.len();
@@ -93,7 +92,6 @@ fn run_length<const Z: bool, M: LengthMetric>(metric: &M, x: &[f64], y: &[f64], 
     };
     let segments = n - 1;
     let in_chunks = segments - segments % PARTIAL_SUMS;
-    // Several partial sums, so that the adds do not wait on each other.
     let mut sums = [0.0; PARTIAL_SUMS];
     for start in (0..in_chunks).step_by(PARTIAL_SUMS) {
         let window = start..start + PARTIAL_SUMS + 1;
