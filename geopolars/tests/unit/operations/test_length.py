@@ -174,6 +174,18 @@ def test_it_is_the_distance_between_consecutive_vertices(crs: str | None) -> Non
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
+def test_a_long_line_is_the_distance_between_consecutive_vertices(
+    crs: str | None,
+) -> None:
+    """Long enough that the kernel adds its segments up in blocks of eight:
+    8 segments fill one block exactly, 19 leave 3 over."""
+    zigzag = [(4.0 + i * 0.1, 52.0 + (i * i % 7) * 0.05) for i in range(20)]
+    df = _lines([zigzag[:9], zigzag], crs=crs)
+
+    assert _lengths(df) == pytest.approx(_segment_by_segment(df, crs))
+
+
+@pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
 def test_too_few_vertices_have_no_length(crs: str | None) -> None:
     df = _lines([[], [(1.0, 2.0)]], crs=crs)
 
