@@ -174,6 +174,18 @@ def test_it_is_the_distance_between_consecutive_vertices(crs: str | None) -> Non
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
+def test_a_long_line_is_the_distance_between_consecutive_vertices(
+    crs: str | None,
+) -> None:
+    """The lines are long enough that the planar kernel adds their segments up in blocks of eight.
+    The 8 segments of the short line fill one block exactly, and the 19 of the long one leave 3 over."""
+    zigzag = [(4.0 + i * 0.1, 52.0 + (i * i % 7) * 0.05) for i in range(20)]
+    df = _lines([zigzag[:9], zigzag], crs=crs)
+
+    assert _lengths(df) == pytest.approx(_segment_by_segment(df, crs))
+
+
+@pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
 def test_too_few_vertices_have_no_length(crs: str | None) -> None:
     df = _lines([[], [(1.0, 2.0)]], crs=crs)
 
@@ -256,6 +268,31 @@ def test_with_on_row_error_null_a_line_that_cannot_be_reprojected_is_null(
     assert out[0] is None
     assert out[1] == pytest.approx(1_000.0, rel=1e-3)
     assert out[2] is None
+
+
+@pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
+def test_a_line_that_cannot_be_reprojected_does_not_reach_a_slice_without_it(
+    multi: bool,
+) -> None:
+    out = _lengths(_failing_lines(multi).slice(1), "geodesic")
+
+    assert out == [pytest.approx(1_000.0, rel=1e-3), None]
+
+
+@pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
+@pytest.mark.parametrize("ignore_nan", [False, True])
+def test_a_sliced_linestring_is_measured_on_its_own_vertices(
+    crs: str | None, ignore_nan: bool
+) -> None:
+    nan = math.nan
+    middle = [(4.9041, 52.3676), (nan, 1.0), (4.3571, 52.0116), (5.1214, 52.0907)]
+    df = _lines([[(0.0, 0.0), (1.0, 1.0)], middle, [(1.0, 2.0), (2.0, 3.0)]], crs)
+
+    def lengths(df: pl.DataFrame) -> list:
+        out = df.select(geo.length("line", ignore_nan=ignore_nan))
+        return out.to_series().to_list()
+
+    assert lengths(df.slice(1)) == pytest.approx(lengths(df)[1:], nan_ok=True)
 
 
 def test_on_row_error_goes_through_the_namespace() -> None:
@@ -389,7 +426,10 @@ def test_a_multilinestring_is_the_sum_of_its_parts(crs: str | None) -> None:
 def test_a_multilinestring_without_parts_is_zero_long(crs: str | None) -> None:
     df = _multilines([[], [[]], None], crs=crs)
 
-    assert _lengths(df) == [0.0, 0.0, None]
+    lengths = _lengths(df)
+    assert lengths == [0.0, 0.0, None]
+    # `-0.0 == 0.0`, so the sign needs its own check.
+    assert [math.copysign(1.0, length) for length in lengths[:2]] == [1.0, 1.0]
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])

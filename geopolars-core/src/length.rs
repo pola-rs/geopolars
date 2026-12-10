@@ -1,7 +1,7 @@
 use geopolars_compute::native::{
     line_string_lengths, multi_line_string_lengths, Bounds, LengthMetric,
 };
-use geopolars_compute::{with_const_flags, GeoComputeError, OnOutOfBounds, OnRowError};
+use geopolars_compute::{GeoComputeError, OnOutOfBounds, OnRowError};
 use geopolars_views::{downcast, LineStringArray, MultiLineStringArray};
 use polars_arrow::array::{Array, PrimitiveArray};
 use polars_core::prelude::{polars_err, PolarsResult};
@@ -26,23 +26,28 @@ pub fn lengths(
 ) -> PolarsResult<PrimitiveArray<f64>> {
     match kind {
         LineKind::LineString => {
-            let array = LineStringArray::new(downcast(chunk, "a list of coordinates")?)?;
-            let z = include_z && array.coords.dim().has_z();
-            with_const_flags!(
-                Z = z, IGNORE_NAN = ignore_nan;
-                line_string_lengths::<Z, IGNORE_NAN, _>(
-                    metric, &array, on_row_error, bounds, on_out_of_bounds,
-                )
+            let array = LineStringArray::new_untrimmed(downcast(chunk, "a list of coordinates")?)?;
+            line_string_lengths(
+                metric,
+                &array,
+                include_z,
+                ignore_nan,
+                on_row_error,
+                bounds,
+                on_out_of_bounds,
             )
         }
         LineKind::MultiLineString => {
-            let array = MultiLineStringArray::new(downcast(chunk, "a list of linestrings")?)?;
-            let z = include_z && array.coords.dim().has_z();
-            with_const_flags!(
-                Z = z, IGNORE_NAN = ignore_nan;
-                multi_line_string_lengths::<Z, IGNORE_NAN, _>(
-                    metric, &array, on_row_error, bounds, on_out_of_bounds,
-                )
+            let array =
+                MultiLineStringArray::new_untrimmed(downcast(chunk, "a list of linestrings")?)?;
+            multi_line_string_lengths(
+                metric,
+                &array,
+                include_z,
+                ignore_nan,
+                on_row_error,
+                bounds,
+                on_out_of_bounds,
             )
         }
     }
