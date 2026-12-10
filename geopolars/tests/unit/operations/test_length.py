@@ -257,6 +257,82 @@ def test_on_row_error_goes_through_the_namespace() -> None:
     assert out.null_count() == 2
 
 
+NORTH_OF_THE_POLE = [(0.0, 0.0), (0.0, 91.0)]
+
+
+def _outside_lines(multi: bool) -> pl.DataFrame:
+    """In WGS84: a line north of the pole, a fine one, and a null."""
+    fine = [(0.0, 0.0), (0.0, 1.0)]
+    if multi:
+        return _multilines([[fine, NORTH_OF_THE_POLE], [fine], None], WGS84)
+    return _lines([NORTH_OF_THE_POLE, fine, None], WGS84)
+
+
+@pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
+def test_a_geodesic_vertex_outside_the_bounds_raises_by_default(multi: bool) -> None:
+    with pytest.raises(ComputeError, match=r"\(0, 91\) lies outside the bounds"):
+        _lengths(_outside_lines(multi))
+
+
+@pytest.mark.parametrize("multi", [False, True], ids=["linestring", "multilinestring"])
+@pytest.mark.parametrize("distance_method", ["geodesic", "planar"])
+def test_on_out_of_bounds_null_nulls_the_row(
+    multi: bool, distance_method: Method
+) -> None:
+    (name,) = (df := _outside_lines(multi)).columns
+    out = df.select(
+        geo.length(name, distance_method=distance_method, on_out_of_bounds="null")
+    ).to_series()
+
+    assert out[0] is None
+    assert out[1] == pytest.approx(
+        1.0 if distance_method == "planar" else 110_574.0, rel=1e-3
+    )
+    assert out[2] is None
+
+
+def test_on_out_of_bounds_ignore_measures_the_row() -> None:
+    df = _outside_lines(multi=False)
+    out = df.select(geo.length("line", on_out_of_bounds="ignore")).to_series()
+
+    assert out[0] is not None
+
+
+def test_planar_checks_no_bounds_unless_asked() -> None:
+    df = _outside_lines(multi=False)
+
+    assert _lengths(df, "planar")[0] == 91.0
+    with pytest.raises(ComputeError, match="lies outside the bounds"):
+        df.select(
+            geo.length("line", distance_method="planar", on_out_of_bounds="error")
+        )
+
+
+def test_by_default_longitudes_up_to_a_full_turn_are_within_the_bounds() -> None:
+    df = _lines([[(170.0, 0.0), (200.0, 0.0)]], WGS84)
+
+    assert _lengths(df)[0] is not None
+    out = df.select(
+        geo.length("line", crs_bounds="crs", on_out_of_bounds="null")
+    ).to_series()
+    assert out.to_list() == [None]
+
+
+def test_on_out_of_bounds_goes_through_the_namespace() -> None:
+    df = _outside_lines(multi=False)
+    out = df.select(
+        pl.col("line").geo.length(on_out_of_bounds="null", crs_bounds="crs")
+    ).to_series()
+
+    assert out.null_count() == 2
+
+
+@pytest.mark.parametrize("argument", ["on_out_of_bounds", "crs_bounds"])
+def test_an_unknown_bounds_option_is_refused(argument: str) -> None:
+    with pytest.raises(ValueError, match=f"`{argument}` must be one of"):
+        geo.length("line", **{argument: "bogus"})  # type: ignore[arg-type]
+
+
 def test_an_unknown_on_row_error_is_refused() -> None:
     with pytest.raises(ValueError, match="`on_row_error` must be one of"):
         geo.length("line", on_row_error="bogus")  # type: ignore[arg-type]

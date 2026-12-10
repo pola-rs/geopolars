@@ -8,7 +8,7 @@ mod bounds;
 mod centroid;
 mod coordinate_selection;
 mod count_coordinates;
-pub mod distance;
+mod distance;
 mod fix_out_of_bounds;
 mod has_repeats_in_succession;
 mod hausdorff_line;
@@ -48,6 +48,7 @@ pub use centroid::{
     line_string_centroids, multi_line_string_centroids, multi_polygon_centroids, polygon_centroids,
     CentroidAnchor, CentroidWeighing,
 };
+pub(crate) use coordinate_selection::first_outside;
 pub(crate) use coordinate_selection::which_are_not_selected;
 pub use coordinate_selection::{selected_coords, Bounds, CoordinateSelection, NonFinite};
 pub use count_coordinates::{

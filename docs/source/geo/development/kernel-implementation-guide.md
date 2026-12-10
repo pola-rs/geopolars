@@ -68,6 +68,14 @@ Declare an enum to dispatch on with `const_enum!` in `geopolars-compute`, as its
 within the crate that declares it. Please try to use this pattern consistently, rather than
 reinventing it locally.
 
+### Metric traits: strategy pattern at compile time
+
+When kernels share a shell but differ in their inner steps, and require different state to be
+retained, put those steps behind a trait, and dispatch on it generically (compile-time). See
+`DistanceMetric` as an example. Such a metric can hold state, and would get its own loop. Bound it
+with `Error: Into<GeoComputeError>` so the kernel returns a `GeoComputeResult`. A metric that cannot
+fail uses `Infallible`. A choice without state should be simple, and stay an enum or a `bool`.
+
 ### Const or runtime branching
 
 Branch prediction can be pretty good, but it is even nicer if the loop does not have to branch at

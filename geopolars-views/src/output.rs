@@ -1,9 +1,8 @@
 //! The arrays kernels build their output in.
-//! A row is null where the given validity says, and at the rows in `failed`.
+//! A row is null where the given validity says.
 
 use polars_arrow::array::{Array, BooleanArray, ListArray, PrimitiveArray, StructArray};
-use polars_arrow::bitmap::{Bitmap, MutableBitmap};
-use polars_arrow::compute::utils::combine_validities_and3;
+use polars_arrow::bitmap::Bitmap;
 use polars_arrow::datatypes::ArrowDataType;
 use polars_arrow::offset::OffsetsBuffer;
 use polars_buffer::Buffer;
@@ -39,18 +38,6 @@ pub(crate) type BufferAxes = (
 /// `values` has one entry per row. `validity` is `None` when every row is there.
 pub fn f64_array(values: Vec<f64>, validity: Option<&Bitmap>) -> PrimitiveArray<f64> {
     PrimitiveArray::from_vec(values).with_validity(validity.cloned())
-}
-
-/// [f64_array], with a row null where `a` or `b` is, and at the rows in `failed`.
-pub fn f64_array_masked(
-    values: Vec<f64>,
-    a: Option<&Bitmap>,
-    b: Option<&Bitmap>,
-    failed: &[usize],
-) -> PrimitiveArray<f64> {
-    let measured = succeeded(values.len(), failed);
-    let validity = combine_validities_and3(a, b, measured.as_ref());
-    PrimitiveArray::from_vec(values).with_validity(validity)
 }
 
 /// [f64_array], for a `bool` per row.
@@ -121,16 +108,4 @@ pub fn list_array(
         values,
         validity,
     )
-}
-
-/// Every one of `len` rows but those in `failed`.
-/// `None` when nothing failed.
-pub fn succeeded(len: usize, failed: &[usize]) -> Option<Bitmap> {
-    (!failed.is_empty()).then(|| {
-        let mut succeeded = MutableBitmap::from_len_set(len);
-        for &i in failed {
-            succeeded.set(i, false);
-        }
-        Bitmap::from(succeeded)
-    })
 }

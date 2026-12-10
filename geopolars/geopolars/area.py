@@ -14,6 +14,7 @@ from polars.plugins import register_plugin_function
 
 from geopolars._dispatch import on_geometry
 from geopolars._docs import doc
+from geopolars._on_out_of_bounds import _kwargs, _validate
 from geopolars._typing import (
     DistanceMethod,
     EarlyCoordCheck,
@@ -22,11 +23,11 @@ from geopolars._typing import (
 )
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import MultiPolygonType, PolygonType
-from geopolars.fix_out_of_bounds import CrsBounds, _bounds
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
     from geopolars.datatypes import GeoArrowType
+    from geopolars.fix_out_of_bounds import CrsBounds
 
 
 def _encloses_nothing(
@@ -63,13 +64,9 @@ def _area(
             "a geodesic area needs a CRS to measure on, but the geometry declares none"
         )
         raise TypeError(msg)
-    if on_out_of_bounds == "auto":
-        on_out_of_bounds = "ignore" if distance_method == "planar" else "error"
     zero = _encloses_nothing(column, geometry, allow_non_polygons=allow_non_polygons)
     if zero is not None:
         return zero
-    # PROJ is only asked for the bounds when they are checked.
-    bounds = None if on_out_of_bounds == "ignore" else _bounds(geometry, crs_bounds)
     # Whether PROJ can measure in the CRS is for the kernel to check, while the plan is built.
     return register_plugin_function(
         plugin_path=LIB,
@@ -79,8 +76,12 @@ def _area(
             "distance_method": distance_method,
             "on_row_error": on_row_error,
             "early_coord_check": early_coord_check,
-            "bounds": bounds,
-            "on_out_of_bounds": on_out_of_bounds,
+            **_kwargs(
+                geometry,
+                distance_method=distance_method,
+                on_out_of_bounds=on_out_of_bounds,
+                crs_bounds=crs_bounds,
+            ),
         },
         is_elementwise=True,
     )
@@ -221,8 +222,7 @@ def area(
     validate_one_of("distance_method", distance_method, DistanceMethod)
     validate_one_of("on_row_error", on_row_error, OnRowError)
     validate_one_of("early_coord_check", early_coord_check, EarlyCoordCheck)
-    validate_one_of("on_out_of_bounds", on_out_of_bounds, OnOutOfBounds)
-    validate_one_of("crs_bounds", crs_bounds, CrsBounds)
+    _validate(on_out_of_bounds, crs_bounds)
     return on_geometry(
         geometry,
         partial(

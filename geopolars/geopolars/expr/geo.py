@@ -860,6 +860,8 @@ class ExprGeoNameSpace:
         distance_method: DistanceMethod = "auto",
         include_z: bool = True,
         on_row_error: OnRowError = "raise",
+        on_out_of_bounds: OnOutOfBounds = "auto",
+        crs_bounds: CrsBounds = "crs_wrapped_longitude",
     ) -> pl.Expr:
         from geopolars.distance import distance
 
@@ -869,6 +871,8 @@ class ExprGeoNameSpace:
             distance_method=distance_method,
             include_z=include_z,
             on_row_error=on_row_error,
+            on_out_of_bounds=on_out_of_bounds,
+            crs_bounds=crs_bounds,
         )
 
     def length(
@@ -879,6 +883,8 @@ class ExprGeoNameSpace:
         allow_non_lines: bool = False,
         ignore_nan: bool = False,
         on_row_error: OnRowError = "raise",
+        on_out_of_bounds: OnOutOfBounds = "auto",
+        crs_bounds: CrsBounds = "crs_wrapped_longitude",
     ) -> pl.Expr:
         from geopolars.length import length
 
@@ -889,6 +895,8 @@ class ExprGeoNameSpace:
             allow_non_lines=allow_non_lines,
             ignore_nan=ignore_nan,
             on_row_error=on_row_error,
+            on_out_of_bounds=on_out_of_bounds,
+            crs_bounds=crs_bounds,
         )
 
     def area(

@@ -14,13 +14,15 @@ from polars.plugins import register_plugin_function
 
 from geopolars._dispatch import ensure_same_crs, on_geometry_pair
 from geopolars._docs import doc
-from geopolars._typing import DistanceMethod, OnRowError
+from geopolars._on_out_of_bounds import _kwargs, _validate
+from geopolars._typing import DistanceMethod, OnOutOfBounds, OnRowError
 from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import PointType
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
     from geopolars.datatypes import GeoArrowType
+    from geopolars.fix_out_of_bounds import CrsBounds
 
 
 # TODO: add expr for things with multiple points, get the 'closest distance'.
@@ -45,6 +47,8 @@ def _distance(
     distance_method: DistanceMethod,
     include_z: bool,
     on_row_error: OnRowError,
+    on_out_of_bounds: OnOutOfBounds,
+    crs_bounds: CrsBounds,
 ) -> pl.Expr:
     # TODO: for other shapes, calculate centroid, and take distance on that.
     if not (isinstance(a_dtype, PointType) and isinstance(b_dtype, PointType)):
@@ -72,6 +76,13 @@ def _distance(
             "distance_method": distance_method,
             "include_z": include_z,
             "on_row_error": on_row_error,
+            # `ensure_same_crs` made sure `b` has the same bounds.
+            **_kwargs(
+                a_dtype,
+                distance_method=distance_method,
+                on_out_of_bounds=on_out_of_bounds,
+                crs_bounds=crs_bounds,
+            ),
         },
         is_elementwise=True,
     )
@@ -85,6 +96,8 @@ def distance(
     distance_method: DistanceMethod = "auto",
     include_z: bool = True,
     on_row_error: OnRowError = "raise",
+    on_out_of_bounds: OnOutOfBounds = "auto",
+    crs_bounds: CrsBounds = "crs_wrapped_longitude",
 ) -> pl.Expr:
     """How far apart two points are, row by row, as an `f64`.
 
@@ -119,10 +132,10 @@ def distance(
     Either side may be a single point, in which case its distance to all the other points is measured.
 
     {on_row_error}
-    A geodesic row fails when PROJ cannot take one of its points to longitude/latitude.
-    A planar row never fails.
-    When the single point on one side fails, every row fails with it,
-    so with `on_row_error="null"` every row is null.
+    In planar mode, a row can only fail on bounds issues.
+    In geodesic mode, it can additionally fail when PROJ cannot take one of its points to longitude/latitude.
+
+    {on_out_of_bounds}
 
     .. code-block:: python
 
@@ -131,6 +144,7 @@ def distance(
     """
     validate_one_of("distance_method", distance_method, DistanceMethod)
     validate_one_of("on_row_error", on_row_error, OnRowError)
+    _validate(on_out_of_bounds, crs_bounds)
     return on_geometry_pair(
         a,
         b,
@@ -139,5 +153,7 @@ def distance(
             distance_method=distance_method,
             include_z=include_z,
             on_row_error=on_row_error,
+            on_out_of_bounds=on_out_of_bounds,
+            crs_bounds=crs_bounds,
         ),
     )

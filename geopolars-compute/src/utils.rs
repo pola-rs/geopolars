@@ -4,13 +4,13 @@
 use std::ops::Range;
 use std::{array, mem};
 
-use geopolars_views::output::succeeded;
 use geopolars_views::{
     List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray, ValidCoords,
     ValidList,
 };
-use polars_arrow::bitmap::Bitmap;
-use polars_arrow::compute::utils::combine_validities_and;
+use polars_arrow::array::PrimitiveArray;
+use polars_arrow::bitmap::{Bitmap, MutableBitmap};
+use polars_arrow::compute::utils::{combine_validities_and, combine_validities_and3};
 use polars_arrow::offset::{Offsets, OffsetsBuffer};
 
 /// Builds the offsets of a list array from the length of each list, starting at zero.
@@ -140,6 +140,30 @@ pub(crate) fn with_null_at(rows: List, failed: &[usize]) -> List {
 
 pub(crate) fn validity_with_null_at(rows: &List, failed: &[usize]) -> Option<Bitmap> {
     combine_validities_and(rows.validity(), succeeded(rows.len(), failed).as_ref())
+}
+
+/// [f64_array](geopolars_views::output::f64_array), with a row null where `a` or `b` is, and at the rows in `failed`.
+pub(crate) fn f64_array_masked(
+    values: Vec<f64>,
+    a: Option<&Bitmap>,
+    b: Option<&Bitmap>,
+    failed: &[usize],
+) -> PrimitiveArray<f64> {
+    let measured = succeeded(values.len(), failed);
+    let validity = combine_validities_and3(a, b, measured.as_ref());
+    PrimitiveArray::from_vec(values).with_validity(validity)
+}
+
+/// Every one of `len` rows but those in `failed`.
+/// `None` when nothing failed.
+pub(crate) fn succeeded(len: usize, failed: &[usize]) -> Option<Bitmap> {
+    (!failed.is_empty()).then(|| {
+        let mut succeeded = MutableBitmap::from_len_set(len);
+        for &i in failed {
+            succeeded.set(i, false);
+        }
+        Bitmap::from(succeeded)
+    })
 }
 
 const NO_OVERFLOW: &str = "no more items than the input";
