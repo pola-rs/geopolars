@@ -38,7 +38,7 @@ impl LengthMetric for GeodesicMetric {}
 const PARTIAL_SUMS: usize = 8;
 
 /// How long `line` is, on its contiguous coordinates in `measured`.
-/// The vertices that are not skipped come in runs: each run is measured by [run_length],
+/// The vertices that are not skipped come in runs: each run is checked at once, measured by [run_length],
 /// and joined to the run before it by one segment.
 #[inline(always)]
 fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
@@ -50,11 +50,6 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     let skipped = |i: usize| {
         IGNORE_NAN && !is_finite::<Z>(line.coords.position::<Z>(line.vertices.start + i))
     };
-    for i in line.vertices.clone() {
-        if !skipped(i - line.vertices.start) {
-            metric.check(chunk, line.coords, i)?;
-        }
-    }
     let x = &measured.x()[line.vertices.clone()];
     let y = &measured.y()[line.vertices.clone()];
     // `segment::<false>` never reads z, so x stands in for it.
@@ -73,6 +68,8 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
             continue;
         }
         let end = (start..n).find(|&i| skipped(i)).unwrap_or(n);
+        let first = line.vertices.start;
+        metric.check(chunk, line.coords, first + start..first + end)?;
         if let Some(last) = last_of_previous_run {
             total +=
                 metric.segment::<Z>([x[last], y[last], z[last]], [x[start], y[start], z[start]]);
