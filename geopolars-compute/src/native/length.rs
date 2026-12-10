@@ -20,7 +20,10 @@
 //! This check runs before the row is measured.
 //! The public functions set `CHECK_BOUNDS` themselves, from `bounds` and `on_out_of_bounds`.
 
-use geopolars_views::{LineStringArray, MultiLineStringArray, ScalarLineString, ValidCoords};
+use std::iter;
+use std::ops::Range;
+
+use geopolars_views::{LineStringArray, List, MultiLineStringArray, ScalarLineString, ValidCoords};
 use polars_arrow::array::PrimitiveArray;
 
 use super::{Bounds, DistanceMetric};
@@ -106,6 +109,7 @@ fn run_length<const Z: bool, M: LengthMetric>(metric: &M, x: &[f64], y: &[f64], 
     total
 }
 
+/// The length of every linestring of a chunk.
 /// With `include_z`, the difference in z counts too, if the lines have z.
 /// With `ignore_nan`, a vertex with a NaN is skipped.
 pub fn line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
@@ -117,46 +121,21 @@ pub fn line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
-    let (check_bounds, bounds) = split_bounds(bounds, on_out_of_bounds);
-    with_const_flags!(
-        Z = include_z && array.coords.dim().has_z(),
-        IGNORE_NAN = ignore_nan,
-        CHECK_BOUNDS = check_bounds;
-        line_string_lengths_with::<Z, IGNORE_NAN, CHECK_BOUNDS, _>(metric, array, on_row_error, &bounds, on_out_of_bounds)
+    lengths_with(
+        metric,
+        &array.rows,
+        &array.coords,
+        |i| array.row_vertices(i),
+        |i| iter::once(array.get(i)),
+        include_z,
+        ignore_nan,
+        on_row_error,
+        bounds,
+        on_out_of_bounds,
     )
 }
 
-#[inline(always)]
-fn line_string_lengths_with<
-    const Z: bool,
-    const IGNORE_NAN: bool,
-    const CHECK_BOUNDS: bool,
-    M: LengthMetric<Error: Into<GeoComputeError>>,
->(
-    metric: &M,
-    array: &LineStringArray,
-    on_row_error: OnRowError,
-    bounds: &Bounds,
-    on_out_of_bounds: OnOutOfBounds,
-) -> GeoComputeResult<PrimitiveArray<f64>> {
-    let chunk = metric.prepare_chunk(&array.coords);
-    let measured = metric.measured(&chunk, &array.coords);
-    per_row_or_null(&array.rows, on_row_error, |i| {
-        let vertices = array.row_vertices(i);
-        let outcome = out_of_bounds_outcome::<CHECK_BOUNDS, _>(
-            &array.coords,
-            vertices,
-            bounds,
-            on_out_of_bounds,
-        );
-        if let Some(instead) = outcome {
-            return instead;
-        }
-        let length = line_length::<Z, IGNORE_NAN, _>(metric, &chunk, measured, &array.get(i));
-        Ok(Some(length.map_err(Into::into)?))
-    })
-}
-
+/// The length of every multilinestring of a chunk: the sum of the lengths of its parts.
 /// With `include_z`, the difference in z counts too, if the lines have z.
 /// With `ignore_nan`, a vertex with a NaN is skipped.
 pub fn multi_line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
@@ -168,46 +147,58 @@ pub fn multi_line_string_lengths<M: LengthMetric<Error: Into<GeoComputeError>>>(
     bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
 ) -> GeoComputeResult<PrimitiveArray<f64>> {
-    let (check_bounds, bounds) = split_bounds(bounds, on_out_of_bounds);
-    with_const_flags!(
-        Z = include_z && array.coords.dim().has_z(),
-        IGNORE_NAN = ignore_nan,
-        CHECK_BOUNDS = check_bounds;
-        multi_line_string_lengths_with::<Z, IGNORE_NAN, CHECK_BOUNDS, _>(metric, array, on_row_error, &bounds, on_out_of_bounds)
+    lengths_with(
+        metric,
+        &array.rows,
+        &array.coords,
+        |i| array.row_vertices(i),
+        |i| array.get(i).line_strings(),
+        include_z,
+        ignore_nan,
+        on_row_error,
+        bounds,
+        on_out_of_bounds,
     )
 }
 
+/// The length of every row of a chunk: the sum of the lengths of the lines `row_lines` gives it.
+#[allow(clippy::too_many_arguments)]
 #[inline(always)]
-fn multi_line_string_lengths_with<
-    const Z: bool,
-    const IGNORE_NAN: bool,
-    const CHECK_BOUNDS: bool,
-    M: LengthMetric<Error: Into<GeoComputeError>>,
->(
+fn lengths_with<'a, M: LengthMetric<Error: Into<GeoComputeError>>, L>(
     metric: &M,
-    array: &MultiLineStringArray,
+    rows: &List,
+    coords: &'a ValidCoords,
+    row_vertices: impl Fn(usize) -> Range<usize>,
+    row_lines: impl Fn(usize) -> L,
+    include_z: bool,
+    ignore_nan: bool,
     on_row_error: OnRowError,
-    bounds: &Bounds,
+    bounds: Option<Bounds>,
     on_out_of_bounds: OnOutOfBounds,
-) -> GeoComputeResult<PrimitiveArray<f64>> {
-    let chunk = metric.prepare_chunk(&array.coords);
-    let measured = metric.measured(&chunk, &array.coords);
-    per_row_or_null(&array.rows, on_row_error, |i| {
-        let vertices = array.row_vertices(i);
-        let outcome = out_of_bounds_outcome::<CHECK_BOUNDS, _>(
-            &array.coords,
-            vertices,
-            bounds,
-            on_out_of_bounds,
-        );
-        if let Some(instead) = outcome {
-            return instead;
-        }
-        let length = array
-            .get(i)
-            .line_strings()
-            .map(|line| line_length::<Z, IGNORE_NAN, _>(metric, &chunk, measured, &line))
-            .sum::<Result<f64, _>>();
-        Ok(Some(length.map_err(Into::into)?))
-    })
+) -> GeoComputeResult<PrimitiveArray<f64>>
+where
+    L: Iterator<Item = ScalarLineString<'a>>,
+{
+    let chunk = metric.prepare_chunk(coords);
+    let measured = metric.measured(&chunk, coords);
+    let (check_bounds, bounds) = split_bounds(bounds, on_out_of_bounds);
+    with_const_flags!(
+        Z = include_z && coords.dim().has_z(),
+        IGNORE_NAN = ignore_nan,
+        CHECK_BOUNDS = check_bounds;
+        per_row_or_null(rows, on_row_error, |i| {
+            let outcome = out_of_bounds_outcome::<CHECK_BOUNDS, _>(
+                coords, row_vertices(i), &bounds, on_out_of_bounds,
+            );
+            if let Some(instead) = outcome {
+                return instead;
+            }
+            let mut total = 0.0;
+            for line in row_lines(i) {
+                total += line_length::<Z, IGNORE_NAN, _>(metric, &chunk, measured, &line)
+                    .map_err(Into::into)?;
+            }
+            Ok(Some(total))
+        })
+    )
 }
