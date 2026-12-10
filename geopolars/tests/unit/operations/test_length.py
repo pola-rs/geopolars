@@ -181,18 +181,25 @@ def test_too_few_vertices_have_no_length(crs: str | None) -> None:
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
-def test_with_ignore_nan_a_nan_or_infinite_vertex_is_skipped(crs: str | None) -> None:
-    nan, inf = math.nan, math.inf
+def test_with_ignore_nan_a_nan_vertex_is_skipped(crs: str | None) -> None:
+    nan = math.nan
     line = [(4.9041, 52.3676), (4.3571, 52.0116), (5.1214, 52.0907)]
-    with_nans = [
-        *[(nan, nan), line[0], (nan, 1.0), (inf, 1.0), line[1]],
-        *[(2.0, nan), (2.0, -inf), line[2], (inf, -inf)],
-    ]
+    with_nans = [(nan, nan), line[0], (nan, 1.0), line[1], (2.0, nan), line[2]]
     df = _lines([with_nans, [(nan, nan), (1.0, 2.0)]], crs=crs)
 
     lengths = df.select(geo.length("line", ignore_nan=True)).to_series().to_list()
 
     assert lengths == pytest.approx([*_lengths(_lines([line], crs=crs)), 0.0])
+
+
+def test_ignore_nan_keeps_an_infinite_vertex() -> None:
+    # In Web Mercator, `y = -inf` is the south pole: a real point, not a missing one.
+    df = _lines([[(0.0, 0.0), (0.0, -math.inf)]], crs="EPSG:3857")
+
+    out = df.select(geo.length("line", ignore_nan=True, distance_method="geodesic"))
+
+    assert out.item() == pytest.approx(_lengths(df, "geodesic")[0])
+    assert out.item() > 10_000_000
 
 
 def test_without_ignore_nan_a_nan_vertex_makes_the_length_nan() -> None:

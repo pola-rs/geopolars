@@ -111,7 +111,7 @@ def length(
     Each segment is measured the same way as in `distance`,
     so a line needs at least two coordinates to have a length.
     Anything with fewer (including NaN or empty geometries) has length 0.
-    This also holds for a line that is left with fewer once `ignore_nan` skips its NaN and infinite vertices.
+    This also holds for a line that is left with fewer once `ignore_nan` skips its NaN vertices.
     {infinite_distance}
 
     {on_row_error}

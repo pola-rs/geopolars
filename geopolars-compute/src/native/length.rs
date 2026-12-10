@@ -11,7 +11,7 @@
 //! ## `IGNORE_NAN`
 //!
 //! Every function here but [run_length] is generic over `IGNORE_NAN`.
-//! A vertex with a NaN or an infinity is only skipped if `IGNORE_NAN=true`.
+//! A vertex with a NaN is only skipped if `IGNORE_NAN=true`.
 //! The line then runs on from the vertex before it to the next one.
 //!
 //! ## `CHECK_BOUNDS`
@@ -26,7 +26,7 @@ use polars_arrow::array::PrimitiveArray;
 use super::{Bounds, DistanceMetric};
 use crate::on_out_of_bounds::{out_of_bounds_outcome, split_bounds};
 use crate::per_row::per_row_or_null;
-use crate::utils::is_finite;
+use crate::utils::has_nan;
 use crate::{GeoComputeError, GeoComputeResult, GeodesicMetric, OnOutOfBounds, OnRowError, Planar};
 
 /// A [`DistanceMetric`] that can also measure how long a linestring is, segment by segment.
@@ -47,9 +47,8 @@ fn line_length<const Z: bool, const IGNORE_NAN: bool, M: LengthMetric>(
     measured: &ValidCoords,
     line: &ScalarLineString,
 ) -> Result<f64, M::Error> {
-    let skipped = |i: usize| {
-        IGNORE_NAN && !is_finite::<Z>(line.coords.position::<Z>(line.vertices.start + i))
-    };
+    let skipped =
+        |i: usize| IGNORE_NAN && has_nan::<Z>(line.coords.position::<Z>(line.vertices.start + i));
     let x = &measured.x()[line.vertices.clone()];
     let y = &measured.y()[line.vertices.clone()];
     // `segment::<false>` never reads z, so x stands in for it.
