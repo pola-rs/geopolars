@@ -192,6 +192,16 @@ def test_with_ignore_nan_a_nan_vertex_is_skipped(crs: str | None) -> None:
     assert lengths == pytest.approx([*_lengths(_lines([line], crs=crs)), 0.0])
 
 
+def test_ignore_nan_keeps_an_infinite_vertex() -> None:
+    # In Web Mercator, `y = -inf` is the south pole: a real point, not a missing one.
+    df = _lines([[(0.0, 0.0), (0.0, -math.inf)]], crs="EPSG:3857")
+
+    out = df.select(geo.length("line", ignore_nan=True, distance_method="geodesic"))
+
+    assert out.item() == pytest.approx(_lengths(df, "geodesic")[0])
+    assert out.item() > 10_000_000
+
+
 def test_without_ignore_nan_a_nan_vertex_makes_the_length_nan() -> None:
     df = _lines([[(0.0, 0.0), (math.nan, 1.0), (3.0, 4.0)]])
 

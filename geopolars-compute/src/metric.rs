@@ -110,9 +110,9 @@ impl DistanceMetric for GeodesicMetric {
         &self,
         lonlats: &ValidCoords,
         coords: &ValidCoords,
-        i: usize,
+        vertices: Range<usize>,
     ) -> Result<(), GeoComputeError> {
-        check_reprojected(&self.to_lonlat, coords, lonlats, i..i + 1)
+        check_reprojected(&self.to_lonlat, coords, lonlats, vertices)
     }
 
     #[inline(always)]

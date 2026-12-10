@@ -207,7 +207,8 @@ See :ref:`on_out_of_bounds <arg-on_out_of_bounds>` on the Common arguments page.
     "infinite_distance": """\
 On the plane, an infinite coordinate gives `inf`,
 but NaN between two points with the same infinity on one axis.
-Along the ellipsoid, it gives NaN or a failed row, depending on the CRS.""",
+Along the ellipsoid this is handled by PROJ. The result can be NaN, a failed row, or a finite distance,
+depending on the CRS (in Web Mercator, `y = -inf` is the south pole).""",
     "geos_errors": """\
 If GEOS returns an error for a row, it is handled through `on_row_error`.""",
     "geos_non_finite": """\

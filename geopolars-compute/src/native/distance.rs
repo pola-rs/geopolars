@@ -17,6 +17,7 @@
 //! A null point's slot is never checked, as it can hold anything.
 
 use std::convert::Infallible;
+use std::ops::Range;
 
 use geopolars_views::output::f64_array;
 use geopolars_views::{PointArray, ScalarPoint, ValidCoords};
@@ -52,12 +53,16 @@ pub trait DistanceMetric: BaseMetric {
     /// including whatever a null point's slot holds,
     /// so it must not fail on any coordinate.
     fn prepare_chunk(&self, coords: &ValidCoords) -> Self::Chunk;
-    /// Fails vertex `i` if it cannot be measured.
-    /// Its position in [`measured`](Self::measured) means nothing unless it passes.
+    /// Fails on the first of `vertices` that cannot be measured.
+    /// A position in [`measured`](Self::measured) means nothing unless its vertex passes.
     ///
     /// `chunk` must come from [`prepare_chunk`](Self::prepare_chunk)`(coords)`.
-    fn check(&self, chunk: &Self::Chunk, coords: &ValidCoords, i: usize)
-        -> Result<(), Self::Error>;
+    fn check(
+        &self,
+        chunk: &Self::Chunk,
+        coords: &ValidCoords,
+        vertices: Range<usize>,
+    ) -> Result<(), Self::Error>;
     /// The coordinates [`segment`](Self::segment) measures on.
     /// They are either `coords` itself or what `chunk` made of it,
     /// with as many coordinates and the same heights as `coords`.
@@ -77,7 +82,12 @@ impl DistanceMetric for Planar {
     fn prepare_chunk(&self, _coords: &ValidCoords) {}
 
     #[inline(always)]
-    fn check(&self, _chunk: &(), _coords: &ValidCoords, _i: usize) -> Result<(), Infallible> {
+    fn check(
+        &self,
+        _chunk: &(),
+        _coords: &ValidCoords,
+        _vertices: Range<usize>,
+    ) -> Result<(), Infallible> {
         Ok(())
     }
 
@@ -177,8 +187,12 @@ fn pairwise_with<
                 return instead;
             }
         }
-        metric.check(&chunk_a, coords_a, i).map_err(Into::into)?;
-        metric.check(&chunk_b, coords_b, i).map_err(Into::into)?;
+        metric
+            .check(&chunk_a, coords_a, i..i + 1)
+            .map_err(Into::into)?;
+        metric
+            .check(&chunk_b, coords_b, i..i + 1)
+            .map_err(Into::into)?;
         Ok(Some(metric.segment::<Z>(at_a(i), at_b(i))))
     })
 }
@@ -238,7 +252,7 @@ fn against_one_with<
     let one = out_of_bounds_outcome::<CHECK_BOUNDS, _>(one, 0..1, bounds, on_out_of_bounds)
         .unwrap_or_else(|| {
             metric
-                .check(&one_chunk, one, 0)
+                .check(&one_chunk, one, 0..1)
                 .map(|()| Some(one_position))
                 .map_err(Into::into)
         });
@@ -272,7 +286,7 @@ fn against_one_with<
             if let Some(instead) = outcome {
                 return instead;
             }
-            metric.check(&chunk, coords, i).map_err(Into::into)?;
+            metric.check(&chunk, coords, i..i + 1).map_err(Into::into)?;
             Ok(Some(metric.segment::<Z>(one, position(i))))
         },
     )

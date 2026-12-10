@@ -26,6 +26,12 @@ pub(crate) fn has_nan<const Z: bool>([x, y, z]: [f64; 3]) -> bool {
     x.is_nan() || y.is_nan() || (Z && z.is_nan())
 }
 
+/// Whether the `x` and `y` of `position` are finite, and its `z` if `Z=true`.
+#[inline(always)]
+pub fn is_finite<const Z: bool>([x, y, z]: [f64; 3]) -> bool {
+    x.is_finite() && y.is_finite() && (!Z || z.is_finite())
+}
+
 /// Copies the coordinates into new buffers, reversing each of `ranges`.
 /// `ranges` is iterated once per axis.
 pub(crate) fn with_ranges_reversed(
