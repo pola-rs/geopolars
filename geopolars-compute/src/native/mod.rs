@@ -8,7 +8,7 @@ mod bounds;
 mod centroid;
 mod coordinate_selection;
 mod count_coordinates;
-pub mod distance;
+mod distance;
 mod fix_out_of_bounds;
 mod has_repeats_in_succession;
 mod hausdorff_line;
