@@ -48,7 +48,7 @@ serde = { workspace = true, features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 # WKB encoding and decoding, through geo-traits.
 # Keep on the version geoarrow-array pins.
-wkb = "0.9.2"
+wkb = "0.9.3"
 # WKT encoding and decoding, through geo-traits.
 # Keep on the version geoarrow-array pins.
 wkt = { version = "0.15.0", default-features = false }
