@@ -8,6 +8,9 @@
 //!
 //! An empty row, or a row of one coordinate, never goes to GEOS,
 //! as its hull is known in advance.
+//! Empty parts are skipped, as they add nothing to a hull.
+//! That includes the empty points of a multipoint,
+//! so the cases below are only about the coordinates of a line or ring.
 //!
 //! This trick almost always gives the same hull as GEOS on the geometry itself,
 //! but there are some edge cases:
@@ -49,6 +52,7 @@ use geopolars_views::{
 use geos::{CoordSeq, Geom, Geometry, GeometryTypes};
 
 use super::{axes, coords_pass_early_check, GeosGeometries, GeosRow, GeosRows};
+use crate::early_coord_check::is_geoarrow_empty_point;
 use crate::{
     row_or_null, EarlyCoordCheck, GeoComputeResult, GeometryOrientation, NewHoles,
     NewRingOrientation, OnRowError,
@@ -79,6 +83,7 @@ pub fn line_string_convex_hulls(
 }
 
 /// Like [`line_string_convex_hulls`], with one hull around all the points.
+/// Empty points are parts, so they are skipped.
 pub fn multi_point_convex_hulls(
     array: &MultiPointArray,
     on_row_error: OnRowError,
@@ -86,6 +91,7 @@ pub fn multi_point_convex_hulls(
     new_holes: NewHoles,
     early_coord_check: EarlyCoordCheck,
 ) -> GeoComputeResult<PolygonArray> {
+    let (x, y, _, _) = axes(&array.coords);
     hulls(
         &array.rows,
         &array.coords,
@@ -93,8 +99,29 @@ pub fn multi_point_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
-        std::iter::once,
+        |points| non_empty_runs(x, y, points),
     )
+}
+
+/// The runs of `points` that hold no empty point.
+/// A row without empty points is one run, so it is still hulled in place.
+fn non_empty_runs<'a>(
+    x: &'a [f64],
+    y: &'a [f64],
+    points: Range<usize>,
+) -> impl Iterator<Item = Range<usize>> + 'a {
+    let (mut start, end) = (points.start, points.end);
+    let is_empty = move |i: usize| is_geoarrow_empty_point(x[i], y[i]);
+    std::iter::from_fn(move || {
+        while start < end && is_empty(start) {
+            start += 1;
+        }
+        let run_start = start;
+        while start < end && !is_empty(start) {
+            start += 1;
+        }
+        (run_start < start).then_some(run_start..start)
+    })
 }
 
 /// Like [`line_string_convex_hulls`], with one hull of all the parts as a whole.

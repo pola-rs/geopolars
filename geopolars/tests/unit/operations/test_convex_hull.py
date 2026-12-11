@@ -265,11 +265,31 @@ def test_a_multipolygon_hull_carries_the_crs() -> None:
 _HALF_NAN = _line((0, 0), (4, 0), (2, float("nan")), (4, 4), (0, 4))
 
 
-_WITH_AN_EMPTY_POINT = _line((0, 0), (4, 0), (float("nan"), float("nan")), (0, 4))
+_EMPTY = (float("nan"), float("nan"))
+_WITH_AN_EMPTY_POINT = _line((0, 0), (4, 0), _EMPTY, (0, 4))
+
+
+@pytest.mark.parametrize("early_coord_check", ["finite_and_empty", "finite", "off"])
+def test_empty_points_of_a_multipoint_are_skipped(early_coord_check: str) -> None:
+    df = _multipoints(
+        _line(_EMPTY, (0, 0), (4, 0), (4, 4), (0, 4)),
+        _line((0, 0), (4, 0), _EMPTY, _EMPTY, (4, 4), (0, 4), _EMPTY),
+        _line(_EMPTY, _EMPTY),
+        _line(_EMPTY, (1, 1), _EMPTY),
+    )
+
+    hulls = (
+        df.select(geo.convex_hull("polygon", early_coord_check=early_coord_check))
+        .to_series()
+        .ext.storage()
+        .to_list()
+    )
+
+    assert hulls == [[_HULL], [_HULL], [], None]
 
 
 def test_finite_leaves_an_empty_point_to_geos() -> None:
-    df = _multipoints(_WITH_AN_EMPTY_POINT)
+    df = _lines(_WITH_AN_EMPTY_POINT)
 
     out = df.select(geo.convex_hull("polygon", early_coord_check="finite"))
 
@@ -278,7 +298,7 @@ def test_finite_leaves_an_empty_point_to_geos() -> None:
 
 
 def test_finite_and_empty_refuses_an_empty_point() -> None:
-    df = _multipoints(_WITH_AN_EMPTY_POINT)
+    df = _lines(_WITH_AN_EMPTY_POINT)
 
     with pytest.raises(ComputeError, match="GEOS expects finite x and y"):
         df.select(geo.convex_hull("polygon", early_coord_check="finite_and_empty"))

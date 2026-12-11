@@ -55,6 +55,7 @@ def convex_hull(
     A multipoint, multilinestring or multipolygon gives a single polygon:
     the hull of the geometry as a whole, not one per part.
     Only the exterior of a polygon counts, so its holes are ignored.
+    Empty parts, such as the empty points of a multipoint, are skipped.
     An XY or XYM geometry gives a `PolygonXY`, an XYZ or XYZM one a `PolygonXYZ`:
 
     =======================  ============
