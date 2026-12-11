@@ -149,7 +149,7 @@ in `per_row.rs`, which `pairwise` in `native/distance.rs` uses).
 NaN usually propagates by itself, so an empty point often gives the right result without any check.
 If it does not, build a bitmap of the empties in a separate branchless pass, and use it to fix up
 the output afterwards (e.g. by masking them out of the validity). `bitmap_from_fn` in
-`native/coordinate_selection.rs` packs such a pass 64 bits at a time, so it compiles to SIMD too.
+`utils.rs` packs such a pass 64 bits at a time, so it compiles to SIMD too.
 
 This only pays off if the rest of the loop is branch-free. If the work per row branches anyway (e.g.
 looping over the parts of a nested geometry), keep the check for nulls and empties in the loop
