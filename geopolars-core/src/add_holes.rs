@@ -30,7 +30,11 @@ pub fn add_holes(
     if let Some(orientation) = new_ring_orientation.orientation() {
         holes = orient_lines(holes, orientation);
     }
-    let validity = rows_validity(&polygons.rows, holes.rows(), null_parts);
+    let validity = rows_validity(
+        polygons.rows.validity(),
+        holes.rows().validity(),
+        null_parts,
+    );
     let added = holes_added_to_polygons(
         &polygons,
         holes,
