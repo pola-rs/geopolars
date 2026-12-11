@@ -1,9 +1,9 @@
-use geopolars_compute::inner_nulls::MaskedParts;
 use geopolars_compute::native::{
-    multi_line_strings_with_added_parts, multi_points_with_added_parts,
-    multi_polygons_with_added_parts, WithoutEmptyParts,
+    line_strings_with_added_parts, multi_line_strings_with_added_parts,
+    multi_points_with_added_parts, multi_polygons_with_added_parts, points_with_added_parts,
+    polygons_with_added_parts,
 };
-use geopolars_compute::NullParts;
+use geopolars_compute::{EmptyParts, NullParts};
 use geopolars_views::{
     downcast, Coords, GeometryArray, Kind, LineStringArray, MultiLineStringArray, MultiPointArray,
     MultiPolygonArray, PointArray, PolygonArray,
@@ -11,17 +11,7 @@ use geopolars_views::{
 use polars_arrow::array::Array;
 use polars_core::prelude::PolarsResult;
 
-use crate::parts::{
-    lines_per_row, one_line_per_row, one_point_per_row, one_polygon_per_row, points_per_row,
-    polygons_per_row, rows_validity,
-};
-
-/// `empty_parts` of the Python `add_parts`.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub enum EmptyParts {
-    Keep,
-    Drop,
-}
+use crate::parts::{lines_per_row, points_per_row, polygons_per_row};
 
 /// Adds `parts` to every geometry in `base_geometry`, one chunk of a `kind` column's storage.
 /// Implements the Python `add_parts`.
@@ -35,58 +25,45 @@ pub fn add_parts(
     empty_parts: EmptyParts,
 ) -> PolarsResult<GeometryArray> {
     let rows = |what| downcast(base_geometry, what);
-    let drop = empty_parts == EmptyParts::Drop;
     Ok(match kind {
         Kind::Point | Kind::MultiPoint => {
-            let base = match kind {
-                Kind::Point => without_empty_parts_if(
-                    drop,
-                    MaskedParts::from(one_point_per_row(PointArray::new(Coords::new(
-                        base_geometry,
-                    )?))),
-                ),
-                _ => MultiPointArray::new(rows("a list of coordinates")?)?.into(),
-            };
             let parts = points_per_row(parts, listed, null_parts)?;
-            let parts = without_empty_parts_if(drop, parts);
-            let validity = rows_validity(base.rows(), parts.rows(), null_parts);
-            GeometryArray::MultiPoint(multi_points_with_added_parts(&base, &parts, validity))
+            GeometryArray::MultiPoint(match kind {
+                Kind::Point => {
+                    let points = PointArray::new(Coords::new(base_geometry)?);
+                    points_with_added_parts(points, parts, null_parts, empty_parts)
+                }
+                _ => {
+                    let base = MultiPointArray::new(rows("a list of coordinates")?)?;
+                    multi_points_with_added_parts(&base, parts, null_parts, empty_parts)
+                }
+            })
         }
         Kind::LineString | Kind::MultiLineString => {
-            let base = match kind {
+            let parts = lines_per_row(parts, listed, null_parts)?;
+            GeometryArray::MultiLineString(match kind {
                 Kind::LineString => {
                     let lines = LineStringArray::new(rows("a list of coordinates")?)?;
-                    without_empty_parts_if(drop, MaskedParts::from(one_line_per_row(lines)))
+                    line_strings_with_added_parts(lines, parts, null_parts, empty_parts)
                 }
-                _ => MultiLineStringArray::new(rows("a list of linestrings")?)?.into(),
-            };
-            let parts = lines_per_row(parts, listed, null_parts)?;
-            let parts = without_empty_parts_if(drop, parts);
-            let validity = rows_validity(base.rows(), parts.rows(), null_parts);
-            let added = multi_line_strings_with_added_parts(&base, &parts, validity);
-            GeometryArray::MultiLineString(added)
+                _ => {
+                    let base = MultiLineStringArray::new(rows("a list of linestrings")?)?;
+                    multi_line_strings_with_added_parts(&base, parts, null_parts, empty_parts)
+                }
+            })
         }
         Kind::Polygon | Kind::MultiPolygon => {
-            let base = match kind {
+            let parts = polygons_per_row(parts, listed, null_parts)?;
+            GeometryArray::MultiPolygon(match kind {
                 Kind::Polygon => {
                     let polygons = PolygonArray::new(rows("a list of rings")?)?;
-                    without_empty_parts_if(drop, MaskedParts::from(one_polygon_per_row(polygons)))
+                    polygons_with_added_parts(polygons, parts, null_parts, empty_parts)
                 }
-                _ => MultiPolygonArray::new(rows("a list of polygons")?)?.into(),
-            };
-            let parts = polygons_per_row(parts, listed, null_parts)?;
-            let parts = without_empty_parts_if(drop, parts);
-            let validity = rows_validity(base.rows(), parts.rows(), null_parts);
-            let added = multi_polygons_with_added_parts(&base, &parts, validity);
-            GeometryArray::MultiPolygon(added)
+                _ => {
+                    let base = MultiPolygonArray::new(rows("a list of polygons")?)?;
+                    multi_polygons_with_added_parts(&base, parts, null_parts, empty_parts)
+                }
+            })
         }
     })
-}
-
-fn without_empty_parts_if<T: WithoutEmptyParts>(drop: bool, parts: T) -> T {
-    if drop {
-        parts.without_empty_parts()
-    } else {
-        parts
-    }
 }

@@ -8,15 +8,15 @@ use geopolars_compute::inner_nulls::{
 use geopolars_compute::native::{
     close_open_rings, multi_polygons_have_only_rings, polygons_have_only_rings,
 };
+use geopolars_compute::utils::{
+    one_line_per_row, one_per_row, one_point_per_row, one_polygon_per_row,
+};
 use geopolars_compute::{with_const_flags, NullParts};
 use geopolars_views::{
-    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
-    PolygonArray, UncheckedStorage,
+    LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
+    UncheckedStorage,
 };
 use polars_arrow::array::Array;
-use polars_arrow::bitmap::Bitmap;
-use polars_arrow::compute::utils::combine_validities_and;
-use polars_arrow::offset::Offsets;
 use polars_core::prelude::PolarsResult;
 
 /// How to close an open ring: the flags of the Python `close_rings`.
@@ -72,12 +72,6 @@ pub(crate) fn validated_multi_polygons(
     )
 }
 
-fn one_per_row(len: usize, validity: Option<&Bitmap>) -> List {
-    let lengths = std::iter::repeat_n(1, len);
-    let offsets = Offsets::try_from_lengths(lengths).expect("one per row");
-    List::from_offsets(offsets.into(), validity.cloned())
-}
-
 pub(crate) fn one_ring_per_row(exteriors: LineStringArray) -> PolygonArray {
     PolygonArray::from_parts(
         one_per_row(exteriors.rows.len(), exteriors.rows.validity()),
@@ -95,39 +89,6 @@ pub(crate) fn one_ring_per_polygon(exteriors: MultiLineStringArray) -> MultiPoly
         exteriors.lines,
         exteriors.coords,
     )
-}
-
-pub(crate) fn one_point_per_row(points: PointArray) -> MultiPointArray {
-    MultiPointArray::from_parts(
-        one_per_row(points.coords.len(), points.coords.validity()),
-        points.coords.ignoring_validity().clone(),
-    )
-}
-
-pub(crate) fn one_line_per_row(lines: LineStringArray) -> MultiLineStringArray {
-    MultiLineStringArray::from_parts(
-        one_per_row(lines.rows.len(), lines.rows.validity()),
-        lines.rows.ignoring_validity().clone(),
-        lines.coords,
-    )
-}
-
-pub(crate) fn one_polygon_per_row(polygons: PolygonArray) -> MultiPolygonArray {
-    MultiPolygonArray::from_parts(
-        one_per_row(polygons.rows.len(), polygons.rows.validity()),
-        polygons.rows.ignoring_validity().clone(),
-        polygons.rings,
-        polygons.coords,
-    )
-}
-
-/// Combines the validity of `base` and `parts` into that of a result built out of them.
-/// A null row of `parts` only makes the result null with [NullParts::Null].
-pub(crate) fn rows_validity(base: &List, parts: &List, null_parts: NullParts) -> Option<Bitmap> {
-    match null_parts {
-        NullParts::Drop => base.validity().cloned(),
-        NullParts::Null => combine_validities_and(base.validity(), parts.validity()),
-    }
 }
 
 /// Reads a chunk of linestrings as multilinestrings.

@@ -5,8 +5,8 @@ use std::ops::Range;
 use std::{array, mem};
 
 use geopolars_views::{
-    List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray, ValidCoords,
-    ValidList,
+    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
+    PolygonArray, ValidCoords, ValidList,
 };
 use polars_arrow::array::PrimitiveArray;
 use polars_arrow::bitmap::{Bitmap, MutableBitmap};
@@ -18,6 +18,75 @@ pub(crate) fn offsets_of(lengths: impl Iterator<Item = usize>) -> OffsetsBuffer<
     Offsets::try_from_lengths(lengths)
         .unwrap_or_else(|_| unreachable!("no more items than the input"))
         .into()
+}
+
+#[inline(always)]
+fn word_from_fn(start: usize, bits: usize, is_set: &impl Fn(usize) -> bool) -> u64 {
+    (0..bits).fold(0u64, |word, j| word | (u64::from(is_set(start + j)) << j))
+}
+
+/// Builds a bitmap of `len` bits, setting bit `i` where `is_set(i)`.
+/// The bits are packed 64 at a time, which lets a branchless `is_set` compile to SIMD.
+///
+/// `may_be_set` has to hold wherever `is_set` does.
+#[inline(always)]
+pub(crate) fn bitmap_from_fn(
+    len: usize,
+    may_be_set: impl Fn(usize) -> bool,
+    is_set: impl Fn(usize) -> bool,
+) -> Bitmap {
+    let word_of = |start: usize, bits: usize| {
+        if word_from_fn(start, bits, &may_be_set) == 0 {
+            0
+        } else {
+            word_from_fn(start, bits, &is_set)
+        }
+    };
+    let mut bytes = Vec::with_capacity(len.div_ceil(64) * 8);
+    for start in (0..len - len % 64).step_by(64) {
+        bytes.extend_from_slice(&word_of(start, 64).to_le_bytes());
+    }
+    if !len.is_multiple_of(64) {
+        bytes.extend_from_slice(&word_of(len - len % 64, len % 64).to_le_bytes());
+    }
+    Bitmap::from_u8_vec(bytes, len)
+}
+
+pub fn one_per_row(len: usize, validity: Option<&Bitmap>) -> List {
+    List::from_offsets(offsets_of(std::iter::repeat_n(1, len)), validity.cloned())
+}
+
+pub fn one_point_per_row(points: PointArray) -> MultiPointArray {
+    MultiPointArray::from_parts(
+        one_per_row(points.coords.len(), points.coords.validity()),
+        points.coords.ignoring_validity().clone(),
+    )
+}
+
+pub fn one_line_per_row(lines: LineStringArray) -> MultiLineStringArray {
+    MultiLineStringArray::from_parts(
+        one_per_row(lines.rows.len(), lines.rows.validity()),
+        lines.rows.ignoring_validity().clone(),
+        lines.coords,
+    )
+}
+
+pub fn one_polygon_per_row(polygons: PolygonArray) -> MultiPolygonArray {
+    MultiPolygonArray::from_parts(
+        one_per_row(polygons.rows.len(), polygons.rows.validity()),
+        polygons.rows.ignoring_validity().clone(),
+        polygons.rings,
+        polygons.coords,
+    )
+}
+
+/// Combines the validity of `base` and `parts` into that of a result built out of them.
+/// A null row of `parts` only makes the result null with [NullParts::Null](crate::NullParts::Null).
+pub fn rows_validity(base: &List, parts: &List, null_parts: crate::NullParts) -> Option<Bitmap> {
+    match null_parts {
+        crate::NullParts::Drop => base.validity().cloned(),
+        crate::NullParts::Null => combine_validities_and(base.validity(), parts.validity()),
+    }
 }
 
 /// Whether the `x` or `y` of `position` is NaN, or its `z` if `Z=true`.

@@ -1,10 +1,11 @@
 use geopolars_compute::native::{close_open_lines, holes_added_to_polygons, orient_lines};
+use geopolars_compute::utils::rows_validity;
 use geopolars_compute::{EmptyPolygonExterior, NewRingOrientation, NullParts, OnRowError};
 use geopolars_views::{downcast, GeometryArray, PolygonArray};
 use polars_arrow::array::Array;
 use polars_core::prelude::PolarsResult;
 
-use crate::parts::{lines_per_row, rows_validity, CloseRings};
+use crate::parts::{lines_per_row, CloseRings};
 use crate::IntoPolarsResult;
 
 /// Implements the Python `add_holes`.

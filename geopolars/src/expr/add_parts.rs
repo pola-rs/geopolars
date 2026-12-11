@@ -1,8 +1,7 @@
 //! Adding parts to geometries, from another column.
 //! Implements the Python `add_parts`.
 
-use geopolars_compute::NullParts;
-use geopolars_core::EmptyParts;
+use geopolars_compute::{EmptyParts, NullParts};
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;

@@ -11,6 +11,7 @@
 mod const_generic_dispatch;
 
 mod early_coord_check;
+mod empty_parts;
 mod empty_polygon_exterior;
 mod error;
 #[cfg(feature = "native")]
@@ -42,6 +43,7 @@ mod short_lines;
 pub mod utils;
 
 pub use early_coord_check::EarlyCoordCheck;
+pub use empty_parts::EmptyParts;
 pub use empty_polygon_exterior::EmptyPolygonExterior;
 #[cfg(any(feature = "native", feature = "geos", feature = "rsgeo"))]
 use error::row_or_null;

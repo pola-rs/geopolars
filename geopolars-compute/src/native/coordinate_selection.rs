@@ -9,6 +9,8 @@
 use geopolars_views::ValidCoords;
 use polars_arrow::bitmap::Bitmap;
 
+use crate::utils::bitmap_from_fn;
+
 /// Where `x` and `y` may lie, as `[xmin, ymin, xmax, ymax]`, ends included.
 pub type Bounds = [f64; 4];
 
@@ -87,40 +89,6 @@ pub(crate) fn first_outside(bounds: &Bounds, x: &[f64], y: &[f64]) -> Option<(f6
         .zip(y)
         .map(|(&x, &y)| (x, y))
         .find(|&(x, y)| is_outside(bounds, x, y))
-}
-
-/// Packs `bits` bits into a word.
-/// Bit `j` is set where `is_set(start + j)`.
-#[inline(always)]
-fn word_from_fn(start: usize, bits: usize, is_set: &impl Fn(usize) -> bool) -> u64 {
-    (0..bits).fold(0u64, |word, j| word | (u64::from(is_set(start + j)) << j))
-}
-
-/// A bitmap of `len` bits, with bit `i` set where `is_set(i)`.
-/// The bits are packed 64 at a time, which lets a branchless `is_set` compile to SIMD.
-/// `may_be_set` has to hold wherever `is_set` does.
-/// It is tested first, and `is_set` only for the 64 bits around one where it holds.
-#[inline(always)]
-fn bitmap_from_fn(
-    len: usize,
-    may_be_set: impl Fn(usize) -> bool,
-    is_set: impl Fn(usize) -> bool,
-) -> Bitmap {
-    let word_of = |start: usize, bits: usize| {
-        if word_from_fn(start, bits, &may_be_set) == 0 {
-            0
-        } else {
-            word_from_fn(start, bits, &is_set)
-        }
-    };
-    let mut bytes = Vec::with_capacity(len.div_ceil(64) * 8);
-    for start in (0..len - len % 64).step_by(64) {
-        bytes.extend_from_slice(&word_of(start, 64).to_le_bytes());
-    }
-    if !len.is_multiple_of(64) {
-        bytes.extend_from_slice(&word_of(len - len % 64, len % 64).to_le_bytes());
-    }
-    Bitmap::from_u8_vec(bytes, len)
 }
 
 /// Marks the selected coordinates as [selected_coords] does, with each check as a const flag.

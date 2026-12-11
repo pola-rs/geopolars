@@ -30,8 +30,9 @@ mod sort_parts;
 
 pub use add_holes::{holes_added_to_polygons, polygons_with_added_holes};
 pub use add_parts::{
-    multi_line_strings_with_added_parts, multi_points_with_added_parts,
-    multi_polygons_with_added_parts, WithoutEmptyParts,
+    line_strings_with_added_parts, multi_line_strings_with_added_parts,
+    multi_points_with_added_parts, multi_polygons_with_added_parts, points_with_added_parts,
+    polygons_with_added_parts,
 };
 pub use affine::{
     affine_line_strings, affine_multi_line_strings, affine_multi_points, affine_multi_polygons,

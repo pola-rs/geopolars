@@ -2,23 +2,23 @@
 //! Implements the Python `add_parts`.
 
 use geopolars_views::{
-    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
+    LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
+    PolygonArray,
 };
-use polars_arrow::array::BooleanArray;
 use polars_arrow::bitmap::Bitmap;
-use polars_arrow::compute::utils::combine_validities_and;
+use polars_arrow::compute::utils::combine_validities_and_not;
 
-use super::coordinate_selection::{which_are_not_selected, CoordinateSelection, NonFinite};
-use super::is_empty::{line_strings_are_empty, polygons_are_empty};
+use super::coordinate_selection::{selected_coords, CoordinateSelection, NonFinite};
+use super::is_empty::without_vertices;
 use crate::inner_nulls::MaskedParts;
-use crate::utils::{concatenate_parts_onto_geometry, Built};
-
-fn keep_without_empty(keep: Option<Bitmap>, is_empty: BooleanArray) -> Option<Bitmap> {
-    combine_validities_and(keep.as_ref(), Some(&!is_empty.values()))
-}
+use crate::utils::{
+    concatenate_parts_onto_geometry, one_line_per_row, one_point_per_row, one_polygon_per_row,
+    rows_validity, Built, Nested,
+};
+use crate::{EmptyParts, NullParts};
 
 /// Unsets the empty parts in the mask of a [MaskedParts].
-pub trait WithoutEmptyParts {
+trait WithoutEmptyParts {
     fn without_empty_parts(self) -> Self;
 }
 
@@ -35,8 +35,8 @@ const EMPTY_POINTS: CoordinateSelection = CoordinateSelection {
 impl WithoutEmptyParts for MaskedParts<MultiPointArray> {
     /// The empty points have every axis NaN.
     fn without_empty_parts(self) -> Self {
-        let not_empty = which_are_not_selected(&self.view.coords, &EMPTY_POINTS);
-        let keep = combine_validities_and(self.keep.as_ref(), not_empty.as_ref());
+        let empty = selected_coords(&self.view.coords, &EMPTY_POINTS);
+        let keep = combine_validities_and_not(self.keep.as_ref(), empty.as_ref());
         Self { keep, ..self }
     }
 }
@@ -44,12 +44,9 @@ impl WithoutEmptyParts for MaskedParts<MultiPointArray> {
 impl WithoutEmptyParts for MaskedParts<MultiLineStringArray> {
     /// The empty linestrings have no vertices.
     fn without_empty_parts(self) -> Self {
-        let lines = LineStringArray::from_parts(
-            List::from_offsets(self.view.lines.offsets().clone(), None),
-            self.view.coords.clone(),
-        );
-        let empty = line_strings_are_empty::<false>(&lines.into());
-        let keep = keep_without_empty(self.keep, empty);
+        let lines = &self.view.lines;
+        let empty = without_vertices(lines.len(), |j| lines.range(j));
+        let keep = combine_validities_and_not(self.keep.as_ref(), Some(&empty));
         Self { keep, ..self }
     }
 }
@@ -57,73 +54,174 @@ impl WithoutEmptyParts for MaskedParts<MultiLineStringArray> {
 impl WithoutEmptyParts for MaskedParts<MultiPolygonArray> {
     /// The empty polygons have no vertices.
     fn without_empty_parts(self) -> Self {
-        let polygons = PolygonArray::from_parts(
-            List::from_offsets(self.view.polygons.offsets().clone(), None),
-            self.view.rings.clone(),
-            self.view.coords.clone(),
-        );
-        let empty = polygons_are_empty::<false>(&polygons.into());
-        let keep = keep_without_empty(self.keep, empty);
+        let (polygons, rings) = (&self.view.polygons, &self.view.rings);
+        let empty = without_vertices(polygons.len(), |j| rings.span(polygons.range(j)));
+        let keep = combine_validities_and_not(self.keep.as_ref(), Some(&empty));
         Self { keep, ..self }
     }
 }
 
+fn without_empty_parts_if<T: WithoutEmptyParts>(empty_parts: EmptyParts, parts: T) -> T {
+    match empty_parts {
+        EmptyParts::Keep => parts,
+        EmptyParts::Drop => parts.without_empty_parts(),
+    }
+}
+
+/// [multi_line_strings_with_added_parts], for points.
+pub fn points_with_added_parts(
+    base_geometry: PointArray,
+    parts_added: MaskedParts<MultiPointArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
+) -> MultiPointArray {
+    let base = without_empty_parts_if(
+        empty_parts,
+        MaskedParts::from(one_point_per_row(base_geometry)),
+    );
+    points_added(
+        &base.view,
+        base.keep.as_ref(),
+        parts_added,
+        null_parts,
+        empty_parts,
+    )
+}
+
 /// [multi_line_strings_with_added_parts], for multipoints.
 pub fn multi_points_with_added_parts(
-    base_geometry: &MaskedParts<MultiPointArray>,
-    parts_added: &MaskedParts<MultiPointArray>,
-    output_validity: Option<Bitmap>,
+    base_geometry: &MultiPointArray,
+    parts_added: MaskedParts<MultiPointArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
 ) -> MultiPointArray {
+    points_added(base_geometry, None, parts_added, null_parts, empty_parts)
+}
+
+fn points_added(
+    base: &MultiPointArray,
+    base_keep: Option<&Bitmap>,
+    parts_added: MaskedParts<MultiPointArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
+) -> MultiPointArray {
+    let parts = without_empty_parts_if(empty_parts, parts_added);
+    let validity = rows_validity(&base.rows, parts.rows(), null_parts);
     let Built { rows, coords, .. } = concatenate_parts_onto_geometry(
-        (&base_geometry.view).into(),
-        base_geometry.keep.as_ref(),
-        Some((&parts_added.view).into()),
-        parts_added.keep.as_ref(),
-        output_validity,
+        Nested::from(base),
+        base_keep,
+        Some((&parts.view).into()),
+        parts.keep.as_ref(),
+        validity,
     );
     MultiPointArray::from_parts(rows, coords)
 }
 
+/// [multi_line_strings_with_added_parts], for linestrings.
+pub fn line_strings_with_added_parts(
+    base_geometry: LineStringArray,
+    parts_added: MaskedParts<MultiLineStringArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
+) -> MultiLineStringArray {
+    let base = without_empty_parts_if(
+        empty_parts,
+        MaskedParts::from(one_line_per_row(base_geometry)),
+    );
+    lines_added(
+        &base.view,
+        base.keep.as_ref(),
+        parts_added,
+        null_parts,
+        empty_parts,
+    )
+}
+
 /// Appends the linestrings of `parts_added` to the multilinestring on the same row of `base_geometry`.
-/// Only the linestrings set in the masks of both are kept.
+/// Only the linestrings set in the mask of `parts_added` are added.
 ///
 /// `base_geometry` and `parts_added` must have the same length and dimension.
-/// `output_validity` must mark every null row of `base_geometry` as null.
 pub fn multi_line_strings_with_added_parts(
-    base_geometry: &MaskedParts<MultiLineStringArray>,
-    parts_added: &MaskedParts<MultiLineStringArray>,
-    output_validity: Option<Bitmap>,
+    base_geometry: &MultiLineStringArray,
+    parts_added: MaskedParts<MultiLineStringArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
 ) -> MultiLineStringArray {
+    lines_added(base_geometry, None, parts_added, null_parts, empty_parts)
+}
+
+fn lines_added(
+    base: &MultiLineStringArray,
+    base_keep: Option<&Bitmap>,
+    parts_added: MaskedParts<MultiLineStringArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
+) -> MultiLineStringArray {
+    let parts = without_empty_parts_if(empty_parts, parts_added);
+    let validity = rows_validity(&base.rows, parts.rows(), null_parts);
     let Built {
         rows,
         levels: [lines],
         coords,
     } = concatenate_parts_onto_geometry(
-        (&base_geometry.view).into(),
-        base_geometry.keep.as_ref(),
-        Some((&parts_added.view).into()),
-        parts_added.keep.as_ref(),
-        output_validity,
+        Nested::from(base),
+        base_keep,
+        Some((&parts.view).into()),
+        parts.keep.as_ref(),
+        validity,
     );
     MultiLineStringArray::from_parts(rows, lines, coords)
 }
 
+/// [multi_line_strings_with_added_parts], for polygons.
+pub fn polygons_with_added_parts(
+    base_geometry: PolygonArray,
+    parts_added: MaskedParts<MultiPolygonArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
+) -> MultiPolygonArray {
+    let base = without_empty_parts_if(
+        empty_parts,
+        MaskedParts::from(one_polygon_per_row(base_geometry)),
+    );
+    polygons_added(
+        &base.view,
+        base.keep.as_ref(),
+        parts_added,
+        null_parts,
+        empty_parts,
+    )
+}
+
 /// [multi_line_strings_with_added_parts], for multipolygons.
 pub fn multi_polygons_with_added_parts(
-    base_geometry: &MaskedParts<MultiPolygonArray>,
-    parts_added: &MaskedParts<MultiPolygonArray>,
-    output_validity: Option<Bitmap>,
+    base_geometry: &MultiPolygonArray,
+    parts_added: MaskedParts<MultiPolygonArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
 ) -> MultiPolygonArray {
+    polygons_added(base_geometry, None, parts_added, null_parts, empty_parts)
+}
+
+fn polygons_added(
+    base: &MultiPolygonArray,
+    base_keep: Option<&Bitmap>,
+    parts_added: MaskedParts<MultiPolygonArray>,
+    null_parts: NullParts,
+    empty_parts: EmptyParts,
+) -> MultiPolygonArray {
+    let parts = without_empty_parts_if(empty_parts, parts_added);
+    let validity = rows_validity(&base.rows, parts.rows(), null_parts);
     let Built {
         rows,
         levels: [polygons, rings],
         coords,
     } = concatenate_parts_onto_geometry(
-        (&base_geometry.view).into(),
-        base_geometry.keep.as_ref(),
-        Some((&parts_added.view).into()),
-        parts_added.keep.as_ref(),
-        output_validity,
+        Nested::from(base),
+        base_keep,
+        Some((&parts.view).into()),
+        parts.keep.as_ref(),
+        validity,
     );
     MultiPolygonArray::from_parts(rows, polygons, rings, coords)
 }
