@@ -1,14 +1,16 @@
 //! Helpers shared by kernels.
 //! See "Helpers" in docs/source/geo/development/kernel-implementation-guide.md.
 
+use std::array;
 use std::ops::Range;
-use std::{array, mem};
 
 use geopolars_views::{
     LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
     PolygonArray, ValidCoords, ValidList,
 };
 use polars_arrow::array::PrimitiveArray;
+
+use crate::inner_nulls::MaskedParts;
 use polars_arrow::bitmap::{Bitmap, MutableBitmap};
 use polars_arrow::compute::utils::{combine_validities_and, combine_validities_and3};
 use polars_arrow::offset::{Offsets, OffsetsBuffer};
@@ -56,13 +58,6 @@ pub fn one_per_row(len: usize, validity: Option<&Bitmap>) -> List {
     List::from_offsets(offsets_of(std::iter::repeat_n(1, len)), validity.cloned())
 }
 
-pub fn one_point_per_row(points: PointArray) -> MultiPointArray {
-    MultiPointArray::from_parts(
-        one_per_row(points.coords.len(), points.coords.validity()),
-        points.coords.ignoring_validity().clone(),
-    )
-}
-
 pub fn one_line_per_row(lines: LineStringArray) -> MultiLineStringArray {
     MultiLineStringArray::from_parts(
         one_per_row(lines.rows.len(), lines.rows.validity()),
@@ -82,10 +77,15 @@ pub fn one_polygon_per_row(polygons: PolygonArray) -> MultiPolygonArray {
 
 /// Combines the validity of `base` and `parts` into that of a result built out of them.
 /// A null row of `parts` only makes the result null with [NullParts::Null](crate::NullParts::Null).
-pub fn rows_validity(base: &List, parts: &List, null_parts: crate::NullParts) -> Option<Bitmap> {
+/// Each takes the validity of its rows.
+pub fn rows_validity(
+    base: Option<&Bitmap>,
+    parts: Option<&Bitmap>,
+    null_parts: crate::NullParts,
+) -> Option<Bitmap> {
     match null_parts {
-        crate::NullParts::Drop => base.validity().cloned(),
-        crate::NullParts::Null => combine_validities_and(base.validity(), parts.validity()),
+        crate::NullParts::Drop => base.cloned(),
+        crate::NullParts::Null => combine_validities_and(base, parts),
     }
 }
 
@@ -246,15 +246,46 @@ const NO_OVERFLOW: &str = "no more items than the input";
 /// A geometry array as its rows, the `N` list levels below them (outermost first),
 /// and its coordinates.
 pub(crate) struct Nested<'a, const N: usize> {
-    rows: &'a List,
-    levels: [&'a ValidList; N],
-    coords: &'a ValidCoords,
+    /// `None` if row `i` is coordinate `i`, as for points.
+    rows: Option<&'a List>,
+    pub(crate) validity: Option<&'a Bitmap>,
+    pub(crate) levels: [&'a ValidList; N],
+    pub(crate) coords: &'a ValidCoords,
+}
+
+impl<const N: usize> Nested<'_, N> {
+    #[inline(always)]
+    fn len(&self) -> usize {
+        self.rows.map_or(self.coords.len(), List::len)
+    }
+
+    #[inline(always)]
+    fn items(&self, i: usize) -> Range<usize> {
+        self.rows.map_or(i..i + 1, |rows| rows.range(i))
+    }
+
+    #[inline(always)]
+    fn is_valid(&self, i: usize) -> bool {
+        self.validity.is_none_or(|validity| validity.get_bit(i))
+    }
+}
+
+impl<'a> From<&'a PointArray> for Nested<'a, 0> {
+    fn from(array: &'a PointArray) -> Self {
+        Nested {
+            rows: None,
+            validity: array.coords.validity(),
+            levels: [],
+            coords: array.coords.ignoring_validity(),
+        }
+    }
 }
 
 impl<'a> From<&'a MultiPointArray> for Nested<'a, 0> {
     fn from(array: &'a MultiPointArray) -> Self {
         Nested {
-            rows: &array.rows,
+            rows: Some(&array.rows),
+            validity: array.rows.validity(),
             levels: [],
             coords: &array.coords,
         }
@@ -264,7 +295,8 @@ impl<'a> From<&'a MultiPointArray> for Nested<'a, 0> {
 impl<'a> From<&'a MultiLineStringArray> for Nested<'a, 1> {
     fn from(array: &'a MultiLineStringArray) -> Self {
         Nested {
-            rows: &array.rows,
+            rows: Some(&array.rows),
+            validity: array.rows.validity(),
             levels: [&array.lines],
             coords: &array.coords,
         }
@@ -274,7 +306,8 @@ impl<'a> From<&'a MultiLineStringArray> for Nested<'a, 1> {
 impl<'a> From<&'a PolygonArray> for Nested<'a, 1> {
     fn from(array: &'a PolygonArray) -> Self {
         Nested {
-            rows: &array.rows,
+            rows: Some(&array.rows),
+            validity: array.rows.validity(),
             levels: [&array.rings],
             coords: &array.coords,
         }
@@ -284,10 +317,20 @@ impl<'a> From<&'a PolygonArray> for Nested<'a, 1> {
 impl<'a> From<&'a MultiPolygonArray> for Nested<'a, 2> {
     fn from(array: &'a MultiPolygonArray) -> Self {
         Nested {
-            rows: &array.rows,
+            rows: Some(&array.rows),
+            validity: array.rows.validity(),
             levels: [&array.polygons, &array.rings],
             coords: &array.coords,
         }
+    }
+}
+
+impl<T> MaskedParts<T> {
+    pub(crate) fn nested<'a, const N: usize>(&'a self) -> (Nested<'a, N>, Option<&'a Bitmap>)
+    where
+        &'a T: Into<Nested<'a, N>>,
+    {
+        ((&self.view).into(), self.keep.as_ref())
     }
 }
 
@@ -301,23 +344,20 @@ pub(crate) struct Built<const N: usize> {
 /// Performs a per-row concatenation of parts
 /// (the rings of a polygon, or the linestrings of a multilinestring)
 /// onto a base geometry.
-/// Only the parts set in `base_keep` and `parts_keep` are kept,
-/// so without `parts_added` this only filters `base_geometry`.
+/// Every part of `base_geometry` is kept, and only those set in the mask of `parts_added`.
 ///
 /// `base_geometry` and `parts_added` must have the same length and dimension.
 /// `output_validity` must mark every null row of `base_geometry` as null.
 pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
     base_geometry: Nested<N>,
-    base_keep: Option<&Bitmap>,
-    parts_added: Option<Nested<N>>,
-    parts_keep: Option<&Bitmap>,
+    parts_added: Option<(Nested<N>, Option<&Bitmap>)>,
     output_validity: Option<Bitmap>,
 ) -> Built<N> {
-    let base_keep = base_keep.filter(|keep| keep.unset_bits() > 0);
-    let parts_keep = parts_keep.filter(|keep| keep.unset_bits() > 0);
-    let len = base_geometry.rows.len();
+    let (parts_added, parts_keep) = parts_added.unzip();
+    let parts_keep = parts_keep.flatten().filter(|keep| keep.unset_bits() > 0);
+    let len = base_geometry.len();
     if let Some(added) = &parts_added {
-        assert_eq!(added.rows.len(), len, "the arrays differ in length");
+        assert_eq!(added.len(), len, "the arrays differ in length");
         assert_eq!(
             added.coords.dim(),
             base_geometry.coords.dim(),
@@ -325,10 +365,9 @@ pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
         );
     }
     with_const_flags!(
-        FILTER_BASE = base_keep.is_some(), FILTER_PARTS = parts_keep.is_some();
-        concatenate_parts_onto_geometry_internal::<N, FILTER_BASE, FILTER_PARTS>(
+        FILTER_PARTS = parts_keep.is_some();
+        concatenate_parts_onto_geometry_internal::<N, FILTER_PARTS>(
             base_geometry,
-            base_keep,
             parts_added,
             parts_keep,
             output_validity,
@@ -336,21 +375,15 @@ pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
     )
 }
 
-/// Only filters by `base_keep` if `FILTER_BASE=true`, and by `parts_keep` if `FILTER_PARTS=true`.
-fn concatenate_parts_onto_geometry_internal<
-    const N: usize,
-    const FILTER_BASE: bool,
-    const FILTER_PARTS: bool,
->(
+/// Only filters by `parts_keep` if `FILTER_PARTS=true`.
+fn concatenate_parts_onto_geometry_internal<const N: usize, const FILTER_PARTS: bool>(
     base_geometry: Nested<N>,
-    base_keep: Option<&Bitmap>,
     parts_added: Option<Nested<N>>,
     parts_keep: Option<&Bitmap>,
     output_validity: Option<Bitmap>,
 ) -> Built<N> {
-    let len = base_geometry.rows.len();
+    let len = base_geometry.len();
     let no_mask = Bitmap::new();
-    let base_keep = base_keep.unwrap_or(&no_mask);
     let parts_keep = parts_keep.unwrap_or(&no_mask);
     let is_valid = |i: usize| {
         output_validity
@@ -369,7 +402,8 @@ fn concatenate_parts_onto_geometry_internal<
     let mut offsets = concatenate_parts_onto_geometry_offsets_with_capacity(|level| {
         base_geometry.levels[level].len() + added_items(level)
     });
-    let mut copies = Vec::with_capacity(len);
+    // One entry per row, and one more per later run of a row, which follows an unset item.
+    let mut copies = Vec::with_capacity(len + parts_keep.unset_bits());
     let mut coords_len = 0;
     for i in 0..len {
         // A null row's offsets point anywhere, so it takes nothing.
@@ -377,47 +411,17 @@ fn concatenate_parts_onto_geometry_internal<
             row_offsets.try_push(0).expect(NO_OVERFLOW);
             continue;
         }
-        let items = base_geometry.rows.range(i);
-        let mut item_count = 0;
-        let mut copy = CopiedVertices::default();
-        if !FILTER_BASE {
-            item_count = items.len();
-            copy.base = concatenate_parts_onto_geometry_copied_offsets(
+        let items = base_geometry.items(i);
+        let mut item_count = items.len();
+        let mut copy = CopiedVertices {
+            base: concatenate_parts_onto_geometry_copied_offsets(
                 &base_geometry.levels,
                 items,
                 &mut offsets,
-            );
-        }
-        // A single item, as every row of a single geometry has, needs no search for runs.
-        else if items.len() == 1 {
-            if base_keep.get_bit(items.start) {
-                item_count = 1;
-                copy.base = concatenate_parts_onto_geometry_copied_offsets(
-                    &base_geometry.levels,
-                    items,
-                    &mut offsets,
-                );
-            }
-        }
-        // As for the added items below, every run is a slice of its own.
-        // The last run shares its `CopiedVertices` with the first run of the added items.
-        // Untested, as nothing masks a base of more than one item per row yet.
-        // It is there for dropping parts of a multi base, such as its empty ones.
-        else {
-            for run in concatenate_parts_onto_geometry_kept_runs(base_keep, items) {
-                if item_count > 0 {
-                    coords_len += copy.base.len();
-                    copies.push(mem::take(&mut copy));
-                }
-                item_count += run.len();
-                copy.base = concatenate_parts_onto_geometry_copied_offsets(
-                    &base_geometry.levels,
-                    run,
-                    &mut offsets,
-                );
-            }
-        }
-        let added = parts_added.as_ref().filter(|added| added.rows.is_valid(i));
+            ),
+            added: 0..0,
+        };
+        let added = parts_added.as_ref().filter(|added| added.is_valid(i));
         let Some(added) = added else {
             row_offsets.try_push(item_count).expect(NO_OVERFLOW);
             coords_len += copy.base.len();
@@ -425,7 +429,7 @@ fn concatenate_parts_onto_geometry_internal<
             continue;
         };
         if !FILTER_PARTS {
-            let items = added.rows.range(i);
+            let items = added.items(i);
             item_count += items.len();
             copy.added =
                 concatenate_parts_onto_geometry_copied_offsets(&added.levels, items, &mut offsets);
@@ -439,7 +443,7 @@ fn concatenate_parts_onto_geometry_internal<
         // Every run is therefore a slice of its own.
         // The first run shares the base's `CopiedVertices`.
         // Every later run gets one of its own.
-        let mut runs = concatenate_parts_onto_geometry_kept_runs(parts_keep, added.rows.range(i));
+        let mut runs = concatenate_parts_onto_geometry_kept_runs(parts_keep, added.items(i));
         if let Some(run) = runs.next() {
             item_count += run.len();
             copy.added =

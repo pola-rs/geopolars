@@ -6,7 +6,7 @@ use polars_arrow::compute::utils::combine_validities_and;
 use polars_arrow::offset::Offsets;
 
 use crate::inner_nulls::MaskedParts;
-use crate::utils::{concatenate_parts_onto_geometry, offsets_of, Built, Nested};
+use crate::utils::{concatenate_parts_onto_geometry, offsets_of, Built};
 use crate::{EmptyPolygonExterior, GeoComputeError, GeoComputeResult, OnRowError};
 
 fn null_count(validity: &Option<Bitmap>) -> usize {
@@ -104,13 +104,12 @@ pub fn polygons_with_added_holes(
     holes: Option<&MaskedParts<MultiLineStringArray>>,
     output_validity: Option<Bitmap>,
 ) -> PolygonArray {
-    let keep = holes.and_then(|holes| holes.keep.as_ref());
-    let holes = holes.map(|holes| Nested::from(&holes.view));
+    let holes = holes.map(MaskedParts::nested);
     let Built {
         rows,
         levels: [rings],
         coords,
-    } = concatenate_parts_onto_geometry(polygons.into(), None, holes, keep, output_validity);
+    } = concatenate_parts_onto_geometry(polygons.into(), holes, output_validity);
     PolygonArray::from_parts(rows, rings, coords)
 }
 

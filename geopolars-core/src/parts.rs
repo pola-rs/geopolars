@@ -6,15 +6,12 @@ use geopolars_compute::inner_nulls::{
     propagate_inner_nulls_of_polygons, MaskedParts,
 };
 use geopolars_compute::native::{
-    close_open_rings, multi_polygons_have_only_rings, polygons_have_only_rings,
+    close_open_rings, multi_polygons_have_only_rings, polygons_have_only_rings, PointParts,
 };
-use geopolars_compute::utils::{
-    one_line_per_row, one_per_row, one_point_per_row, one_polygon_per_row,
-};
+use geopolars_compute::utils::{one_line_per_row, one_per_row, one_polygon_per_row};
 use geopolars_compute::{with_const_flags, NullParts};
 use geopolars_views::{
-    LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray,
-    UncheckedStorage,
+    LineStringArray, MultiLineStringArray, MultiPolygonArray, PolygonArray, UncheckedStorage,
 };
 use polars_arrow::array::Array;
 use polars_core::prelude::PolarsResult;
@@ -113,12 +110,14 @@ pub(crate) fn points_per_row(
     chunk: &dyn Array,
     listed: bool,
     null_parts: NullParts,
-) -> PolarsResult<MaskedParts<MultiPointArray>> {
+) -> PolarsResult<PointParts> {
     let storage = UncheckedStorage::new(chunk)?;
     Ok(match (listed, null_parts) {
-        (false, _) => one_point_per_row(propagate_inner_nulls_of_points(storage)).into(),
-        (true, NullParts::Drop) => multi_points_with_null_parts_marked(storage),
-        (true, NullParts::Null) => propagate_inner_nulls_of_multi_points(storage).into(),
+        (false, _) => PointParts::One(propagate_inner_nulls_of_points(storage)),
+        (true, NullParts::Drop) => PointParts::Listed(multi_points_with_null_parts_marked(storage)),
+        (true, NullParts::Null) => {
+            PointParts::Listed(propagate_inner_nulls_of_multi_points(storage).into())
+        }
     })
 }
 

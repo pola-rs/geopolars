@@ -141,6 +141,17 @@ def test_nulls(null_parts: str, expected: list[object]) -> None:
     assert out.ext.storage().to_list() == expected
 
 
+@pytest.mark.parametrize("null_parts", ["null", "drop"])
+def test_a_polygon_with_a_null_inside_becomes_null(null_parts: str) -> None:
+    out = _added(
+        _polygons([_EXTERIOR, None], [[*_EXTERIOR[:3], None]], [_EXTERIOR]),
+        _lines(_HOLE, _HOLE, _HOLE),
+        null_parts=null_parts,
+    )
+
+    assert out.ext.storage().to_list() == [None, None, [_EXTERIOR, _HOLE]]
+
+
 @pytest.mark.parametrize(
     ("null_parts", "expected"), [("null", [None]), ("drop", [[_EXTERIOR]])]
 )

@@ -74,7 +74,11 @@ pub fn assembled_polygons(
     };
 
     let holes = lines_per_row(holes, listed, null_parts)?;
-    let validity = rows_validity(&exteriors.rows, holes.rows(), null_parts);
+    let validity = rows_validity(
+        exteriors.rows.validity(),
+        holes.rows().validity(),
+        null_parts,
+    );
     let polygons = polygons_with_added_holes(&exteriors, Some(&holes), validity);
     Ok(GeometryArray::Polygon(validated_polygons(polygons, close)))
 }

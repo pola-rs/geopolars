@@ -482,6 +482,35 @@ def test_a_null_part_is_dropped_or_nulls_the_result(
     assert out_nulled.ext.storage().to_list() == nulled
 
 
+@pytest.mark.parametrize(
+    ("geometry", "parts"),
+    [
+        (_points(_vertex(1.0, None), _A[0]), _points(_B[0], _B[0], name="parts")),  # type: ignore[arg-type]
+        (_multi_points([_A[0], None], _A), _points(_B[0], _B[0], name="parts")),  # type: ignore[list-item]
+        (_lines([_A[0], None], _A), _lines(_B, _B, name="parts")),  # type: ignore[list-item]
+        (_multi_lines([_A, None], [_A]), _lines(_B, _B, name="parts")),  # type: ignore[list-item]
+        (_polygons([_P[0], None], _P), _polygons(_Q, _Q, name="parts")),  # type: ignore[list-item]
+        (_multi_polygons([[[_A[0], None]]], [_P]), _polygons(_Q, _Q, name="parts")),  # type: ignore[list-item]
+    ],
+    ids=[
+        "a point with a null axis",
+        "a multipoint with a null point",
+        "a linestring with a null vertex",
+        "a multilinestring with a null linestring",
+        "a polygon with a null ring",
+        "a multipolygon with a null vertex",
+    ],
+)
+@pytest.mark.parametrize("null_parts", ["null", "drop"])
+def test_a_geometry_with_a_null_inside_becomes_null(
+    geometry: pl.Series, parts: pl.Series, null_parts: str
+) -> None:
+    out = _added(geometry, parts, null_parts=null_parts).ext.storage().to_list()
+
+    assert out[0] is None
+    assert out[1] is not None
+
+
 def test_null_parts_null_the_result_by_default() -> None:
     out = _added(_lines(_A, _A), _listed_lines([_B, None], [_B]))  # type: ignore[list-item]
 
@@ -518,11 +547,10 @@ def test_an_untyped_null_adds_nothing_or_nulls_the_result(
     ("geometry", "parts", "kept", "dropped"),
     [
         (
-            _multi_lines([[]]),
+            _multi_lines([_A]),
             _listed_lines([[], _B, []]),
-            [[[], [], _B, []]],
-            # The geometry's own empty part stays.
-            [[[], _B]],
+            [[_A, [], _B, []]],
+            [[_A, _B]],
         ),
         (
             _lines(_A, _A),
@@ -537,6 +565,12 @@ def test_an_untyped_null_adds_nothing_or_nulls_the_result(
             [[_A[0], _B[0]]],
         ),
         (
+            _points(_A[0], _A[0]),
+            _points(_EMPTY_POINT, _B[0], name="parts"),
+            [[_A[0], _EMPTY_POINT], [_A[0], _B[0]]],
+            [[_A[0]], [_A[0], _B[0]]],
+        ),
+        (
             _points(_A[0]),
             _listed_points([_vertex(math.nan, 1.0), _vertex(1.0, math.nan)]),
             [[_A[0], _vertex(math.nan, 1.0), _vertex(1.0, math.nan)]],
@@ -548,35 +582,14 @@ def test_an_untyped_null_adds_nothing_or_nulls_the_result(
             [[_P, [], _Q, [[]]]],
             [[_P, _Q]],
         ),
-        (
-            _points(_EMPTY_POINT),
-            _listed_points([_B[0]]),
-            [[_EMPTY_POINT, _B[0]]],
-            [[_B[0]]],
-        ),
-        (
-            _points(_A[0], _EMPTY_POINT, _C[0]),
-            _listed_points([_B[0]], [_B[1]], [_B[2]]),
-            [[_A[0], _B[0]], [_EMPTY_POINT, _B[1]], [_C[0], _B[2]]],
-            [[_A[0], _B[0]], [_B[1]], [_C[0], _B[2]]],
-        ),
-        (_points(_EMPTY_POINT), _listed_points([]), [[_EMPTY_POINT]], [[]]),
-        (_lines([]), _listed_lines([_B]), [[[], _B]], [[_B]]),
-        (_polygons([]), _listed_polygons([_Q]), [[[], _Q]], [[_Q]]),
-        (_polygons([[]]), _listed_polygons([_Q]), [[[[]], _Q]], [[_Q]]),
     ],
     ids=[
         "linestrings in a list",
         "a single linestring",
         "points in a list",
+        "a single point",
         "a point with only some axes nan is not empty",
         "polygons in a list",
-        "an empty point geometry",
-        "an empty point geometry between others",
-        "an empty point geometry without parts",
-        "an empty linestring geometry",
-        "an empty polygon geometry",
-        "a polygon geometry with an empty ring",
     ],
 )
 def test_empty_parts_are_kept_or_dropped(
@@ -587,6 +600,56 @@ def test_empty_parts_are_kept_or_dropped(
 ) -> None:
     _assert_storage_equal_with_nan(_added(geometry, parts), kept)
     _assert_storage_equal_with_nan(_added(geometry, parts, empty_parts="drop"), dropped)
+
+
+@pytest.mark.parametrize("empty_parts", ["keep", "drop"])
+@pytest.mark.parametrize(
+    ("geometry", "parts", "expected"),
+    [
+        (_points(_EMPTY_POINT), _listed_points([_B[0]]), [[_EMPTY_POINT, _B[0]]]),
+        (
+            _points(_A[0], _EMPTY_POINT, _C[0]),
+            _listed_points([_B[0]], [_B[1]], [_B[2]]),
+            [[_A[0], _B[0]], [_EMPTY_POINT, _B[1]], [_C[0], _B[2]]],
+        ),
+        (_points(_EMPTY_POINT), _listed_points([]), [[_EMPTY_POINT]]),
+        (_lines([]), _listed_lines([_B]), [[[], _B]]),
+        (_polygons([]), _listed_polygons([_Q]), [[[], _Q]]),
+        (_polygons([[]]), _listed_polygons([_Q]), [[[[]], _Q]]),
+        (
+            _multi_lines([_A, []], [], [[], []]),
+            _lines(_B, _B, _B, name="parts"),
+            [[_A, [], _B], [_B], [[], [], _B]],
+        ),
+        (
+            _multi_points([_EMPTY_POINT], []),
+            _points(_B[0], _B[0], name="parts"),
+            [[_EMPTY_POINT, _B[0]], [_B[0]]],
+        ),
+        (
+            _multi_polygons([[]], [], [[[]]]),
+            _polygons(_Q, _Q, _Q, name="parts"),
+            [[[], _Q], [_Q], [[[]], _Q]],
+        ),
+    ],
+    ids=[
+        "an empty point",
+        "an empty point between others",
+        "an empty point without parts",
+        "an empty linestring",
+        "an empty polygon",
+        "a polygon with only an empty ring",
+        "multilinestrings",
+        "multipoints",
+        "multipolygons",
+    ],
+)
+def test_the_geometry_keeps_every_part_it_has(
+    geometry: pl.Series, parts: pl.Series, expected: list[object], empty_parts: str
+) -> None:
+    out = _added(geometry, parts, empty_parts=empty_parts)
+
+    _assert_storage_equal_with_nan(out, expected)
 
 
 @pytest.mark.parametrize(

@@ -244,14 +244,26 @@ The default (`close=None`) acknowledges that open rings are invalid, and marks p
 
 This argument says what happens to (new) null parts in constructors
 and functions that add to a geometry like `add_parts`.
-
-TODO: this should only look at *new* parts, not at existing parts.
-A part with a null anywhere inside it, such as a null coordinate, counts as a null part too.
+This acts independently of :ref:`empty_parts <arg-empty_parts>`.
+Existing parts are not affected.
 
 - `null_parts="drop"` leaves out the null parts. The other parts of the row are still added.
 - `null_parts="null"` makes the resulting row null.
 
-.. TODO: maybe add an 'empty' option here too? not a priority
+.. _arg-empty_parts:
+
+`empty_parts: Literal["keep", "drop"] = "keep"`
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+This argument says what happens to (new) empty parts in constructors
+and functions that add to a geometry like `add_parts`.
+It is independent of `null_parts`.
+Existing parts are not affected.
+
+Empty parts are found as `Empty geometries <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#empty-geometries>`_ in the user guide.
+
+- `empty_parts="keep"` adds an empty part like any other.
+- `empty_parts="drop"` leaves out the empty parts.
 
 .. _arg-short_lines:
 

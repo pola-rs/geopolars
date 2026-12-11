@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Literal
+from typing import TYPE_CHECKING
 
 from polars.plugins import register_plugin_function
 
 from geopolars._dispatch import _to_expr, on_geometry
 from geopolars._docs import doc
-from geopolars._typing import NullParts
+from geopolars._typing import EmptyParts, NullParts
 from geopolars._utils import LIB, validate_one_of
 
 if TYPE_CHECKING:
@@ -16,8 +16,6 @@ if TYPE_CHECKING:
 
     from geopolars._typing import IntoExprColumn
     from geopolars.datatypes import GeoArrowType
-
-EmptyParts = Literal["keep", "drop"]
 
 
 def _add_parts(
@@ -46,9 +44,7 @@ def add_parts(
 ) -> pl.Expr:
     """Add the parts of `parts` to each geometry, after the parts it already has.
 
-    {validity_table_start}
-    {requires_no_nested_nulls}  {unexpected_results}
-    {validity_table_end}
+    {no_validity_required}
 
     The result is always a multi-geometry.
 
@@ -82,10 +78,9 @@ def add_parts(
 
     `"drop"` suits a list of parts aggregated from rows of which some are null.
 
-    A part is empty if `is_empty` with `check_nested=False` returns true for it.
-
-    An existing multi-geometry keeps every part it already has, empty ones included.
-    A single geometry, however, becomes the first part of the result, so `empty_parts` applies to it as well.
+    `empty_parts` is only applied to newly added parts.
+    The geometry they are appended onto is never checked.
+    See :ref:`empty_parts <arg-empty_parts>` on the Common arguments page for which part is empty.
 
     =============  ============================
     `empty_parts`  an empty part

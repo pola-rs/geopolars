@@ -22,6 +22,7 @@ if TYPE_CHECKING:
         AngleUnit,
         DistanceMethod,
         EarlyCoordCheck,
+        EmptyParts,
         EmptyPolygonExterior,
         IntoExprColumn,
         NewHoles,
@@ -466,7 +467,7 @@ class ExprGeoNameSpace:
         parts: IntoExprColumn,
         *,
         null_parts: NullParts = "null",
-        empty_parts: Literal["keep", "drop"] = "keep",
+        empty_parts: EmptyParts = "keep",
     ) -> pl.Expr:
         from geopolars.add_parts import add_parts
 
