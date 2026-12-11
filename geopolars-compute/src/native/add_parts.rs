@@ -5,11 +5,10 @@ use geopolars_views::{
     LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
     PolygonArray,
 };
-use polars_arrow::array::BooleanArray;
 use polars_arrow::bitmap::Bitmap;
-use polars_arrow::compute::utils::combine_validities_and;
+use polars_arrow::compute::utils::combine_validities_and_not;
 
-use super::coordinate_selection::{which_are_not_selected, CoordinateSelection, NonFinite};
+use super::coordinate_selection::{selected_coords, CoordinateSelection, NonFinite};
 use super::is_empty::{line_strings_are_empty, polygons_are_empty};
 use crate::inner_nulls::MaskedParts;
 use crate::utils::{
@@ -17,10 +16,6 @@ use crate::utils::{
     rows_validity, Built, Nested,
 };
 use crate::{EmptyParts, NullParts};
-
-fn keep_without_empty(keep: Option<Bitmap>, is_empty: BooleanArray) -> Option<Bitmap> {
-    combine_validities_and(keep.as_ref(), Some(&!is_empty.values()))
-}
 
 /// Unsets the empty parts in the mask of a [MaskedParts].
 trait WithoutEmptyParts {
@@ -40,8 +35,8 @@ const EMPTY_POINTS: CoordinateSelection = CoordinateSelection {
 impl WithoutEmptyParts for MaskedParts<MultiPointArray> {
     /// The empty points have every axis NaN.
     fn without_empty_parts(self) -> Self {
-        let not_empty = which_are_not_selected(&self.view.coords, &EMPTY_POINTS);
-        let keep = combine_validities_and(self.keep.as_ref(), not_empty.as_ref());
+        let empty = selected_coords(&self.view.coords, &EMPTY_POINTS);
+        let keep = combine_validities_and_not(self.keep.as_ref(), empty.as_ref());
         Self { keep, ..self }
     }
 }
@@ -54,7 +49,7 @@ impl WithoutEmptyParts for MaskedParts<MultiLineStringArray> {
             self.view.coords.clone(),
         );
         let empty = line_strings_are_empty::<false>(&lines.into());
-        let keep = keep_without_empty(self.keep, empty);
+        let keep = combine_validities_and_not(self.keep.as_ref(), Some(empty.values()));
         Self { keep, ..self }
     }
 }
@@ -68,7 +63,7 @@ impl WithoutEmptyParts for MaskedParts<MultiPolygonArray> {
             self.view.coords.clone(),
         );
         let empty = polygons_are_empty::<false>(&polygons.into());
-        let keep = keep_without_empty(self.keep, empty);
+        let keep = combine_validities_and_not(self.keep.as_ref(), Some(empty.values()));
         Self { keep, ..self }
     }
 }
