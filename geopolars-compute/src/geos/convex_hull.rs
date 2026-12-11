@@ -74,7 +74,7 @@ pub fn line_string_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
-        |vertices, ranges| ranges.push(vertices),
+        std::iter::once,
     )
 }
 
@@ -93,7 +93,7 @@ pub fn multi_point_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
-        |vertices, ranges| ranges.push(vertices),
+        std::iter::once,
     )
 }
 
@@ -112,7 +112,8 @@ pub fn multi_line_string_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
-        |parts, ranges| ranges.extend(parts.map(|j| array.lines.range(j))),
+        // The lines of a row sit back to back.
+        |parts| std::iter::once(array.lines.span(parts)),
     )
 }
 
@@ -131,10 +132,10 @@ pub fn polygon_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
-        |parts, ranges| {
-            if !parts.is_empty() {
-                ranges.push(array.rings.range(parts.start));
-            }
+        |parts| {
+            (!parts.is_empty())
+                .then(|| array.rings.range(parts.start))
+                .into_iter()
         },
     )
 }
@@ -155,33 +156,31 @@ pub fn multi_polygon_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
-        |parts, ranges| {
-            ranges.extend(
-                parts
-                    .map(|p| array.polygons.range(p))
-                    .filter(|rings| !rings.is_empty())
-                    .map(|rings| array.rings.range(rings.start)),
-            )
+        |parts| {
+            parts
+                .map(|p| array.polygons.range(p))
+                .filter(|rings| !rings.is_empty())
+                .map(|rings| array.rings.range(rings.start))
         },
     )
 }
 
-/// `coord_ranges` adds the ranges of `coords` to hull for the parts of a row.
-fn hulls(
+/// `coord_ranges` gives the ranges of `coords` to hull for the parts of a row.
+fn hulls<I: Iterator<Item = Range<usize>>>(
     rows: &List,
     coords: &ValidCoords,
     on_row_error: OnRowError,
     new_ring_orientation: NewRingOrientation,
     new_holes: NewHoles,
     early_coord_check: EarlyCoordCheck,
-    coord_ranges: impl Fn(Range<usize>, &mut Vec<Range<usize>>),
+    coord_ranges: impl Fn(Range<usize>) -> I,
 ) -> GeoComputeResult<PolygonArray> {
     let has_z = coords.dim().has_z();
     let hulls = with_const_flags!(
         Z = has_z,
         ALL_VALID = rows.is_all_valid(),
         EARLY_COORD_CHECK: EarlyCoordCheck = early_coord_check;
-        hulls_with::<Z, ALL_VALID, EARLY_COORD_CHECK>(
+        hulls_with::<Z, ALL_VALID, EARLY_COORD_CHECK, I>(
             rows,
             coords,
             on_row_error,
@@ -192,18 +191,22 @@ fn hulls(
 }
 
 /// Builds the convex hull of every row as a GEOS polygon, for [`hulls`].
-fn hulls_with<const Z: bool, const ALL_VALID: bool, const EARLY_COORD_CHECK: u8>(
+fn hulls_with<
+    const Z: bool,
+    const ALL_VALID: bool,
+    const EARLY_COORD_CHECK: u8,
+    I: Iterator<Item = Range<usize>>,
+>(
     rows: &List,
     coords: &ValidCoords,
     on_row_error: OnRowError,
-    coord_ranges: impl Fn(Range<usize>, &mut Vec<Range<usize>>),
+    coord_ranges: impl Fn(Range<usize>) -> I,
 ) -> GeoComputeResult<GeosGeometries> {
     let (in_x, in_y, in_z, _) = axes(coords);
     let in_z = in_z.unwrap_or_default();
 
-    // The coordinates of one row, gathered from its ranges, and reused across rows.
+    // The coordinates of a row that spans several ranges, gathered, and reused across rows.
     // GEOS drops m, so it isn't copied.
-    let mut ranges = Vec::new();
     let mut row_x = Vec::new();
     let mut row_y = Vec::new();
     let mut row_z = Vec::new();
@@ -220,32 +223,15 @@ fn hulls_with<const Z: bool, const ALL_VALID: bool, const EARLY_COORD_CHECK: u8>
         Ok(Some(hull))
     };
 
-    let mut hulls = GeosRows::with_capacity(rows.len());
-    for i in 0..rows.len() {
-        // A null row's offsets point anywhere, so it is not converted.
-        if !ALL_VALID && !rows.is_valid(i) {
-            hulls.push(GeosRow::Null);
-            continue;
-        }
-        ranges.clear();
-        coord_ranges(rows.range(i), &mut ranges);
-        row_x.clear();
-        row_y.clear();
-        row_z.clear();
-        for range in &ranges {
-            row_x.extend_from_slice(&in_x[range.clone()]);
-            row_y.extend_from_slice(&in_y[range.clone()]);
-            if Z {
-                row_z.extend_from_slice(&in_z[range.clone()]);
-            }
-        }
-        hulls.push(match row_x.len() {
+    // The hull of a row, from its coordinates.
+    let row_hull = |row_x: &[f64], row_y: &[f64], row_z: &[f64]| -> GeoComputeResult<_> {
+        Ok(match row_x.len() {
             // An empty row has an empty hull, without a trip to GEOS.
             0 => GeosRow::Empty,
             // A single coordinate encloses nothing, and GEOS can't build a linestring of it.
             // The Python `convex_hull` documents its null polygon, so it is not a failure.
             1 => GeosRow::Null,
-            _ => match row_or_null(hull(&row_x, &row_y, &row_z).map(Some), on_row_error)? {
+            _ => match row_or_null(hull(row_x, row_y, row_z).map(Some), on_row_error)? {
                 Some(Some(hull)) => GeosRow::Geometry {
                     geometry: hull,
                     maybe_wrong_orientation: false,
@@ -254,6 +240,37 @@ fn hulls_with<const Z: bool, const ALL_VALID: bool, const EARLY_COORD_CHECK: u8>
                 // A row that failed under `on_row_error="null"` is null as well.
                 _ => GeosRow::Null,
             },
+        })
+    };
+
+    let mut hulls = GeosRows::with_capacity(rows.len());
+    for i in 0..rows.len() {
+        // A null row's offsets point anywhere, so it is not converted.
+        if !ALL_VALID && !rows.is_valid(i) {
+            hulls.push(GeosRow::Null);
+            continue;
+        }
+        let mut ranges = coord_ranges(rows.range(i));
+        let first = ranges.next().unwrap_or(0..0);
+        hulls.push(match ranges.next() {
+            // One contiguous range is hulled in place. Without Z, `in_z` is empty.
+            None => {
+                let z = if Z { first.clone() } else { 0..0 };
+                row_hull(&in_x[first.clone()], &in_y[first], &in_z[z])?
+            }
+            Some(second) => {
+                row_x.clear();
+                row_y.clear();
+                row_z.clear();
+                for range in [first, second].into_iter().chain(ranges) {
+                    row_x.extend_from_slice(&in_x[range.clone()]);
+                    row_y.extend_from_slice(&in_y[range.clone()]);
+                    if Z {
+                        row_z.extend_from_slice(&in_z[range]);
+                    }
+                }
+                row_hull(&row_x, &row_y, &row_z)?
+            }
         });
     }
     Ok(GeosGeometries {

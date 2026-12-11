@@ -12,6 +12,7 @@ from geopolars.datatypes import (
     MultiLineStringXY,
     MultiPointXY,
     MultiPolygonXY,
+    MultiPolygonXYZ,
     PolygonXY,
     PolygonXYZ,
     PolygonXYZM,
@@ -219,6 +220,27 @@ def test_a_multipolygon_gets_one_hull_of_the_whole() -> None:
 
     assert out.schema["polygon"] == PolygonXY()
     assert _hulls(df) == [[_ring((0, 0), (0, 1), (4, 1), (4, 0))]]
+
+
+def test_empty_parts_of_a_multipolygon_are_skipped() -> None:
+    left = [_ring((0, 0), (1, 0), (1, 1), (0, 1))]
+    right = [_ring((3, 0), (4, 0), (4, 1), (3, 1))]
+
+    hulls = _hulls(_multipolygons([[], [_NOTCHED], []], [left, [], right]))
+
+    assert hulls == [[_HULL], [_ring((0, 0), (0, 1), (4, 1), (4, 0))]]
+
+
+def test_a_multipolygon_hull_keeps_z() -> None:
+    def ring(*xy: tuple[float, float]) -> list[dict[str, float]]:
+        return [{"x": x, "y": y, "z": 10.0 * x} for x, y in (*xy, xy[0])]
+
+    left = [ring((0, 0), (1, 0), (1, 1), (0, 1))]
+    right = [ring((3, 0), (4, 0), (4, 1), (3, 1))]
+    storage = pl.Series("polygon", [[left, right]], dtype=MultiPolygonXYZ._geo_storage)
+    df = pl.DataFrame(storage.ext.to(MultiPolygonXYZ()))
+
+    assert _hulls(df) == [[ring((0, 0), (0, 1), (4, 1), (4, 0))]]
 
 
 def test_a_null_or_empty_multipolygon() -> None:
