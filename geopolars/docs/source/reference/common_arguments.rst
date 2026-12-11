@@ -260,7 +260,7 @@ and functions that add to a geometry like `add_parts`.
 It is independent of `null_parts`.
 Existing parts are not affected.
 
-See the docs for what 'empty' entails. 
+Empty parts are found as `Empty geometries <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#empty-geometries>`_ in the user guide.
 
 - `empty_parts="keep"` adds an empty part like any other.
 - `empty_parts="drop"` leaves out the empty parts.
