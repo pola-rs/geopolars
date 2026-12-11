@@ -2,14 +2,14 @@
 //! Implements the Python `add_parts`.
 
 use geopolars_views::{
-    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
+    LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
     PolygonArray,
 };
 use polars_arrow::bitmap::Bitmap;
 use polars_arrow::compute::utils::combine_validities_and_not;
 
 use super::coordinate_selection::{selected_coords, CoordinateSelection, NonFinite};
-use super::is_empty::{line_strings_are_empty, polygons_are_empty};
+use super::is_empty::without_vertices;
 use crate::inner_nulls::MaskedParts;
 use crate::utils::{
     concatenate_parts_onto_geometry, one_line_per_row, one_point_per_row, one_polygon_per_row,
@@ -44,12 +44,9 @@ impl WithoutEmptyParts for MaskedParts<MultiPointArray> {
 impl WithoutEmptyParts for MaskedParts<MultiLineStringArray> {
     /// The empty linestrings have no vertices.
     fn without_empty_parts(self) -> Self {
-        let lines = LineStringArray::from_parts(
-            List::from_offsets(self.view.lines.offsets().clone(), None),
-            self.view.coords.clone(),
-        );
-        let empty = line_strings_are_empty::<false>(&lines.into());
-        let keep = combine_validities_and_not(self.keep.as_ref(), Some(empty.values()));
+        let lines = &self.view.lines;
+        let empty = without_vertices(lines.len(), |j| lines.range(j));
+        let keep = combine_validities_and_not(self.keep.as_ref(), Some(&empty));
         Self { keep, ..self }
     }
 }
@@ -57,13 +54,9 @@ impl WithoutEmptyParts for MaskedParts<MultiLineStringArray> {
 impl WithoutEmptyParts for MaskedParts<MultiPolygonArray> {
     /// The empty polygons have no vertices.
     fn without_empty_parts(self) -> Self {
-        let polygons = PolygonArray::from_parts(
-            List::from_offsets(self.view.polygons.offsets().clone(), None),
-            self.view.rings.clone(),
-            self.view.coords.clone(),
-        );
-        let empty = polygons_are_empty::<false>(&polygons.into());
-        let keep = combine_validities_and_not(self.keep.as_ref(), Some(empty.values()));
+        let (polygons, rings) = (&self.view.polygons, &self.view.rings);
+        let empty = without_vertices(polygons.len(), |j| rings.span(polygons.range(j)));
+        let keep = combine_validities_and_not(self.keep.as_ref(), Some(&empty));
         Self { keep, ..self }
     }
 }

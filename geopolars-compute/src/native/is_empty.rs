@@ -13,7 +13,7 @@
 use std::ops::Range;
 
 use geopolars_views::{
-    LineStringArray, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
+    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
     PolygonArray, Untrimmed, ValidCoords,
 };
 use polars_arrow::array::BooleanArray;
@@ -22,6 +22,7 @@ use polars_arrow::datatypes::ArrowDataType;
 
 use super::coordinate_selection::is_empty_point;
 use crate::per_row::per_row_bool;
+use crate::utils::bitmap_from_fn;
 
 /// Whether every one of `vertices` is the empty point, which also holds when there are none.
 #[inline(always)]
@@ -29,16 +30,30 @@ fn only_empty_points(coords: &ValidCoords, mut vertices: Range<usize>) -> bool {
     vertices.all(|i| is_empty_point(coords, i))
 }
 
+/// Bit `i` set where `vertices(i)` is empty: a part or row without vertices.
+/// Only reads the offsets, packing the bits 64 at a time.
+#[inline(always)]
+pub(crate) fn without_vertices(len: usize, vertices: impl Fn(usize) -> Range<usize>) -> Bitmap {
+    bitmap_from_fn(len, |_| true, |i| vertices(i).is_empty())
+}
+
 // TODO: Not yet converted to bitmask pass, but is a good candidate for it.
 // With `CHECK_NESTED=true`, mark the empty points in a mask,
 // and fold it with `rows_passing` (as `has_repeats_in_succession` does).
 // `rows_passing` needs trimmed lists, so the kernels would trim their `Untrimmed` views first.
+/// Whether each row has no vertices, or with `CHECK_NESTED=true` only empty points.
 #[inline(always)]
-fn has_no_points<const CHECK_NESTED: bool>(coords: &ValidCoords, vertices: Range<usize>) -> bool {
+fn rows_are_empty<const CHECK_NESTED: bool>(
+    rows: &List,
+    coords: &ValidCoords,
+    vertices: impl Fn(usize) -> Range<usize>,
+) -> BooleanArray {
     if CHECK_NESTED {
-        only_empty_points(coords, vertices)
+        per_row_bool(rows, |i| only_empty_points(coords, vertices(i)))
     } else {
-        vertices.is_empty()
+        // A null row is tested too, but its value is masked by the validity.
+        let values = without_vertices(rows.len(), vertices);
+        BooleanArray::new(ArrowDataType::Boolean, values, rows.validity().cloned())
     }
 }
 
@@ -56,39 +71,29 @@ pub fn points_are_empty(array: &PointArray) -> BooleanArray {
 pub fn line_strings_are_empty<const CHECK_NESTED: bool>(
     array: &Untrimmed<LineStringArray>,
 ) -> BooleanArray {
-    per_row_bool(array.rows(), |i| {
-        has_no_points::<CHECK_NESTED>(array.coords(), array.row_vertices(i))
-    })
+    rows_are_empty::<CHECK_NESTED>(array.rows(), array.coords(), |i| array.row_vertices(i))
 }
 
 pub fn multi_points_are_empty<const CHECK_NESTED: bool>(
     array: &Untrimmed<MultiPointArray>,
 ) -> BooleanArray {
-    per_row_bool(array.rows(), |i| {
-        has_no_points::<CHECK_NESTED>(array.coords(), array.row_vertices(i))
-    })
+    rows_are_empty::<CHECK_NESTED>(array.rows(), array.coords(), |i| array.row_vertices(i))
 }
 
 pub fn multi_line_strings_are_empty<const CHECK_NESTED: bool>(
     array: &Untrimmed<MultiLineStringArray>,
 ) -> BooleanArray {
-    per_row_bool(array.rows(), |i| {
-        has_no_points::<CHECK_NESTED>(array.coords(), array.row_vertices(i))
-    })
+    rows_are_empty::<CHECK_NESTED>(array.rows(), array.coords(), |i| array.row_vertices(i))
 }
 
 pub fn polygons_are_empty<const CHECK_NESTED: bool>(
     array: &Untrimmed<PolygonArray>,
 ) -> BooleanArray {
-    per_row_bool(array.rows(), |i| {
-        has_no_points::<CHECK_NESTED>(array.coords(), array.row_vertices(i))
-    })
+    rows_are_empty::<CHECK_NESTED>(array.rows(), array.coords(), |i| array.row_vertices(i))
 }
 
 pub fn multi_polygons_are_empty<const CHECK_NESTED: bool>(
     array: &Untrimmed<MultiPolygonArray>,
 ) -> BooleanArray {
-    per_row_bool(array.rows(), |i| {
-        has_no_points::<CHECK_NESTED>(array.coords(), array.row_vertices(i))
-    })
+    rows_are_empty::<CHECK_NESTED>(array.rows(), array.coords(), |i| array.row_vertices(i))
 }
