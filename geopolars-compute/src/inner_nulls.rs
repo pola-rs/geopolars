@@ -146,21 +146,7 @@ impl<T> From<T> for MaskedParts<T> {
     }
 }
 
-impl MaskedParts<MultiPointArray> {
-    #[inline(always)]
-    pub fn rows(&self) -> &List {
-        &self.view.rows
-    }
-}
-
 impl MaskedParts<MultiLineStringArray> {
-    #[inline(always)]
-    pub fn rows(&self) -> &List {
-        &self.view.rows
-    }
-}
-
-impl MaskedParts<MultiPolygonArray> {
     #[inline(always)]
     pub fn rows(&self) -> &List {
         &self.view.rows
