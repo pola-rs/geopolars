@@ -82,12 +82,10 @@ def add_parts(
 
     `"drop"` suits a list of parts aggregated from rows of which some are null.
 
-    What happens with an empty part is set by `empty_parts`.
-    A part is empty as `is_empty` decides by default:
-    a point if it is the empty point, any other part if it has no vertices.
-    So a part whose vertices are all the empty point is not empty.
-    A single geometry becomes the first part of the result, so `empty_parts` applies to it as well.
+    A part is empty if `is_empty` with `check_nested=False` returns true for it.
+
     An existing multi-geometry keeps every part it already has, empty ones included.
+    A single geometry, however, becomes the first part of the result, so `empty_parts` applies to it as well.
 
     =============  ============================
     `empty_parts`  an empty part
@@ -110,7 +108,8 @@ def add_parts(
     """
 
     # TODO: If someone needs a part whose vertices are all the empty point to count as empty,
-    # add `check_nested: bool = False` as `is_empty` has it, applying only with `empty_parts="drop"`.
+    # add `check_nested: bool = False` as `is_empty` has it.
+    # It would only apply with `empty_parts="drop"`.
     # It needs the coordinate-reading path that is still a TODO in `native/is_empty.rs`.
     # TODO: Should this really accept Polygon + Polygon -> Multipolygon? Shouldn't you just use the multipolygon constructor in such a case?
     validate_one_of("null_parts", null_parts, NullParts)

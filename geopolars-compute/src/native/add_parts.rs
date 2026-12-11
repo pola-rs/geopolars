@@ -118,7 +118,6 @@ fn points_added(
 }
 
 /// [multi_line_strings_with_added_parts], for linestrings.
-/// Each linestring becomes the first part of its row, so `empty_parts` applies to it too.
 pub fn line_strings_with_added_parts(
     base_geometry: LineStringArray,
     parts_added: MaskedParts<MultiLineStringArray>,
@@ -139,10 +138,7 @@ pub fn line_strings_with_added_parts(
 }
 
 /// Appends the linestrings of `parts_added` to the multilinestring on the same row of `base_geometry`.
-/// The base keeps every linestring it has.
-/// Of `parts_added`, only the linestrings set in its mask are added,
-/// and with [EmptyParts::Drop] only the non-empty ones.
-/// A null row of `parts_added` makes that of the result null with [NullParts::Null].
+/// Only the linestrings set in the mask of `parts_added` are added.
 ///
 /// `base_geometry` and `parts_added` must have the same length and dimension.
 pub fn multi_line_strings_with_added_parts(
@@ -178,7 +174,6 @@ fn lines_added(
 }
 
 /// [multi_line_strings_with_added_parts], for polygons.
-/// Each polygon becomes the first part of its row, so `empty_parts` applies to it too.
 pub fn polygons_with_added_parts(
     base_geometry: PolygonArray,
     parts_added: MaskedParts<MultiPolygonArray>,

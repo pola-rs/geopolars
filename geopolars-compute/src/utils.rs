@@ -20,17 +20,15 @@ pub(crate) fn offsets_of(lengths: impl Iterator<Item = usize>) -> OffsetsBuffer<
         .into()
 }
 
-/// Packs `bits` bits into a word.
-/// Bit `j` is set where `is_set(start + j)`.
 #[inline(always)]
 fn word_from_fn(start: usize, bits: usize, is_set: &impl Fn(usize) -> bool) -> u64 {
     (0..bits).fold(0u64, |word, j| word | (u64::from(is_set(start + j)) << j))
 }
 
-/// A bitmap of `len` bits, with bit `i` set where `is_set(i)`.
+/// Builds a bitmap of `len` bits, setting bit `i` where `is_set(i)`.
 /// The bits are packed 64 at a time, which lets a branchless `is_set` compile to SIMD.
+///
 /// `may_be_set` has to hold wherever `is_set` does.
-/// It is tested first, and `is_set` only for the 64 bits around one where it holds.
 #[inline(always)]
 pub(crate) fn bitmap_from_fn(
     len: usize,
@@ -54,12 +52,10 @@ pub(crate) fn bitmap_from_fn(
     Bitmap::from_u8_vec(bytes, len)
 }
 
-/// A list of one item per row, with the given validity.
 pub fn one_per_row(len: usize, validity: Option<&Bitmap>) -> List {
     List::from_offsets(offsets_of(std::iter::repeat_n(1, len)), validity.cloned())
 }
 
-/// Each point as a multipoint of that one point.
 pub fn one_point_per_row(points: PointArray) -> MultiPointArray {
     MultiPointArray::from_parts(
         one_per_row(points.coords.len(), points.coords.validity()),
@@ -67,7 +63,6 @@ pub fn one_point_per_row(points: PointArray) -> MultiPointArray {
     )
 }
 
-/// Each linestring as a multilinestring of that one linestring.
 pub fn one_line_per_row(lines: LineStringArray) -> MultiLineStringArray {
     MultiLineStringArray::from_parts(
         one_per_row(lines.rows.len(), lines.rows.validity()),
@@ -76,7 +71,6 @@ pub fn one_line_per_row(lines: LineStringArray) -> MultiLineStringArray {
     )
 }
 
-/// Each polygon as a multipolygon of that one polygon.
 pub fn one_polygon_per_row(polygons: PolygonArray) -> MultiPolygonArray {
     MultiPolygonArray::from_parts(
         one_per_row(polygons.rows.len(), polygons.rows.validity()),

@@ -30,8 +30,8 @@ fn only_empty_points(coords: &ValidCoords, mut vertices: Range<usize>) -> bool {
     vertices.all(|i| is_empty_point(coords, i))
 }
 
-/// Bit `i` set where `vertices(i)` is empty: a part or row without vertices.
-/// Only reads the offsets, packing the bits 64 at a time.
+/// Marks the parts or rows without vertices,
+/// setting bit `i` where the range of vertices `vertices(i)` is empty.
 #[inline(always)]
 pub(crate) fn without_vertices(len: usize, vertices: impl Fn(usize) -> Range<usize>) -> Bitmap {
     bitmap_from_fn(len, |_| true, |i| vertices(i).is_empty())
