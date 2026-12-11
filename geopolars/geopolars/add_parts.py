@@ -44,9 +44,7 @@ def add_parts(
 ) -> pl.Expr:
     """Add the parts of `parts` to each geometry, after the parts it already has.
 
-    {validity_table_start}
-    {requires_no_nested_nulls}  {unexpected_results}
-    {validity_table_end}
+    {no_validity_required}
 
     The result is always a multi-geometry.
 

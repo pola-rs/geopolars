@@ -482,6 +482,35 @@ def test_a_null_part_is_dropped_or_nulls_the_result(
     assert out_nulled.ext.storage().to_list() == nulled
 
 
+@pytest.mark.parametrize(
+    ("geometry", "parts"),
+    [
+        (_points(_vertex(1.0, None), _A[0]), _points(_B[0], _B[0], name="parts")),  # type: ignore[arg-type]
+        (_multi_points([_A[0], None], _A), _points(_B[0], _B[0], name="parts")),  # type: ignore[list-item]
+        (_lines([_A[0], None], _A), _lines(_B, _B, name="parts")),  # type: ignore[list-item]
+        (_multi_lines([_A, None], [_A]), _lines(_B, _B, name="parts")),  # type: ignore[list-item]
+        (_polygons([_P[0], None], _P), _polygons(_Q, _Q, name="parts")),  # type: ignore[list-item]
+        (_multi_polygons([[[_A[0], None]]], [_P]), _polygons(_Q, _Q, name="parts")),  # type: ignore[list-item]
+    ],
+    ids=[
+        "a point with a null axis",
+        "a multipoint with a null point",
+        "a linestring with a null vertex",
+        "a multilinestring with a null linestring",
+        "a polygon with a null ring",
+        "a multipolygon with a null vertex",
+    ],
+)
+@pytest.mark.parametrize("null_parts", ["null", "drop"])
+def test_a_geometry_with_a_null_inside_becomes_null(
+    geometry: pl.Series, parts: pl.Series, null_parts: str
+) -> None:
+    out = _added(geometry, parts, null_parts=null_parts).ext.storage().to_list()
+
+    assert out[0] is None
+    assert out[1] is not None
+
+
 def test_null_parts_null_the_result_by_default() -> None:
     out = _added(_lines(_A, _A), _listed_lines([_B, None], [_B]))  # type: ignore[list-item]
 

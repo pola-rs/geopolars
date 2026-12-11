@@ -252,7 +252,6 @@ Existing parts are not affected.
 
 
 TODO: this should only look at *new* parts, not at existing parts.
-TODO: these should work with nested nulls too, as you can run it with unvalidated data!
 
 .. _arg-empty_parts:
 
@@ -269,7 +268,6 @@ See the docs for what 'empty' entails.
 - `empty_parts="drop"` leaves out the empty parts.
 
 TODO: this should only look at *new* parts, not at existing parts.
-TODO: these should work with nested nulls too, as you can run it with unvalidated data!
 
 .. _arg-short_lines:
 

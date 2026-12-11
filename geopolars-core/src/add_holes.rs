@@ -1,7 +1,8 @@
+use geopolars_compute::inner_nulls::propagate_inner_nulls_of_polygons;
 use geopolars_compute::native::{close_open_lines, holes_added_to_polygons, orient_lines};
 use geopolars_compute::utils::rows_validity;
 use geopolars_compute::{EmptyPolygonExterior, NewRingOrientation, NullParts, OnRowError};
-use geopolars_views::{downcast, GeometryArray, PolygonArray};
+use geopolars_views::{GeometryArray, UncheckedStorage};
 use polars_arrow::array::Array;
 use polars_core::prelude::PolarsResult;
 
@@ -10,6 +11,7 @@ use crate::IntoPolarsResult;
 
 /// Implements the Python `add_holes`.
 /// `holes` only holds a single ring per row if `listed=false`.
+/// A polygon holding a null value below its row becomes null.
 #[allow(clippy::too_many_arguments)]
 pub fn add_holes(
     polygons: &dyn Array,
@@ -21,7 +23,7 @@ pub fn add_holes(
     close: Option<CloseRings>,
     new_ring_orientation: NewRingOrientation,
 ) -> PolarsResult<GeometryArray> {
-    let polygons = PolygonArray::new(downcast(polygons, "a list of rings")?)?;
+    let polygons = propagate_inner_nulls_of_polygons(UncheckedStorage::new(polygons)?);
     let mut holes = lines_per_row(holes, listed, null_parts)?;
     if let Some(CloseRings { snap_z, snap_m }) = close {
         holes = close_open_lines(holes, snap_z, snap_m);
