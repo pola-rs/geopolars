@@ -5,8 +5,8 @@ use std::ops::Range;
 use std::{array, mem};
 
 use geopolars_views::{
-    List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PolygonArray, ValidCoords,
-    ValidList,
+    LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
+    PolygonArray, ValidCoords, ValidList,
 };
 use polars_arrow::array::PrimitiveArray;
 use polars_arrow::bitmap::{Bitmap, MutableBitmap};
@@ -18,6 +18,47 @@ pub(crate) fn offsets_of(lengths: impl Iterator<Item = usize>) -> OffsetsBuffer<
     Offsets::try_from_lengths(lengths)
         .unwrap_or_else(|_| unreachable!("no more items than the input"))
         .into()
+}
+
+/// A list of one item per row, with the given validity.
+pub fn one_per_row(len: usize, validity: Option<&Bitmap>) -> List {
+    List::from_offsets(offsets_of(std::iter::repeat_n(1, len)), validity.cloned())
+}
+
+/// Each point as a multipoint of that one point.
+pub fn one_point_per_row(points: PointArray) -> MultiPointArray {
+    MultiPointArray::from_parts(
+        one_per_row(points.coords.len(), points.coords.validity()),
+        points.coords.ignoring_validity().clone(),
+    )
+}
+
+/// Each linestring as a multilinestring of that one linestring.
+pub fn one_line_per_row(lines: LineStringArray) -> MultiLineStringArray {
+    MultiLineStringArray::from_parts(
+        one_per_row(lines.rows.len(), lines.rows.validity()),
+        lines.rows.ignoring_validity().clone(),
+        lines.coords,
+    )
+}
+
+/// Each polygon as a multipolygon of that one polygon.
+pub fn one_polygon_per_row(polygons: PolygonArray) -> MultiPolygonArray {
+    MultiPolygonArray::from_parts(
+        one_per_row(polygons.rows.len(), polygons.rows.validity()),
+        polygons.rows.ignoring_validity().clone(),
+        polygons.rings,
+        polygons.coords,
+    )
+}
+
+/// Combines the validity of `base` and `parts` into that of a result built out of them.
+/// A null row of `parts` only makes the result null with [NullParts::Null](crate::NullParts::Null).
+pub fn rows_validity(base: &List, parts: &List, null_parts: crate::NullParts) -> Option<Bitmap> {
+    match null_parts {
+        crate::NullParts::Drop => base.validity().cloned(),
+        crate::NullParts::Null => combine_validities_and(base.validity(), parts.validity()),
+    }
 }
 
 /// Whether the `x` or `y` of `position` is NaN, or its `z` if `Z=true`.

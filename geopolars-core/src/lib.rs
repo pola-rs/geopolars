@@ -45,7 +45,7 @@ mod sort_parts;
 mod to_ccw;
 
 pub use add_holes::add_holes;
-pub use add_parts::{add_parts, EmptyParts};
+pub use add_parts::add_parts;
 pub use affine::{affine_transform, affine_transform_about, affine_transform_then_shift};
 pub use area::areas;
 pub use bounds::{bounds, total_bounds};
