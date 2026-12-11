@@ -414,7 +414,8 @@ fn concatenate_parts_onto_geometry_internal<
     let mut offsets = concatenate_parts_onto_geometry_offsets_with_capacity(|level| {
         base_geometry.levels[level].len() + added_items(level)
     });
-    let mut copies = Vec::with_capacity(len);
+    // One entry per row, and one more per later run of a row, which follows an unset item.
+    let mut copies = Vec::with_capacity(len + base_keep.unset_bits() + parts_keep.unset_bits());
     let mut coords_len = 0;
     for i in 0..len {
         // A null row's offsets point anywhere, so it takes nothing.
