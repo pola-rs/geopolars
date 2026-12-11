@@ -165,7 +165,9 @@ pub fn multi_polygon_convex_hulls(
     )
 }
 
-/// `coord_ranges` gives the ranges of `coords` to hull for the parts of a row.
+/// Builds the convex hull of every row as a polygon.
+/// A row's hull encloses the ranges of `coords`
+/// that `coord_ranges` returns for the row's parts.
 fn hulls<I: Iterator<Item = Range<usize>>>(
     rows: &List,
     coords: &ValidCoords,
@@ -205,8 +207,9 @@ fn hulls_with<
     let (in_x, in_y, in_z, _) = axes(coords);
     let in_z = in_z.unwrap_or_default();
 
-    // The coordinates of a row that spans several ranges, gathered, and reused across rows.
-    // GEOS drops m, so it isn't copied.
+    // Buffers that gather the coordinates of a row spanning several ranges.
+    // They are reused across rows.
+    // M is left out, as GEOS drops it.
     let mut row_x = Vec::new();
     let mut row_y = Vec::new();
     let mut row_z = Vec::new();
@@ -223,13 +226,11 @@ fn hulls_with<
         Ok(Some(hull))
     };
 
-    // The hull of a row, from its coordinates.
     let row_hull = |row_x: &[f64], row_y: &[f64], row_z: &[f64]| -> GeoComputeResult<_> {
         Ok(match row_x.len() {
-            // An empty row has an empty hull, without a trip to GEOS.
             0 => GeosRow::Empty,
             // A single coordinate encloses nothing, and GEOS can't build a linestring of it.
-            // The Python `convex_hull` documents its null polygon, so it is not a failure.
+            // The Python `convex_hull` documents a null polygon for this case, so it is not a failure.
             1 => GeosRow::Null,
             _ => match row_or_null(hull(row_x, row_y, row_z).map(Some), on_row_error)? {
                 Some(Some(hull)) => GeosRow::Geometry {
@@ -237,7 +238,6 @@ fn hulls_with<
                     maybe_wrong_orientation: false,
                 },
                 // Like a single coordinate, a hull that encloses nothing is null.
-                // A row that failed under `on_row_error="null"` is null as well.
                 _ => GeosRow::Null,
             },
         })
@@ -253,7 +253,7 @@ fn hulls_with<
         let mut ranges = coord_ranges(rows.range(i));
         let first = ranges.next().unwrap_or(0..0);
         hulls.push(match ranges.next() {
-            // One contiguous range is hulled in place. Without Z, `in_z` is empty.
+            // One contiguous range is hulled in place.
             None => {
                 let z = if Z { first.clone() } else { 0..0 };
                 row_hull(&in_x[first.clone()], &in_y[first], &in_z[z])?
