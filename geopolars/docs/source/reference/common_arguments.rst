@@ -250,9 +250,6 @@ Existing parts are not affected.
 - `null_parts="drop"` leaves out the null parts. The other parts of the row are still added.
 - `null_parts="null"` makes the resulting row null.
 
-
-TODO: this should only look at *new* parts, not at existing parts.
-
 .. _arg-empty_parts:
 
 `empty_parts: Literal["keep", "drop"] = "keep"`
@@ -261,13 +258,12 @@ TODO: this should only look at *new* parts, not at existing parts.
 This argument says what happens to (new) empty parts in constructors
 and functions that add to a geometry like `add_parts`.
 It is independent of `null_parts`.
+Existing parts are not affected.
 
 See the docs for what 'empty' entails. 
 
 - `empty_parts="keep"` adds an empty part like any other.
 - `empty_parts="drop"` leaves out the empty parts.
-
-TODO: this should only look at *new* parts, not at existing parts.
 
 .. _arg-short_lines:
 

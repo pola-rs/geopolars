@@ -137,6 +137,8 @@ def add_holes(
 
         df.select(geo.add_holes("parcel", "ponds"))
     """
+
+    # TODO: make this also take empty_parts so the user can decide
     validate_one_of("null_parts", null_parts, NullParts)
     validate_one_of(
         "empty_polygon_exterior", empty_polygon_exterior, EmptyPolygonExterior

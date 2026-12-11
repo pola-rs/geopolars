@@ -109,7 +109,7 @@ pub fn polygons_with_added_holes(
         rows,
         levels: [rings],
         coords,
-    } = concatenate_parts_onto_geometry(polygons.into(), None, holes, output_validity);
+    } = concatenate_parts_onto_geometry(polygons.into(), holes, output_validity);
     PolygonArray::from_parts(rows, rings, coords)
 }
 

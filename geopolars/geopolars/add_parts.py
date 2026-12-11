@@ -80,8 +80,8 @@ def add_parts(
 
     See :ref:`empty_parts <arg-empty_parts>` on the Common arguments page for which part is empty.
 
-    An existing multi-geometry keeps every part it already has, empty ones included.
-    A single geometry, however, becomes the first part of the result, so `empty_parts` applies to it as well.
+    The geometry keeps every part it already has, empty ones included:
+    `empty_parts` only applies to the parts added.
 
     =============  ============================
     `empty_parts`  an empty part

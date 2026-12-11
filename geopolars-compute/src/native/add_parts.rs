@@ -56,27 +56,19 @@ fn kept<const N: usize>(
 }
 
 /// Appends the items of `parts` set in `parts_keep` to the row of `base`.
-/// `base_empty_parts` and `empty_parts` say whether the empty items of each are dropped.
+/// `base` keeps every item it has; `empty_parts` says whether the empty items of `parts` are dropped.
 fn added<const N: usize>(
     base: Nested<N>,
-    base_empty_parts: EmptyParts,
     (parts, parts_keep): (Nested<N>, Option<&Bitmap>),
     null_parts: NullParts,
     empty_parts: EmptyParts,
 ) -> Built<N> {
-    let base_keep = kept(&base, None, base_empty_parts);
     let parts_keep = kept(&parts, parts_keep, empty_parts);
     let validity = rows_validity(base.validity, parts.validity, null_parts);
-    concatenate_parts_onto_geometry(
-        base,
-        base_keep.as_ref(),
-        Some((parts, parts_keep.as_ref())),
-        validity,
-    )
+    concatenate_parts_onto_geometry(base, Some((parts, parts_keep.as_ref())), validity)
 }
 
 /// [multi_line_strings_with_added_parts], for points.
-/// Each point becomes the first part of its row, so `empty_parts` applies to it too.
 pub fn points_with_added_parts(
     base_geometry: PointArray,
     parts_added: PointParts,
@@ -84,7 +76,7 @@ pub fn points_with_added_parts(
     empty_parts: EmptyParts,
 ) -> MultiPointArray {
     let base = Nested::from(&base_geometry);
-    points_added(base, empty_parts, parts_added, null_parts, empty_parts)
+    points_added(base, parts_added, null_parts, empty_parts)
 }
 
 /// [multi_line_strings_with_added_parts], for multipoints.
@@ -95,12 +87,11 @@ pub fn multi_points_with_added_parts(
     empty_parts: EmptyParts,
 ) -> MultiPointArray {
     let base = Nested::from(base_geometry);
-    points_added(base, EmptyParts::Keep, parts_added, null_parts, empty_parts)
+    points_added(base, parts_added, null_parts, empty_parts)
 }
 
 fn points_added(
     base: Nested<0>,
-    base_empty_parts: EmptyParts,
     parts_added: PointParts,
     null_parts: NullParts,
     empty_parts: EmptyParts,
@@ -109,7 +100,7 @@ fn points_added(
         PointParts::One(points) => (Nested::from(points), None),
         PointParts::Listed(points) => points.nested(),
     };
-    let Built { rows, coords, .. } = added(base, base_empty_parts, parts, null_parts, empty_parts);
+    let Built { rows, coords, .. } = added(base, parts, null_parts, empty_parts);
     MultiPointArray::from_parts(rows, coords)
 }
 
@@ -121,7 +112,7 @@ pub fn line_strings_with_added_parts(
     empty_parts: EmptyParts,
 ) -> MultiLineStringArray {
     let base = one_line_per_row(base_geometry);
-    lines_added(&base, empty_parts, parts_added, null_parts, empty_parts)
+    lines_added(&base, parts_added, null_parts, empty_parts)
 }
 
 /// Appends the linestrings of `parts_added` to the multilinestring on the same row of `base_geometry`.
@@ -134,18 +125,11 @@ pub fn multi_line_strings_with_added_parts(
     null_parts: NullParts,
     empty_parts: EmptyParts,
 ) -> MultiLineStringArray {
-    lines_added(
-        base_geometry,
-        EmptyParts::Keep,
-        parts_added,
-        null_parts,
-        empty_parts,
-    )
+    lines_added(base_geometry, parts_added, null_parts, empty_parts)
 }
 
 fn lines_added(
     base: &MultiLineStringArray,
-    base_empty_parts: EmptyParts,
     parts: MaskedParts<MultiLineStringArray>,
     null_parts: NullParts,
     empty_parts: EmptyParts,
@@ -154,13 +138,7 @@ fn lines_added(
         rows,
         levels: [lines],
         coords,
-    } = added(
-        base.into(),
-        base_empty_parts,
-        parts.nested(),
-        null_parts,
-        empty_parts,
-    );
+    } = added(base.into(), parts.nested(), null_parts, empty_parts);
     MultiLineStringArray::from_parts(rows, lines, coords)
 }
 
@@ -172,7 +150,7 @@ pub fn polygons_with_added_parts(
     empty_parts: EmptyParts,
 ) -> MultiPolygonArray {
     let base = one_polygon_per_row(base_geometry);
-    polygons_added(&base, empty_parts, parts_added, null_parts, empty_parts)
+    polygons_added(&base, parts_added, null_parts, empty_parts)
 }
 
 /// [multi_line_strings_with_added_parts], for multipolygons.
@@ -182,18 +160,11 @@ pub fn multi_polygons_with_added_parts(
     null_parts: NullParts,
     empty_parts: EmptyParts,
 ) -> MultiPolygonArray {
-    polygons_added(
-        base_geometry,
-        EmptyParts::Keep,
-        parts_added,
-        null_parts,
-        empty_parts,
-    )
+    polygons_added(base_geometry, parts_added, null_parts, empty_parts)
 }
 
 fn polygons_added(
     base: &MultiPolygonArray,
-    base_empty_parts: EmptyParts,
     parts: MaskedParts<MultiPolygonArray>,
     null_parts: NullParts,
     empty_parts: EmptyParts,
@@ -202,12 +173,6 @@ fn polygons_added(
         rows,
         levels: [polygons, rings],
         coords,
-    } = added(
-        base.into(),
-        base_empty_parts,
-        parts.nested(),
-        null_parts,
-        empty_parts,
-    );
+    } = added(base.into(), parts.nested(), null_parts, empty_parts);
     MultiPolygonArray::from_parts(rows, polygons, rings, coords)
 }
