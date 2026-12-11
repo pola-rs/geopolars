@@ -244,14 +244,32 @@ The default (`close=None`) acknowledges that open rings are invalid, and marks p
 
 This argument says what happens to (new) null parts in constructors
 and functions that add to a geometry like `add_parts`.
-
-TODO: this should only look at *new* parts, not at existing parts.
-A part with a null anywhere inside it, such as a null coordinate, counts as a null part too.
+This acts independently of :ref:`empty_parts <arg-empty_parts>`.
+Existing parts are not affected.
 
 - `null_parts="drop"` leaves out the null parts. The other parts of the row are still added.
 - `null_parts="null"` makes the resulting row null.
 
-.. TODO: maybe add an 'empty' option here too? not a priority
+
+TODO: this should only look at *new* parts, not at existing parts.
+TODO: these should work with nested nulls too, as you can run it with unvalidated data!
+
+.. _arg-empty_parts:
+
+`empty_parts: Literal["keep", "drop"] = "keep"`
+^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+This argument says what happens to (new) empty parts in constructors
+and functions that add to a geometry like `add_parts`.
+It is independent of `null_parts`.
+
+See the docs for what 'empty' entails. 
+
+- `empty_parts="keep"` adds an empty part like any other.
+- `empty_parts="drop"` leaves out the empty parts.
+
+TODO: this should only look at *new* parts, not at existing parts.
+TODO: these should work with nested nulls too, as you can run it with unvalidated data!
 
 .. _arg-short_lines:
 
