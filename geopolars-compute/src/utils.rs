@@ -9,6 +9,8 @@ use geopolars_views::{
     PolygonArray, ValidCoords, ValidList,
 };
 use polars_arrow::array::PrimitiveArray;
+
+use crate::inner_nulls::MaskedParts;
 use polars_arrow::bitmap::{Bitmap, MutableBitmap};
 use polars_arrow::compute::utils::{combine_validities_and, combine_validities_and3};
 use polars_arrow::offset::{Offsets, OffsetsBuffer};
@@ -324,6 +326,16 @@ impl<'a> From<&'a MultiPolygonArray> for Nested<'a, 2> {
     }
 }
 
+impl<T> MaskedParts<T> {
+    /// The view as a [Nested], with its mask.
+    pub(crate) fn nested<'a, const N: usize>(&'a self) -> (Nested<'a, N>, Option<&'a Bitmap>)
+    where
+        &'a T: Into<Nested<'a, N>>,
+    {
+        ((&self.view).into(), self.keep.as_ref())
+    }
+}
+
 /// The rows, list levels, and coordinates [concatenate_parts_onto_geometry] builds.
 pub(crate) struct Built<const N: usize> {
     pub(crate) rows: List,
@@ -334,7 +346,7 @@ pub(crate) struct Built<const N: usize> {
 /// Performs a per-row concatenation of parts
 /// (the rings of a polygon, or the linestrings of a multilinestring)
 /// onto a base geometry.
-/// Only the parts set in `base_keep` and `parts_keep` are kept,
+/// Only the parts set in `base_keep` and in the mask of `parts_added` are kept,
 /// so without `parts_added` this only filters `base_geometry`.
 ///
 /// `base_geometry` and `parts_added` must have the same length and dimension.
@@ -342,12 +354,12 @@ pub(crate) struct Built<const N: usize> {
 pub(crate) fn concatenate_parts_onto_geometry<const N: usize>(
     base_geometry: Nested<N>,
     base_keep: Option<&Bitmap>,
-    parts_added: Option<Nested<N>>,
-    parts_keep: Option<&Bitmap>,
+    parts_added: Option<(Nested<N>, Option<&Bitmap>)>,
     output_validity: Option<Bitmap>,
 ) -> Built<N> {
+    let (parts_added, parts_keep) = parts_added.unzip();
     let base_keep = base_keep.filter(|keep| keep.unset_bits() > 0);
-    let parts_keep = parts_keep.filter(|keep| keep.unset_bits() > 0);
+    let parts_keep = parts_keep.flatten().filter(|keep| keep.unset_bits() > 0);
     let len = base_geometry.len();
     if let Some(added) = &parts_added {
         assert_eq!(added.len(), len, "the arrays differ in length");

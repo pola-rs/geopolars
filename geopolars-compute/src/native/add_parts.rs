@@ -60,8 +60,7 @@ fn kept<const N: usize>(
 fn added<const N: usize>(
     base: Nested<N>,
     base_empty_parts: EmptyParts,
-    parts: Nested<N>,
-    parts_keep: Option<&Bitmap>,
+    (parts, parts_keep): (Nested<N>, Option<&Bitmap>),
     null_parts: NullParts,
     empty_parts: EmptyParts,
 ) -> Built<N> {
@@ -71,8 +70,7 @@ fn added<const N: usize>(
     concatenate_parts_onto_geometry(
         base,
         base_keep.as_ref(),
-        Some(parts),
-        parts_keep.as_ref(),
+        Some((parts, parts_keep.as_ref())),
         validity,
     )
 }
@@ -107,18 +105,11 @@ fn points_added(
     null_parts: NullParts,
     empty_parts: EmptyParts,
 ) -> MultiPointArray {
-    let (parts, parts_keep) = match &parts_added {
+    let parts = match &parts_added {
         PointParts::One(points) => (Nested::from(points), None),
-        PointParts::Listed(points) => (Nested::from(&points.view), points.keep.as_ref()),
+        PointParts::Listed(points) => points.nested(),
     };
-    let Built { rows, coords, .. } = added(
-        base,
-        base_empty_parts,
-        parts,
-        parts_keep,
-        null_parts,
-        empty_parts,
-    );
+    let Built { rows, coords, .. } = added(base, base_empty_parts, parts, null_parts, empty_parts);
     MultiPointArray::from_parts(rows, coords)
 }
 
@@ -166,8 +157,7 @@ fn lines_added(
     } = added(
         base.into(),
         base_empty_parts,
-        (&parts.view).into(),
-        parts.keep.as_ref(),
+        parts.nested(),
         null_parts,
         empty_parts,
     );
@@ -215,8 +205,7 @@ fn polygons_added(
     } = added(
         base.into(),
         base_empty_parts,
-        (&parts.view).into(),
-        parts.keep.as_ref(),
+        parts.nested(),
         null_parts,
         empty_parts,
     );
