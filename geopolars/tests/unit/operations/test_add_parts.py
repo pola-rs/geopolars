@@ -565,6 +565,12 @@ def test_an_untyped_null_adds_nothing_or_nulls_the_result(
             [[_A[0], _B[0]]],
         ),
         (
+            _points(_A[0], _A[0]),
+            _points(_EMPTY_POINT, _B[0], name="parts"),
+            [[_A[0], _EMPTY_POINT], [_A[0], _B[0]]],
+            [[_A[0]], [_A[0], _B[0]]],
+        ),
+        (
             _points(_A[0]),
             _listed_points([_vertex(math.nan, 1.0), _vertex(1.0, math.nan)]),
             [[_A[0], _vertex(math.nan, 1.0), _vertex(1.0, math.nan)]],
@@ -581,6 +587,7 @@ def test_an_untyped_null_adds_nothing_or_nulls_the_result(
         "linestrings in a list",
         "a single linestring",
         "points in a list",
+        "a single point",
         "a point with only some axes nan is not empty",
         "polygons in a list",
     ],
