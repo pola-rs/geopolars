@@ -17,8 +17,8 @@ use crate::utils::{
 };
 use crate::{EmptyParts, NullParts};
 
-/// The points to add: one per row, or a list of them per row.
-/// A point is read as it is, not as a list of one.
+/// Describles how to add points
+/// either one per row, or a list of them per row.
 pub enum PointParts {
     One(PointArray),
     Listed(MaskedParts<MultiPointArray>),
@@ -34,8 +34,6 @@ const EMPTY_POINTS: CoordinateSelection = CoordinateSelection {
     bounds: None,
 };
 
-/// `keep`, without the empty items of `parts` with [EmptyParts::Drop]:
-/// the empty points, or the parts without vertices.
 fn kept<const N: usize>(
     parts: &Nested<N>,
     keep: Option<&Bitmap>,

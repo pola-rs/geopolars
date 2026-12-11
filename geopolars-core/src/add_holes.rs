@@ -11,7 +11,6 @@ use crate::IntoPolarsResult;
 
 /// Implements the Python `add_holes`.
 /// `holes` only holds a single ring per row if `listed=false`.
-/// A polygon holding a null value below its row becomes null.
 #[allow(clippy::too_many_arguments)]
 pub fn add_holes(
     polygons: &dyn Array,
@@ -23,6 +22,7 @@ pub fn add_holes(
     close: Option<CloseRings>,
     new_ring_orientation: NewRingOrientation,
 ) -> PolarsResult<GeometryArray> {
+    // A polygon holding a null value below its row becomes null.
     let polygons = propagate_inner_nulls_of_polygons(UncheckedStorage::new(polygons)?);
     let mut holes = lines_per_row(holes, listed, null_parts)?;
     if let Some(CloseRings { snap_z, snap_m }) = close {

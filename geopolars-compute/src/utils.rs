@@ -1,8 +1,8 @@
 //! Helpers shared by kernels.
 //! See "Helpers" in docs/source/geo/development/kernel-implementation-guide.md.
 
-use std::ops::Range;
 use std::array;
+use std::ops::Range;
 
 use geopolars_views::{
     LineStringArray, List, MultiLineStringArray, MultiPointArray, MultiPolygonArray, PointArray,
@@ -58,7 +58,6 @@ pub fn one_per_row(len: usize, validity: Option<&Bitmap>) -> List {
     List::from_offsets(offsets_of(std::iter::repeat_n(1, len)), validity.cloned())
 }
 
-/// Each linestring as a multilinestring of that one linestring.
 pub fn one_line_per_row(lines: LineStringArray) -> MultiLineStringArray {
     MultiLineStringArray::from_parts(
         one_per_row(lines.rows.len(), lines.rows.validity()),
@@ -327,7 +326,6 @@ impl<'a> From<&'a MultiPolygonArray> for Nested<'a, 2> {
 }
 
 impl<T> MaskedParts<T> {
-    /// The view as a [Nested], with its mask.
     pub(crate) fn nested<'a, const N: usize>(&'a self) -> (Nested<'a, N>, Option<&'a Bitmap>)
     where
         &'a T: Into<Nested<'a, N>>,

@@ -78,10 +78,9 @@ def add_parts(
 
     `"drop"` suits a list of parts aggregated from rows of which some are null.
 
+    `empty_parts` is only applied to newly added parts.
+    The geometry they are appended onto is never checked.
     See :ref:`empty_parts <arg-empty_parts>` on the Common arguments page for which part is empty.
-
-    The geometry keeps every part it already has, empty ones included:
-    `empty_parts` only applies to the parts added.
 
     =============  ============================
     `empty_parts`  an empty part
