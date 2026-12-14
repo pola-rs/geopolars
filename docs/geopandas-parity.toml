@@ -7,25 +7,30 @@
 # `missing`.
 
 intro = '''
-How each GeoPandas operation maps to GeoPolars, compared against GeoPandas 1.2. Where GeoPolars has
-no counterpart yet, the notes often give a workaround. Rows without a GeoPandas function are things
-only Shapely or GeoPolars has.
+Here you will find a comparison between GeoPandas 1.2 and GeoPolars.
+The main purpose of this table is to document feature parity, but you can additionally also use it to
+see why some things might behave a little differently from what you might expect coming from 
+GeoPandas.
+Where GeoPolars has no counterpart yet, the notes give a workaround to get the desired functionality
+or similar.
+There are also a couple of lines that highlight things that GeoPolars does that Geopandas does not.
 
-The GeoPolars functions are listed without `geo.`: `area` stands for `geo.area`, with
-`import geopolars as geo`. Each also works as a method in the `geo` namespace, so
-`geo.area("geometry")` is the same as `geo.col("geometry").geo.area()`. For GeoPandas, `gpd` stands
-for `geopandas`, `gs` for a `GeoSeries`, and `shp` for `shapely`.
+To keep the table nice and compact, the GeoPolars functions are listed without a namespace.
+For example, `area` stands for `geo.area`, with `import geopolars as geo`.
+GeoPandas is treated in the same way. `gpd` standsfor `geopandas`, `gs` for a `GeoSeries`,
+and `shp` for `shapely`.
 
-
-There are some fundamental differences between GeoPandas and GeoPolars to keep in mind when reading 
+A comparison table like this will always be a little bit like comparing apples to oranges.
+Here are some fundamental differences between GeoPandas and GeoPolars to keep in mind when reading 
 the tables below:
 
-- In a geographic CRS, GeoPolars measures geodesically (`area` in every CRS that is not
-  equal-area); `distance_method="planar"` gives GeoPandas' number.
-- Measurements and comparisons count z when it is there; `include_z=False` matches GeoPandas, which
-  is 2D.
+- In a geographic CRS, GeoPolars measures geodesically by default (e.g. `area` in every CRS that is not
+  equal-area). GeoPandas does not do this. `distance_method="planar"` gives GeoPandas' number.
+- Measurements and comparisons count z when it is there. GeoPandas does not for for most operations.
+  `include_z=False` matches GeoPandas, which is 2D.
 - A column holds a single geometry kind. There are no mixed columns or GeometryCollections.
 - A missing geometry gives null, where GeoPandas gives NaN, 0 or False.
+- Geopolars prefer to give a plan-time error for an operation that would trivially return the data itself.
 '''
 
 [[category]]
@@ -36,7 +41,7 @@ name = "Area"
 geopandas = '`gs.area`'
 geopolars = '[`area`]'
 status = "parity"
-notes = "Refuses non-polygons unless `allow_non_polygons=True`; GeoPandas returns 0."
+notes = "Refuses non-polygons unless `allow_non_polygons=True`. Matches GeoPandas' returning 0 if set to `False`"
 
 [[category.op]]
 name = "Length"
@@ -147,7 +152,6 @@ name = "Total bounds"
 geopandas = '`gs.total_bounds`'
 geopolars = '[`total_bounds`]'
 status = "parity"
-notes = "A null row makes it null unless `ignore_nulls=True`."
 
 [[category.op]]
 name = "Envelope (bbox polygon)"
@@ -192,7 +196,7 @@ name = "Get all coordinates"
 geopandas = '`gs.get_coordinates`'
 geopolars = '[`x`], [`y`], [`z`], [`m`], then `explode`'
 status = "via_composition"
-notes = "GeoPandas returns a flat DataFrame; in GeoPolars, explode the nested lists."
+notes = "GeoPandas returns a flat DataFrame. in GeoPolars, explode the nested lists."
 
 [[category.op]]
 name = "Coordinate precision"
@@ -216,7 +220,7 @@ name = "Is geographic CRS"
 geopandas = '`gs.crs.is_geographic`'
 geopolars = '[`is_geographic`]'
 status = "parity"
-notes = "A scalar, resolved through PROJ when the plan is built."
+notes = "A scalar, resolved through PROJ at plan time"
 
 [[category.op]]
 name = "Estimate UTM CRS"
@@ -229,7 +233,7 @@ shapely = '`shp.get_dimensions`'
 geopolars = 'The column dtype'
 status = "via_composition"
 notes = '''
-Known from the dtype: 0 for points, 1 for lines, 2 for polygons. Per row:
+no-op, stored in datatype.
 `pl.when(pl.col("geometry").is_not_null()).then(2).otherwise(-1)`.
 '''
 
@@ -237,7 +241,7 @@ Known from the dtype: 0 for points, 1 for lines, 2 for polygons. Per row:
 name = "Start / end / nth vertex"
 shapely = '`shp.get_point`'
 geopolars = '''
-[`point`] of `x().list.get(n)` and `y().list.get(n)`; for the start or end of a line,
+[`point`] of `x().list.get(n)` and `y().list.get(n)`. for the start or end of a line,
 [`line_interpolate_point`]
 '''
 status = "via_composition"
@@ -317,7 +321,7 @@ geopolars = '[`is_ccw`]'
 status = "parity"
 notes = '''
 Also takes polygons (exterior counter-clockwise, holes clockwise unless `holes_cw=False`) and multi
-kinds (every part); Shapely returns False for those. See [winding
+kinds (every part). Shapely returns False for those. See [winding
 order](../concepts/winding-order.md).
 '''
 
@@ -444,7 +448,7 @@ name = "Exact equality with tolerance"
 geopandas = '`gs.geom_equals_exact`'
 geopolars = '[`is_equal`]'
 status = "parity"
-notes = "Same coordinates in the same order. `abs_tol` is GeoPandas' `tolerance`; adds `rel_tol`."
+notes = "Checks for same coordinates in the same order. GeoPandas has no `rel_tol`."
 
 [[category.op]]
 name = "Identical equality"
@@ -467,7 +471,7 @@ geopandas = '`gs.intersection`'
 geopolars = '[`intersection`]'
 status = "parity"
 notes = '''
-`keep` picks the one dimension to keep; lower-dimensional parts, which GeoPandas returns in a
+`keep` picks the one dimension to keep. Lower-dimensional parts, which GeoPandas returns in a
 GeometryCollection, are dropped. Adds `promote_to_multi`. No `grid_size`.
 '''
 
@@ -550,7 +554,9 @@ geopandas = '`gs.offset_curve`'
 geopolars = '[`offset_curve`]'
 status = "parity"
 notes = '''
-Lines only; Shapely also takes polygons. Gives multilinestrings unless `promote_to_multi="never"`.
+In GeoPolars, this operation takes lines only.
+Shapely also takes polygons (its `exterior`).
+Gives multilinestrings unless `promote_to_multi="never"`.
 '''
 
 [[category.op]]
@@ -574,9 +580,9 @@ geopandas = '`gs.convex_hull`'
 geopolars = '[`convex_hull`]'
 status = "partial"
 notes = '''
-A hull that would be a point or a line is null, as a Polygon column can't hold it; GeoPandas returns
-the Point or LineString. Points are refused; GeoPandas returns them as they are, which is
-`without_m("geometry")`.
+A hull that would be a point or a line is null, as a Polygon column can't hold it.
+GeoPandas returns the Point or LineString.
+Points are refused. GeoPandas gives the trivial solution of the points themselves (without `m`).
 '''
 
 [[category.op]]
@@ -605,9 +611,9 @@ geopandas = '`gs.boundary`'
 geopolars = '[`boundary`]'
 status = "parity"
 notes = '''
-Polygons give a MultiLineString, and multi kinds a list with a boundary per part; GeoPandas merges
+Polygons give a MultiLineString, and multi kinds a list with a boundary per part. GeoPandas merges
 those (for multilinestrings, keeping the endpoints shared by an odd number of parts). (Multi)points
-are refused; GeoPandas returns an empty geometry.
+are refused, while GeoPandas returns an empty geometry.
 '''
 
 [[category.op]]
@@ -679,7 +685,7 @@ geopandas = '`gs.line_merge`'
 geopolars = '[`join_line_strings`]'
 status = "partial"
 notes = '''
-Joins parts end to end in their order; not a graph-based merge, so it doesn't reorder or reverse
+Joins parts end to end in their order. This is not a graph-based merge, so it doesn't reorder or reverse
 parts. Matches GeoPandas when the parts already chain in order. Adds a choice for gaps, and takes
 `list[LineString]`.
 '''
@@ -736,7 +742,7 @@ name = "Force 2D"
 geopandas = '`gs.force_2d`'
 geopolars = '[`force_2d`]'
 status = "parity"
-notes = "Keeps m; add [`without_m`] to drop it, as GeoPandas does."
+notes = "Keeps m, while GeoPandas always drops it."
 
 [[category.op]]
 name = "Force 3D"
@@ -799,7 +805,7 @@ status = "via_composition"
 name = "Extract from collection"
 shapely = '`shp.get_parts`, then a filter'
 status = "missing"
-notes = "Does not apply: GeoPolars has no GeometryCollection."
+notes = "GeoPolars has no GeometryCollection."
 
 [[category.op]]
 name = "Force multi"
@@ -934,7 +940,7 @@ notes = "As for WKB. No `rounding_precision`."
 name = "Hex WKB"
 geopandas = '`gs.to_wkb(hex=True)`, `from_wkb`'
 geopolars = '''
-[`to_wkb`], then `.ext.storage().bin.encode("hex")`; `.str.decode("hex")`, then [`from_wkb`]
+[`to_wkb`], then `.ext.storage().bin.encode("hex")`. `.str.decode("hex")`, then [`from_wkb`]
 '''
 status = "via_composition"
 
@@ -953,8 +959,7 @@ geopolars = '''
 '''
 status = "parity"
 notes = '''
-With `POLARS_GEOPARQUET_READ=1`. A WKB column comes in as `Wkb`; decode it with [`from_wkb`]. Reads
-the bbox covering. See [reading](../io.md#reading).
+No GeoParquet 2.0 support yet
 '''
 
 [[category.op]]
@@ -966,8 +971,7 @@ geopolars = '''
 '''
 status = "parity"
 notes = '''
-With `POLARS_GEOPARQUET_WRITE=1.1`. The CRS must be PROJJSON ([`crs_to_projjson`]), and m can't be
-written. [`with_covering`] adds a bbox covering. See [writing](../io.md#writing).
+No GeoParquet 2.0 support yet
 '''
 
 [[category.op]]
@@ -976,19 +980,13 @@ geopandas = '`gs.to_arrow`, `from_arrow`'
 geopolars = '`pl.DataFrame(table)`, `DataFrame.to_arrow`'
 status = "parity"
 notes = '''
-The storage is GeoArrow, so tables pass both ways, with the CRS. Separated coordinates only;
-interleaved ones panic for now. GeoPandas loses m: for M data, go through [`to_wkb`]. See
-[converting](geopandas.md#converting-between-geopandas-and-geopolars).
+native datatype is arrow.
 '''
 
 [[category.op]]
 name = "Vector files (GDAL / pyogrio)"
 geopandas = '`gpd.read_file`, `GeoDataFrame.to_file`'
 status = "missing"
-notes = '''
-On the roadmap. Until then, read them with GeoPandas and
-[convert](geopandas.md#converting-between-geopandas-and-geopolars).
-'''
 
 [[category.op]]
 name = "File metadata / layers"
@@ -999,16 +997,11 @@ status = "missing"
 name = "PostGIS"
 geopandas = '`gpd.read_postgis`, `GeoDataFrame.to_postgis`'
 status = "missing"
-notes = "Reading is on the roadmap; writing is not."
 
 [[category.op]]
 name = "GeoJSON"
 geopandas = '`gs.to_json`, `GeoDataFrame.from_features`, `to_geo_dict`'
 status = "missing"
-notes = '''
-Reading is on the roadmap. Until then, read it with GeoPandas and
-[convert](geopandas.md#converting-between-geopandas-and-geopolars).
-'''
 
 [[category.op]]
 name = "SVG"
@@ -1020,13 +1013,12 @@ name = "Feather / IPC"
 geopandas = '`gpd.read_feather`, `GeoDataFrame.to_feather`'
 geopolars = '''
 [`read_ipc`](https://docs.pola.rs/api/python/stable/reference/api/polars.read_ipc.html), then
-[`from_wkb`];
+[`from_wkb`].
 [`write_ipc`](https://docs.pola.rs/api/python/stable/reference/api/polars.DataFrame.write_ipc.html)
 '''
 status = "via_composition"
 notes = '''
-Polars IPC keeps the geometry types and the CRS. A GeoPandas file comes in as `Wkb`. GeoPandas can't
-read a Polars file directly: read it with pyarrow, then `GeoDataFrame.from_arrow`.
+Polars IPC keeps the geometry types and the CRS. A GeoPandas file comes in as `Wkb`. 
 '''
 
 [[category]]
@@ -1057,7 +1049,7 @@ A filter on the fields of [`bounds`] (`.ext.storage().struct.field("xmin")`, …
 [`y`] for points
 '''
 status = "via_composition"
-notes = "A bounding-box overlap; `cx` keeps the geometries that intersect the box."
+notes = "A bounding-box overlap. `cx` keeps the geometries that intersect the box."
 
 [[category]]
 name = "Other"
@@ -1080,7 +1072,7 @@ geopolars = '''
 status = "parity"
 notes = '''
 The function gets the stored coordinates, not Shapely geometries. For Shapely:
-`to_wkb("geometry").map_elements(lambda b: f(shapely.from_wkb(b)), return_dtype=...)`; for a
+`to_wkb("geometry").map_elements(lambda b: f(shapely.from_wkb(b)), return_dtype=...)`. For a
 geometry result, [`from_wkb`] the WKB it returns. See [user-defined functions](../udfs.md).
 '''
 
@@ -1097,7 +1089,6 @@ Likely out of scope. Convert to GeoPandas and plot there (see
 name = "Geocoding"
 geopandas = '`gpd.tools.geocode`, `reverse_geocode`'
 status = "missing"
-notes = "Likely out of scope."
 
 [[category]]
 name = "Constructors"
@@ -1138,7 +1129,7 @@ name = "Box"
 shapely = '`shp.box`'
 geopolars = '[`box`]'
 status = "beyond_geopandas"
-notes = "A GeoArrow box type, not a polygon; convert it with [`to_polygon`]."
+notes = "A GeoArrow box type, can be converted to a polygon with [`to_polygon`]."
 
 [[category.op]]
 name = "Box to polygon"
@@ -1153,9 +1144,6 @@ name = "Editing & repair"
 name = "Add holes"
 geopolars = '[`add_holes`]'
 status = "beyond_geopandas"
-notes = '''
-Holes from a linestring, a list of them, or a multilinestring; can close and orient the new rings.
-'''
 
 [[category.op]]
 name = "Add parts"
@@ -1167,7 +1155,7 @@ notes = "Appends parts, promoting singles to the multi kind."
 name = "Sort parts"
 geopolars = '[`sort_parts`]'
 status = "beyond_geopandas"
-notes = "Orders parts and holes; can rotate rings to a canonical start."
+notes = "Can rotate rings to a canonical start."
 
 [[category.op]]
 name = "Close rings"
@@ -1201,7 +1189,7 @@ name = "GeoArrow structural validity"
 geopolars = '[`is_valid_geoarrow`], [`null_out_invalid_geoarrow`]'
 status = "beyond_geopandas"
 notes = '''
-Checks nested nulls and closed rings; optionally non-finite coordinates and the CRS bounds. Also
+Checks nested nulls and closed rings. Optionally non-finite coordinates and the CRS bounds. Also
 takes boxes.
 '''
 
@@ -1224,7 +1212,7 @@ The average of the vertices, without the closing vertex of rings. In GeoPandas:
 name = "Wrap longitude"
 geopolars = '[`wrap_longitude`]'
 status = "beyond_geopandas"
-notes = "Brings longitudes back into range; needs a geographic CRS."
+notes = "Brings longitudes back into range. This needs a geographic CRS."
 
 [[category.op]]
 name = "Force / drop M"
