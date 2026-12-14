@@ -72,7 +72,7 @@ def test_an_empty_list_is_an_empty_linestring() -> None:
 def test_a_null_vertex_nulls_the_whole_linestring() -> None:
     """GeoArrow allows nulls only at the outermost level, so a line with
     a null vertex is a null line.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {
             "vertices": [
@@ -213,7 +213,7 @@ def test_a_null_coordinate_list_is_a_null_linestring() -> None:
 def test_a_null_coordinate_nulls_the_whole_linestring_of_coords() -> None:
     """The same rule as for vertices: a vertex with a null `y` is not a vertex,
     so its line cannot stand.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {"lon": [[1.0, 3.0], [1.0]], "lat": [[2.0, None], [2.0]]}, schema=_XY_COORDS
     ).select(geo.line_string("lon", "lat").alias("line"))

@@ -1,6 +1,6 @@
 """Testing `null_out_invalid_geoarrow`:
 GeoArrow allows nulls only at the outermost level.
-<https://geoarrow.org/format.html#missing-values-null>
+<https://geoarrow.org/format.html#missing-values-nulls>
 """
 
 from __future__ import annotations

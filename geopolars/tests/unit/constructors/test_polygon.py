@@ -111,7 +111,7 @@ def test_an_empty_list_is_an_empty_polygon() -> None:
 def test_a_null_ring_nulls_the_whole_polygon() -> None:
     """GeoArrow allows nulls only at the outermost level,
     so a polygon with a null ring is a null polygon.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {"rings": [[*_TRIANGLE, None], _TRIANGLE, None]},
         schema={"rings": _XY_RINGS},

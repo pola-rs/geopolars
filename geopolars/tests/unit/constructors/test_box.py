@@ -84,7 +84,7 @@ def test_integer_bounds_are_accepted() -> None:
 
 
 def test_a_null_bound_nulls_the_whole_box() -> None:
-    """See https://geoarrow.org/format.html#missing-values-null"""
+    """See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {
             "xmin": [None, 0.0, 0.0],

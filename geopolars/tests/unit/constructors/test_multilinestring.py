@@ -104,7 +104,7 @@ def test_a_single_linestring_is_a_valid_multilinestring() -> None:
 
 def test_a_null_linestring_nulls_the_whole_multilinestring() -> None:
     """GeoArrow allows nulls only at the outermost level.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {"lines": [[*_SEGMENT, None], _SEGMENT, None]},
         schema={"lines": _XY_LINES},

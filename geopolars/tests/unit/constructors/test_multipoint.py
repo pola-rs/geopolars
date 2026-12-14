@@ -77,7 +77,7 @@ def test_a_single_point_is_a_valid_multipoint() -> None:
 def test_a_null_point_nulls_the_whole_multipoint() -> None:
     """GeoArrow allows nulls only at the outermost level,
     so a multipoint with a null point is a null multipoint.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {
             "points": [
@@ -207,7 +207,7 @@ def test_an_empty_coordinate_list_is_an_empty_multipoint() -> None:
 
 
 def test_a_null_coordinate_list_is_a_null_multipoint() -> None:
-    """See https://geoarrow.org/format.html#missing-values-null"""
+    """See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {"lon": [[1.0], None], "lat": [[2.0], None]}, schema=_XY_COORDS
     ).select(geo.multi_point("lon", "lat").alias("multipoint"))
@@ -216,7 +216,7 @@ def test_a_null_coordinate_list_is_a_null_multipoint() -> None:
 
 
 def test_a_null_coordinate_nulls_the_whole_multipoint_of_coords() -> None:
-    """See https://geoarrow.org/format.html#missing-values-null"""
+    """See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {"lon": [[1.0, 3.0], [1.0]], "lat": [[2.0, None], [2.0]]}, schema=_XY_COORDS
     ).select(geo.multi_point("lon", "lat").alias("multipoint"))

@@ -92,7 +92,7 @@ def test_a_single_polygon_is_a_valid_multipolygon() -> None:
 
 def test_a_null_polygon_nulls_the_whole_multipolygon() -> None:
     """GeoArrow allows nulls only at the outermost level.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {"polygons": [[*_SQUARE, None], _SQUARE, None]},
         schema={"polygons": _XY_POLYGONS},
@@ -354,7 +354,7 @@ def test_one_polygon_with_a_ring_that_is_no_ring_nulls_the_multipolygon() -> Non
 
 def test_a_ring_that_is_no_ring_leaves_no_null_inside_the_multipolygon() -> None:
     """GeoArrow allows nulls only at the outermost level.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     out = _from_polygons([_SQUARE_POLYGON, _OPEN_POLYGON], [_SQUARE_POLYGON])
 
     level = out.ext.storage().to_arrow()

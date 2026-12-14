@@ -71,7 +71,7 @@ def test_integer_coordinates_are_accepted() -> None:
 
 def test_a_null_coordinate_nulls_the_whole_point() -> None:
     """Null coordinate must null the entire point.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     df = pl.DataFrame(
         {
             "x": [None, 1.0, 1.0, 1.0],
