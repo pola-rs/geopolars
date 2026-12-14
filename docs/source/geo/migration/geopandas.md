@@ -93,54 +93,5 @@ df = pl.DataFrame(gdf.to_arrow()).with_columns(
 
 Finally, both read and write [GeoParquet](../io.md#geoparquet).
 
-## Operations Dictionary
-
-Most GeoPandas operations have a GeoPolars counterpart in the `geo` module. The table below lists
-the most common ones. Each also works as a method in the `geo` namespace, so `geo.area("geometry")`
-is the same as `geo.col("geometry").geo.area()`.
-
-| GeoPandas                                        | GeoPolars                                                                                |
-| ------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| `gpd.read_parquet(path)`                         | `pl.scan_parquet(path)`, with [GeoParquet reading](../io.md#reading) switched on         |
-| `gdf.to_parquet(path)`                           | `df.write_parquet(path)`, with [GeoParquet writing](../io.md#writing) switched on        |
-| `gpd.points_from_xy(x, y, crs=...)`              | `geo.point("x", "y", crs=...)`                                                           |
-| `GeoSeries.from_wkt(...)`, `from_wkb(...)`       | `geo.from_wkt(..., dtype)`, `geo.from_wkb(..., dtype)`                                   |
-| `.to_wkt()`, `.to_wkb()`                         | `geo.to_wkt`, `geo.to_wkb`                                                               |
-| `.set_crs(...)`, `.to_crs(...)`                  | `geo.set_crs`, `geo.to_crs`                                                              |
-| `.area`, `.length`                               | `geo.area`, `geo.length`                                                                 |
-| `.distance(other)`                               | `geo.distance` for points, `geo.length(geo.shortest_line_between(a, b))` for other kinds |
-| `.bounds`, `.total_bounds`                       | `geo.bounds`, `geo.total_bounds`                                                         |
-| `.centroid`                                      | `geo.centroid`                                                                           |
-| `.x`, `.y`, `.z`, `.get_coordinates()`           | `geo.x`, `geo.y`, `geo.z`                                                                |
-| `.count_coordinates()`                           | `geo.count_coordinates`                                                                  |
-| `.exterior`, `.interiors`, `.boundary`           | `geo.exterior`, `geo.interior`, `geo.boundary`                                           |
-| `.explode()`                                     | `geo.parts`, followed by Polars' `explode`                                               |
-| `.is_valid`                                      | `geo.is_valid_ogc` (see [validity](../concepts/validity.md))                             |
-| `.is_empty`, `.is_simple`, `.is_ring`, `.is_ccw` | `geo.is_empty`, `geo.is_simple`, `geo.is_ring`, `geo.is_ccw`                             |
-| `.geom_equals_exact(...)`, `.geom_equals(...)`   | `geo.is_equal`, `geo.is_topologically_equal`                                             |
-| `.relate(other)`                                 | `geo.relate`                                                                             |
-| `.orient_polygons()`                             | `geo.to_ccw`, `geo.to_cw` (see [winding order](../concepts/winding-order.md))            |
-| `.reverse()`                                     | `geo.reverse`                                                                            |
-| `.remove_repeated_points()`                      | `geo.remove_repeats_in_succession`                                                       |
-| `.force_2d()`, `.force_3d()`                     | `geo.force_2d`, `geo.force_3d`                                                           |
-| `.buffer(...)`, `.offset_curve(...)`             | `geo.buffer`, `geo.offset_curve`                                                         |
-| `.simplify(...)`                                 | `geo.simplify`                                                                           |
-| `.convex_hull`                                   | `geo.convex_hull`                                                                        |
-| `.intersection(other)`, `.difference(other)`     | `geo.intersection`, `geo.difference`                                                     |
-| `.shortest_line(other)`                          | `geo.shortest_line_between`                                                              |
-| `.interpolate(distance)`                         | `geo.line_interpolate_point`                                                             |
-| `.affine_transform(...)`                         | `geo.affine_transform`, which takes the same matrix                                      |
-| `.translate`, `.rotate`, `.scale`, `.skew`       | `geo.translate`, `geo.rotate`, `geo.scale`, `geo.skew`                                   |
-| `.apply(...)`                                    | Polars' `map_elements` (see [user-defined functions](../udfs.md))                        |
-
-## Not available yet
-
-Some things you might reach for in GeoPandas are not in GeoPolars yet:
-
-- Spatial joins (`sjoin`, `sjoin_nearest`) and a spatial index (`sindex`).
-- Predicates such as `intersects`, `contains` and `within`. For now, `geo.relate` gives the
-  [DE-9IM](https://en.wikipedia.org/wiki/DE-9IM) matrix that each of these is defined by: a short
-  code that describes how two geometries meet.
-- `union_all`, `dissolve` and `make_valid`.
-- Plotting. Convert to GeoPandas, and plot from there.
-- Reading GeoJSON, shapefiles and other GDAL formats. Read them with GeoPandas, and convert.
+For every GeoPandas operation and how to do it in GeoPolars, or whether it is still missing, see
+[GeoPandas parity](geopandas-parity.md).

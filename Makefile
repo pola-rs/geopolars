@@ -1,6 +1,6 @@
 SHELL=/bin/bash
 
-.PHONY: help install install-release wheel docs docs-api docs-api-build docs-guide docs-guide-build docs-guide-serve docs-guide-stage polars-src pre-commit fmt clippy doc-rust test test-all test-rust test-python test-python-all clean
+.PHONY: help install install-release wheel docs docs-api docs-api-build docs-guide docs-guide-build docs-guide-serve docs-guide-stage polars-src pre-commit fmt geopandas-parity clippy doc-rust test test-all test-rust test-python test-python-all clean
 
 # The polars commit we build against. Cargo.toml is the source of truth;
 # this checks out the same commit, for the docs config,
@@ -85,6 +85,7 @@ GUIDE_PROBLEMS := ^WARNING\b|code block exited with|Could not find
 ## and also on unknown API keys and macros that raise, which Polars lets through.
 docs-guide: install
 	$(INSTALL_GUIDE_DEPS)
+	$(MAKE) geopandas-parity
 	$(MAKE) docs-guide-build
 
 ## Serve the guides with zensical on localhost:8000.
@@ -142,11 +143,16 @@ pre-commit: fmt clippy doc-rust test
 ## Lint and format the Python with ruff, format the Rust with rustfmt,
 ## and the markdown, TOML and JSON with dprint.
 # dprint.json is the Polars config, so that our files format as theirs do.
-fmt:
+fmt: geopandas-parity
 	.venv/bin/ruff check --fix
 	.venv/bin/ruff format
 	cargo fmt --all
 	dprint fmt
+
+## Render the GeoPandas parity page of the user guide from docs/geopandas-parity.toml.
+geopandas-parity:
+	.venv/bin/python scripts/geopandas_parity.py
+	dprint fmt docs/source/geo/migration/geopandas-parity.md
 
 ## Lint the Rust with clippy, as CI does.
 # Without default features, as in `make test-rust`.
