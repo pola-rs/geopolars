@@ -14,10 +14,11 @@ POLARS_FOR_UV := $(if $(shell grep -s '^polars = { path = "$(POLARS_DIR)/' pypro
 
 # uv only notices a path source changed if its pyproject.toml did,
 # so after a new checkout force it to rebuild polars.
+# `--inexact` keeps the docs tools that `docs-api` and `docs-guide` install outside the default group.
 UV_SYNC = if [ -e $(POLARS_DIR)/.reinstall ]; then \
 		reinstall="--reinstall-package polars --reinstall-package polars-runtime-32"; \
 	fi; \
-	uv sync $$reinstall $(UV_SYNC_ARGS) && rm -f $(POLARS_DIR)/.reinstall
+	uv sync --inexact $$reinstall $(UV_SYNC_ARGS) && rm -f $(POLARS_DIR)/.reinstall
 
 ## Sync the venv, building the plugin unoptimized (fast edit-compile loop).
 # this builds polars as debug.
