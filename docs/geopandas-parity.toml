@@ -48,12 +48,15 @@ Counts z by default (GeoPandas is 2D);
 name = "Distance"
 geopandas = '`gs.distance`'
 geopolars = '[`distance`]'
-status = "partial"
+status = "parity"
 notes = '''
-Point ↔ point only; for other kinds, take [`length`] of [`shortest_line_between`] (with
-`distance_method="planar"` for GeoPandas' number in a geographic CRS). Adds a planar/geodesic
-choice. Counts z when both points have it (`include_z=False` to match GeoPandas). Broadcasts a
-single geometry against a column.
+[`distance`] takes points only. For other kinds, take the [`length`] of [`shortest_line_between`],
+which matches GeoPandas to within floating-point rounding (a few ulps):
+`length(shortest_line_between("a", "b"), distance_method="planar")`. That gives 0.0 where either
+side is empty, where GeoPandas gives NaN; wrap it in `pl.when(is_empty(line)).then(float("nan"))` to
+match. Adds a planar/geodesic choice (`distance_method="planar"` for GeoPandas' number in a
+geographic CRS). Counts z when both points have it (`include_z=False` to match GeoPandas).
+Broadcasts a single geometry against a column.
 '''
 
 [[category.op]]
@@ -97,10 +100,12 @@ status = "missing"
 name = "Count coordinates"
 geopandas = '`gs.count_coordinates`'
 geopolars = '[`count_coordinates`]'
-status = "partial"
+status = "parity"
 notes = '''
-GeoPolars skips the closing coordinate of each polygon ring, so polygon counts are lower than
-Shapely's by one per ring. Empty (all-NaN) vertices are skipped unless `include_empty=True`.
+GeoPolars skips the closing coordinate of each polygon ring; count on the [`boundary`] to get
+Shapely's number: `count_coordinates(boundary("geometry"), include_empty=True)` (for multipolygons,
+inside `list.eval`, then `.list.sum()`). Empty (all-NaN) vertices are skipped unless
+`include_empty=True`; Shapely counts them in lines.
 '''
 
 [[category.op]]
@@ -167,18 +172,24 @@ running past 180 (e.g. 170 to 190).
 name = "Geometry type"
 geopandas = '`gs.geom_type`, `type`'
 geopolars = 'The column dtype (`PointXY`, `PolygonXYZ`, …)'
-status = "partial"
+status = "via_composition"
 notes = '''
 GeoPolars columns are typed: one geometry kind per column, no mixed columns or GeometryCollection.
-The type is known at plan time, not per row.
+The type is known at plan time, not per row. For GeoPandas' per-row column, write it from the dtype:
+`pl.when(pl.col("geometry").is_not_null()).then(pl.lit("Polygon"))`.
 '''
 
 [[category.op]]
 name = "Has Z / has M"
 geopandas = '`gs.has_z`, `has_m`'
 geopolars = 'The dimension of the column dtype (XY, XYZ, XYM or XYZM)'
-status = "partial"
-notes = "Column-level rather than per-row."
+status = "via_composition"
+notes = '''
+Column-level rather than per-row. For GeoPandas' per-row answer: `pl.lit(False)` in a column without
+z, and `pl.col("geometry").is_not_null()` in one with z. GEOS drops the z of a multi geometry
+without parts; `(parts("geometry").list.len() > 0).fill_null(False)` matches that for multi kinds.
+The same goes for m.
+'''
 
 [[category.op]]
 name = "Coordinate accessors x / y / z / m"
@@ -210,10 +221,12 @@ notes = "No precision model is stored on GeoPolars geometries."
 name = "CRS inspection"
 geopandas = '`gs.crs` (a pyproj CRS)'
 geopolars = 'The CRS in the dtype metadata'
-status = "partial"
+status = "via_composition"
 notes = '''
 GeoPolars stores the CRS (a string or PROJJSON) in the extension type metadata; there is no pyproj
-CRS object. [`crs_to_projjson`] rewrites it as PROJJSON. Opaque SRIDs are refused for reprojection.
+CRS object. `pyproj.CRS(json.loads(df.schema["geometry"].ext_metadata())["crs"])` gives GeoPandas'
+`gs.crs`. [`is_geographic`] tells whether it is geographic, and [`crs_to_projjson`] rewrites it as
+PROJJSON. Opaque SRIDs (`"crs_type": "srid"`) are not EPSG codes, and are refused for reprojection.
 '''
 
 [[category.op]]
@@ -232,8 +245,11 @@ status = "missing"
 name = "Topological dimension"
 shapely = '`shp.get_dimensions`'
 geopolars = 'The column dtype'
-status = "partial"
-notes = "Known from the dtype, not per row."
+status = "via_composition"
+notes = '''
+Known from the dtype, not per row: 0 for (multi)points, 1 for lines, 2 for polygons. Per row, as
+Shapely gives it: `pl.when(pl.col("geometry").is_not_null()).then(2).otherwise(-1)`.
+'''
 
 [[category.op]]
 name = "Start / end / nth vertex"
@@ -297,22 +313,27 @@ notes = "Native for points and multipoints; GEOS for lines and polygon rings (x/
 [[category.op]]
 name = "Is ring"
 geopandas = '`gs.is_ring`'
-geopolars = '[`is_ring`] and [`is_simple`]'
-status = "partial"
+geopolars = '[`is_simple`], [`is_empty`] and [`boundary`]'
+status = "via_composition"
 notes = '''
-GeoPolars' `is_ring` is closed (in x, y and z) with at least 4 vertices, without a simplicity check
-(Shapely's `is_ring` is closed in x/y and simple). Combine it with [`is_simple`] for Shapely's
-semantics. MultiLineString parts are chained into one ring.
+On a LineString column:
+`is_simple("geometry") & ~is_empty("geometry") & is_empty(boundary(force_2d("geometry")))`; for
+other kinds, Shapely's `is_ring` is always false. [`is_ring`] is not the same: it requires equal z at
+the ends and at least 4 vertices, has no simplicity check, and chains MultiLineString parts into one
+ring.
 '''
 
 [[category.op]]
 name = "Is closed"
 geopandas = '`gs.is_closed`'
-geopolars = '[`is_ring`]'
-status = "partial"
+geopolars = '[`is_empty`] and [`boundary`]'
+status = "via_composition"
 notes = '''
-The closest equivalent, but it also requires at least 4 vertices and equal z at the ends.
-MultiLineString: GeoPolars chains the parts into one ring; GeoPandas needs every part closed.
+On a LineString column: `~is_empty("geometry") & is_empty(boundary(force_2d("geometry")))`. On a
+MultiLineString column every part must be closed:
+`parts(force_2d("geometry")).list.eval(~is_empty(pl.element()) & is_empty(boundary(pl.element()))).list.all() & ~is_empty("geometry")`.
+[`is_ring`] is not the same: it requires equal z at the ends and at least 4 vertices, and chains
+MultiLineString parts into one ring.
 '''
 
 [[category.op]]
@@ -590,8 +611,9 @@ geopandas = '`gs.convex_hull`'
 geopolars = '[`convex_hull`]'
 status = "partial"
 notes = '''
-Points are refused, and hulls that would be a point or line (straight lines, 1–2 points) are null;
-GeoPandas returns the Point or LineString. Keeps z, drops m.
+Hulls that would be a point or line (straight lines, 1–2 distinct points) are null; GeoPandas
+returns the Point or LineString, which a Polygon column can't hold. Points are refused; for them
+GeoPandas returns the point itself, which is `without_m("geometry")`. Keeps z, drops m.
 '''
 
 [[category.op]]
@@ -618,10 +640,15 @@ status = "missing"
 name = "Boundary"
 geopandas = '`gs.boundary`'
 geopolars = '[`boundary`]'
-status = "partial"
+status = "parity"
 notes = '''
-(Multi)points are refused (GeoPandas returns empty). Polygons always give a MultiLineString.
-Multi-types return a list, one boundary per part (no mod-2 rule).
+(Multi)points are refused (GeoPandas returns an empty GeometryCollection). Polygons always give a
+MultiLineString. A line is closed only if z matches too, where GeoPandas looks at x and y. Multi
+kinds return a list, one boundary per part. GeoPandas' MultiPolygon boundary is
+`multi_line_string_from_line_strings(boundary("geometry").list.eval(parts(pl.element())).list.eval(pl.element().explode()))`.
+For a MultiLineString, GeoPandas keeps the endpoints shared by an odd number of parts (the mod-2
+rule). In 2D, with `pts` the exploded per-part boundaries built the same way:
+`multi_point_from_points(pts.list.eval(pl.element().unique(maintain_order=True).filter(pl.element().unique_counts() % 2 == 1).sort()))`.
 '''
 
 [[category.op]]
@@ -665,7 +692,9 @@ geopolars = '[`snap_to_grid`]'
 status = "partial"
 notes = '''
 Rounds coordinates to a grid (x/y/z, with a choice of rounding mode; m is kept). It does not repair
-the topology the way the precision reducer of GEOS does.
+the topology the way the precision reducer of GEOS does, so polygons can't be matched. GEOS also
+rounds halves up, which none of the rounding modes does, and fractional grids differ in the last
+bits.
 '''
 
 [[category.op]]
@@ -692,8 +721,9 @@ geopandas = '`gs.line_merge`'
 geopolars = '[`join_line_strings`]'
 status = "partial"
 notes = '''
-Joins parts end to end in order, with a choice of how to handle gaps (null, bridge or split). Not a
-full graph-based merge. Also takes `list[LineString]`.
+Joins parts end to end in the order they come, with a choice of how to handle gaps (null, bridge or
+split). Not a full graph-based merge: parts out of order or reversed are not joined, and it joins at
+junctions of three or more lines, where GEOS stops. Also takes `list[LineString]`.
 '''
 
 [[category.op]]
@@ -726,8 +756,9 @@ geopandas = '`gs.normalize`'
 geopolars = '''[`sort_parts`] with `rings="rotate"` and `descending=True`, then [`to_cw`]'''
 status = "partial"
 notes = '''
-Approximates Shapely's canonical form for (multi)polygons and closed lines; the ordering rules are
-not guaranteed to match. Open linestrings raise, and [`to_cw`] refuses (multi)points.
+Approximates Shapely's canonical form for (multi)polygons and closed lines. The order of holes and
+parts often differs: GEOS sorts them by vertex count first, [`sort_parts`] by vertices only. Open
+linestrings raise, and [`to_cw`] refuses (multi)points.
 '''
 
 [[category.op]]
@@ -760,9 +791,12 @@ notes = "A cast. Keeps m, unlike GeoPandas; add [`without_m`] to drop it."
 name = "Force 3D"
 geopandas = '`gs.force_3d(z=0)`'
 geopolars = '[`force_3d`]'
-status = "partial"
+status = "parity"
 notes = '''
-GeoPolars always fills z with 0.0 (NaN when empty); GeoPandas takes a z value or array.
+GeoPolars fills z with 0.0 (NaN when empty); GeoPandas takes a z value or array. Add it:
+`translate(force_3d("geometry"), (0, 0, z))`, where `z` is a number or a column. GeoPandas leaves
+XYZ and XYM geometries as they are, and on XYZM replaces z and drops m:
+`translate(force_3d(force_2d(without_m("geometry"))), (0, 0, z))`.
 '''
 
 [[category.op]]
@@ -1004,11 +1038,12 @@ With `POLARS_GEOPARQUET_WRITE=1.1`. A CRS has to be PROJJSON: convert it with
 name = "Arrow interop"
 geopandas = '`gs.to_arrow`, `from_arrow`'
 geopolars = '`pl.DataFrame(table)`, `DataFrame.to_arrow`'
-status = "partial"
+status = "parity"
 notes = '''
 The storage is GeoArrow, so tables pass both ways, with the CRS. Only separated coordinates
-(`interleaved=False`); interleaved ones currently panic rather than raise. See
-[converting](geopandas.md#converting-between-geopandas-and-geopolars).
+(`interleaved=False`); interleaved ones currently panic rather than raise. GeoPandas' own GeoArrow
+code loses or refuses m, so for M data go through WKB: [`to_wkb`] before `from_arrow`, [`from_wkb`]
+after `to_arrow`. See [converting](geopandas.md#converting-between-geopandas-and-geopolars).
 '''
 
 [[category.op]]
@@ -1110,10 +1145,13 @@ geopandas = '`gs.apply`'
 geopolars = '''
 [`Expr.map_elements`](https://docs.pola.rs/api/python/stable/reference/expressions/api/polars.Expr.map_elements.html)
 '''
-status = "partial"
+status = "parity"
 notes = '''
 The function gets the stored coordinates (a dict for a point, a Series otherwise), not Shapely
-geometries. See [user-defined functions](../udfs.md).
+geometries. For Shapely geometries, go through WKB:
+`to_wkb("geometry").map_elements(lambda b: f(shapely.from_wkb(b)), return_dtype=..., skip_nulls=False)`.
+For a geometry result, return `shapely.to_wkb(...)` as `pl.Binary` and wrap it in [`from_wkb`], with
+the CRS. See [user-defined functions](../udfs.md).
 '''
 
 [[category.op]]
