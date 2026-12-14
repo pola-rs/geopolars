@@ -124,7 +124,7 @@ def test_the_namespace_matches_the_function() -> None:
 
 def test_a_null_multipolygon_leaves_no_null_inside_the_exteriors() -> None:
     """GeoArrow allows nulls only at the outermost level.
-    See https://geoarrow.org/format.html#missing-values-null"""
+    See https://geoarrow.org/format.html#missing-values-nulls"""
     df = _multipolygons([[_SQUARE], []], None)
 
     level = df.select(geo.exterior("multi")).to_series().ext.storage().to_arrow()

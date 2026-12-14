@@ -63,7 +63,7 @@ def point(
     # the coordinates are never copied or crossed over FFI.
     #
     # Null coordinate must null the entire point.
-    # https://geoarrow.org/format.html#missing-values-null
+    # https://geoarrow.org/format.html#missing-values-nulls
     # TODO: The spec can be interpreted as saying that 'm' may also not be null.
     # That really limits usability, no?
     complete = pl.all_horizontal([coord.is_not_null() for coord in coords])

@@ -56,11 +56,11 @@ Leave it on when it holds many, as skipping their work is then the bigger saving
 
 This argument is very useful for kernels that forward to GEOS.
 GEOS cannot handle an empty point inside a geometry, nor any other NaN or infinite x or y
-(see `Non-finite and inner empties in GEOS-backed kernels <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#non-finite-and-inner-empties-in-geos-backed-kernels>`_ in the user guide).
+(see `Non-finite and inner empties in GEOS-backed kernels <https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#non-finite-and-inner-empties-in-geos-backed-kernels>`_ in the user guide).
 These kernels run the check while they convert a row into a GEOS geometry.
 
 With the check on, a NaN or infinite coordinate never comes out as a plausible finite number
-(see `Non-finite <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#non-finite>`_ in the user guide).
+(see `Non-finite <https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#non-finite>`_ in the user guide).
 Turning it off gives the same result for most rows,
 but it is not guaranteed to always give the same values.
 A native kernel may give a different non-finite outcome,
@@ -181,7 +181,7 @@ Data stored from 0 to 360 then measures as it would from -180 to 180,
 as does a box across the antimeridian (see `to_polygon`).
 
 A non-finite `x` or `y` never lies outside the bounds, so neither does an empty point inside a geometry
-(see `Bounds <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#bounds>`_ in the user guide).
+(see `Bounds <https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#bounds>`_ in the user guide).
 When `area` measures geodesically, `early_coord_check` runs first.
 A row that fails it gets NaN, without its coordinates being checked against the bounds.
 
@@ -260,7 +260,7 @@ and functions that add to a geometry like `add_parts`.
 It is independent of `null_parts`.
 Existing parts are not affected.
 
-Empty parts are found as `Empty geometries <https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/concepts/nulls-nan-and-empty.md#empty-geometries>`_ in the user guide.
+Empty parts are found as `Empty geometries <https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#empty-geometries>`_ in the user guide.
 
 - `empty_parts="keep"` adds an empty part like any other.
 - `empty_parts="drop"` leaves out the empty parts.

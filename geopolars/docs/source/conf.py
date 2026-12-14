@@ -35,7 +35,7 @@ default_role = "code"
 maximum_signature_line_length = 88
 
 # sphinx-autosummary-accessors - build docs for namespace accessors like `Expr.geo`
-# https://sphinx-autosummary-accessors.readthedocs.io/en/stable/
+# https://sphinx-autosummary-accessors.readthedocs.io/en/latest/
 templates_path = [sphinx_autosummary_accessors.templates_path]
 
 exclude_patterns = ["Thumbs.db", ".DS_Store"]

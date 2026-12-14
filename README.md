@@ -1,5 +1,5 @@
 <h1 align="center">
-  <img src="static/geopolars-logo-transparent.svg" alt="GeoPolars logo" width="600"/>
+  <img src="https://raw.githubusercontent.com/pola-rs/geopolars/main/static/geopolars-logo-transparent.svg" alt="GeoPolars logo" width="600"/>
 </h1>
 
 <div align="center">
