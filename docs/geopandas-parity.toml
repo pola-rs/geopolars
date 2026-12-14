@@ -345,81 +345,93 @@ name = "DE-9IM pattern match"
 geopandas = '`gs.relate_pattern`'
 geopolars = '[`relate`], then `.str.contains` with a regex'
 status = "via_composition"
-notes = "Translate the pattern to a regex: `T` → `[012]`, `*` → `.`, and `F`, `0`, `1`, `2` as they are."
+notes = '''
+Translate the pattern to a regex: `T` → `[012]`, `*` → `.`, and `F`, `0`, `1`, `2` as they are.
+Slower than a dedicated predicate, as it computes the full matrix.
+'''
 
 [[category.op]]
 name = "Intersects"
 geopandas = '`gs.intersects`'
-status = "missing"
-notes = '''
-Until then, match the DE-9IM matrix from [`relate`]. Slower, as it computes the full matrix.
-'''
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
+notes = '`~relate("a", "b").str.contains("^FF.FF....$")`.'
 
 [[category.op]]
 name = "Contains"
 geopandas = '`gs.contains`'
-status = "missing"
-notes = "Until then, match the DE-9IM matrix from [`relate`] against `T*****FF*`."
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
+notes = 'Regex: `^[012].....FF.$`.'
 
 [[category.op]]
 name = "Contains properly"
 geopandas = '`gs.contains_properly`'
-status = "missing"
-notes = "Until then, match the DE-9IM matrix from [`relate`] against `T**FF*FF*`."
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
+notes = 'Regex: `^[012]..FF.FF.$`.'
 
 [[category.op]]
 name = "Within"
 geopandas = '`gs.within`'
-status = "missing"
-notes = "Until then, match the DE-9IM matrix from [`relate`] against `T*F**F***`."
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
+notes = 'Regex: `^[012].F..F...$`.'
 
 [[category.op]]
 name = "Covers"
 geopandas = '`gs.covers`'
-status = "missing"
-notes = "Until then, match the DE-9IM matrix from [`relate`] against the covers patterns."
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
+notes = 'Regex: `^(?:[012].....|.[012]....|...[012]..|....[012].)FF.$`.'
 
 [[category.op]]
 name = "Covered by"
 geopandas = '`gs.covered_by`'
-status = "missing"
-notes = "Until then, match the DE-9IM matrix from [`relate`] against the covered-by patterns."
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
+notes = 'Regex: `^(?:[012].F..F|.[012]F..F|..F[012].F|..F.[012]F)...$`.'
 
 [[category.op]]
 name = "Touches"
 geopandas = '`gs.touches`'
-status = "missing"
-notes = "Until then, match the DE-9IM matrix from [`relate`] against the touches patterns."
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
+notes = 'Regex: `^F(?:[012].......|..[012].....|...[012]....)$`.'
 
 [[category.op]]
 name = "Crosses"
 geopandas = '`gs.crosses`'
-status = "missing"
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
 notes = '''
-Until then, match the DE-9IM matrix from [`relate`]. The pattern depends on the dimensions of both
-sides.
+Regex, by the dimensions of the two columns: `a` lower `^[012].[012]......$`, `a` higher
+`^[012].....[012]..$`, two lines `^0........$`. Two points or two polygons never cross.
 '''
 
 [[category.op]]
 name = "Overlaps"
 geopandas = '`gs.overlaps`'
-status = "missing"
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
 notes = '''
-Until then, match the DE-9IM matrix from [`relate`]. The pattern depends on the dimensions of both
-sides.
+Regex, for two columns of the same dimension: `^1.[012]...[012]..$` for lines,
+`^[012].[012]...[012]..$` otherwise. Different dimensions never overlap.
 '''
 
 [[category.op]]
 name = "Disjoint"
 geopandas = '`gs.disjoint`'
-status = "missing"
-notes = "Until then, match the DE-9IM matrix from [`relate`] against `FF*FF****`."
+geopolars = '[`relate`], then `.str.contains`'
+status = "via_composition"
+notes = 'Regex: `^FF.FF....$`.'
 
 [[category.op]]
 name = "Within distance"
 geopandas = '`gs.dwithin`'
-status = "missing"
-notes = "For points: [`distance`] `<= d`."
+geopolars = '[`length`] of [`shortest_line_between`], then `<= d`'
+status = "via_composition"
+notes = "For points, [`distance`] `<= d` is shorter."
 
 [[category.op]]
 name = "Topological equality"
