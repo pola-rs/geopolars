@@ -1,4 +1,5 @@
-# Build the wheels, publish them to PyPI, and tag the release as v<version>.
+# Build the wheels, publish them to PyPI, deploy the API reference to docs.pola.rs,
+# and tag the release as v<version>.
 # Run it as a dry run to build and smoke-test the wheels without publishing.
 
 name: Release Python
@@ -155,6 +156,53 @@ jobs:
 
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
+
+  # Polars serves docs.pola.rs from the gh-pages branch of pola-rs/polars.
+  deploy-docs:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out codebase
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+
+      # https://github.com/marketplace/actions/astral-sh-setup-uv
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d
+        with:
+          python-version: '3.14'
+          activate-environment: true
+
+      - name: Download wheel
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: wheels-x86_64-unknown-linux-gnu
+          path: dist
+
+      # The wheel has the `@doc` docstrings filled in, so Sphinx documents the release as is.
+      - name: Install Python dependencies
+        run: |
+          uv pip install --group docs polars dist/*.whl
+
+      - name: Build docs
+        run: |
+          sphinx-build -M html geopolars/docs/source target/docs --fail-on-warning
+
+      # https://github.com/marketplace/actions/deploy-to-github-pages
+      - name: Deploy docs
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          repository-name: pola-rs/polars
+          branch: gh-pages
+          # Needs write access to the contents of pola-rs/polars.
+          token: ${{ secrets.POLARS_DOCS_TOKEN }}
+          folder: target/docs/html
+          target-folder: api/geopolars/stable
+          single-commit: true
 
   create-tag:
     needs: publish
