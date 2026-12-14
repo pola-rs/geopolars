@@ -141,10 +141,12 @@ pre-commit: fmt clippy doc-rust test
 ## Lint and format the Python with ruff, format the Rust with rustfmt,
 ## and the markdown, TOML and JSON with dprint.
 # dprint.json is the Polars config, so that our files format as theirs do.
+# The GeoPandas parity page is rendered from its TOML first, so that dprint formats it too.
 fmt:
 	.venv/bin/ruff check --fix
 	.venv/bin/ruff format
 	cargo fmt --all
+	.venv/bin/python scripts/geopandas_parity.py
 	dprint fmt
 
 ## Lint the Rust with clippy, as CI does.
