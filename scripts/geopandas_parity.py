@@ -98,7 +98,7 @@ def table(header: list[str], rows: list[list[str]]) -> str:
 
 
 def check(op: dict, where: str) -> None:
-    status = op["status"]
+    status = op.get("status")
     if status not in STATUSES:
         fail(
             f"{where}: unknown status `{status}`, expected one of {', '.join(STATUSES)}"
