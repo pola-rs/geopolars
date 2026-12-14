@@ -140,22 +140,46 @@ def summary(categories: list[dict]) -> str:
     return f"{headline}\n\n{counts}"
 
 
+# `md_in_html` only renders the markdown in an element that has this attribute,
+# and in none of its children that lack it.
+MD = ' markdown="1"'
+
+
+def html_row(cells: list[str], tag: str = "td") -> str:
+    return f"<tr{MD}>" + "".join(f"<{tag}{MD}>{c}</{tag}>" for c in cells) + "</tr>"
+
+
 def category_section(category: dict, urls: dict[str, str]) -> str:
+    """An HTML table, as only that can give the notes of an op a row of their own, full width.
+
+    The rows are not indented, as markdown would take an indented line for code.
+    """
+    header = ["Operation", "GeoPandas", "GeoPolars", "Status"]
     rows = []
     for op in category["op"]:
         where = f"{category['name']} / {op['name']}"
         check(op, where)
-        rows.append(
-            [
-                cell(op["name"]),
-                geopandas_cell(op),
-                link_api(cell(op.get("geopolars", "—")), urls, where),
-                pill(op["status"]),
-                link_api(cell(op.get("notes", "")), urls, where),
-            ]
-        )
-    header = ["Operation", "GeoPandas", "GeoPolars", "Status", "Notes"]
-    return f"## {category['name']}\n\n{table(header, rows)}"
+        cells = [
+            cell(op["name"]),
+            geopandas_cell(op),
+            link_api(cell(op.get("geopolars", "—")), urls, where),
+            pill(op["status"]),
+        ]
+        rows.append(html_row(cells))
+        if "notes" in op:
+            notes = link_api(cell(op["notes"]), urls, where)
+            rows.append(
+                f'<tr class="geo-notes"{MD}><td colspan="{len(header)}"{MD}>{notes}</td></tr>'
+            )
+    lines = [
+        f"<table{MD}>",
+        f"<thead{MD}>{html_row(header, 'th')}</thead>",
+        f"<tbody{MD}>",
+        *rows,
+        "</tbody>",
+        "</table>",
+    ]
+    return f"## {category['name']}\n\n" + "\n".join(lines)
 
 
 def render(source: dict, urls: dict[str, str]) -> str:
