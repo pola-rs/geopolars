@@ -84,6 +84,7 @@ GUIDE_PROBLEMS := ^WARNING\b|code block exited with|Could not find
 ## and also on unknown API keys and macros that raise, which Polars lets through.
 docs-guide: install
 	$(INSTALL_GUIDE_DEPS)
+	$(MAKE) geopandas-parity
 	$(MAKE) docs-guide-build
 
 ## Serve the guides with zensical on localhost:8000.
