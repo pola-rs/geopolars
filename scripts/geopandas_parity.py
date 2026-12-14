@@ -119,7 +119,7 @@ def check(op: dict, where: str) -> None:
 
 def geopandas_cell(op: dict) -> str:
     parts = [op.get("geopandas"), op.get("shapely")]
-    return cell("; ".join(filter(None, parts))) or "—"
+    return cell("; ".join(filter(None, parts))) or "-"
 
 
 def summary(categories: list[dict]) -> str:
@@ -162,7 +162,7 @@ def category_section(category: dict, urls: dict[str, str]) -> str:
         cells = [
             cell(op["name"]),
             geopandas_cell(op),
-            link_api(cell(op.get("geopolars", "—")), urls, where),
+            link_api(cell(op.get("geopolars", "-")), urls, where),
             pill(op["status"]),
         ]
         rows.append(html_row(cells))
