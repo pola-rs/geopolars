@@ -1,4 +1,4 @@
-# Build the wheels, publish them to PyPI, and tag the release as py-<version>.
+# Build the wheels, publish them to PyPI, and tag the release as v<version>.
 # Run it as a dry run to build and smoke-test the wheels without publishing.
 
 name: Release Python
@@ -173,4 +173,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("geopolars/pyproject.toml", "rb"))["project"]["version"])')
-          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/py-$VERSION" -f sha="$(git rev-parse HEAD)"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$(git rev-parse HEAD)"
