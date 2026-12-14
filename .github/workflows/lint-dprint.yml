@@ -1,4 +1,5 @@
-# Run `dprint` on the markdown, TOML and JSON, as `make fmt` does.
+# Run `dprint` on the markdown, TOML and JSON, as `make fmt` does,
+# and check that the generated GeoPandas parity page is up to date.
 
 name: Lint dprint
 
@@ -34,3 +35,11 @@ jobs:
       # shortcut: pinned by tag, not SHA as the other actions are; pin the commit of v2.6 before merging.
       - name: Run dprint check
         uses: dprint/check@v2.6
+
+      # Renders the page as `make geopandas-parity` does, with the dprint that the step above installed.
+      # The script also fails on a link to a function that is no longer in the API reference.
+      - name: Check the GeoPandas parity page
+        run: |
+          python3 scripts/geopandas_parity.py
+          "$HOME/.dprint/bin/dprint" fmt docs/source/geo/migration/geopandas-parity.md
+          git diff --exit-code docs/source/geo/migration/geopandas-parity.md
