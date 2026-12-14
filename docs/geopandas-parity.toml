@@ -35,12 +35,13 @@ GeoPandas. Non-polygons: GeoPandas returns 0, GeoPolars refuses unless `allow_no
 name = "Length"
 geopandas = '`gs.length`'
 geopolars = '[`length`]'
-status = "partial"
+status = "parity"
 notes = '''
-Geodesic option in GeoPolars. GeoPandas returns the polygon perimeter; GeoPolars refuses polygons
-(or returns 0.0 with `allow_non_lines`). Perimeter: [`length`] of [`boundary`] (for multipolygons,
-inside `list.eval`, then `.list.sum()`). Counts z by default (GeoPandas is 2D); `include_z=False` to
-match.
+For polygons, GeoPandas always takes the boundary (holes + exterior, `boundary`), while GeoPolars makes you say which rings you want to take explictly.
+You can get exactly GeoPandas' behaviour with composition: `length(boundary("geometry"))`, and for
+multipolygons `boundary("geometry").list.eval(length(pl.element())).list.sum()`.
+Counts z by default (GeoPandas is 2D);
+`include_z=False` to match.
 '''
 
 [[category.op]]
