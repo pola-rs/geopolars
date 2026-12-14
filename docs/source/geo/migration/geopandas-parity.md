@@ -7,11 +7,11 @@ Here you will find a comparison between GeoPandas 1.2 and GeoPolars. The main pu
 is to document feature parity, but you can additionally also use it to see why some things might
 behave a little differently from what you might expect coming from GeoPandas. Where GeoPolars has no
 counterpart yet, the notes give a workaround to get the desired functionality or similar. There are
-also a couple of lines that highlight things that GeoPolars does that Geopandas does not.
+also a couple of lines that highlight things that GeoPolars does that GeoPandas does not.
 
 To keep the table nice and compact, the GeoPolars functions are listed without a namespace. For
 example, `area` stands for `geo.area`, with `import geopolars as geo`. GeoPandas is treated in the
-same way. `gpd` standsfor `geopandas`, `gs` for a `GeoSeries`, and `shp` for `shapely`.
+same way. `gpd` stands for `geopandas`, `gs` for a `GeoSeries`, and `shp` for `shapely`.
 
 A comparison table like this will always be a little bit like comparing apples to oranges. Here are
 some fundamental differences between GeoPandas and GeoPolars to keep in mind when reading the tables
@@ -19,11 +19,11 @@ below:
 
 - In a geographic CRS, GeoPolars measures geodesically by default (e.g. `area` in every CRS that is
   not equal-area). GeoPandas does not do this. `distance_method="planar"` gives GeoPandas' number.
-- Measurements and comparisons count z when it is there. GeoPandas does not for for most operations.
+- Measurements and comparisons count z when it is there. GeoPandas does not for most operations.
   `include_z=False` matches GeoPandas, which is 2D.
 - A column holds a single geometry kind. There are no mixed columns or GeometryCollections.
 - A missing geometry gives null, where GeoPandas gives NaN, 0 or False.
-- Geopolars prefer to give a plan-time error for an operation that would trivially return the data
+- GeoPolars prefers to give a plan-time error for an operation that would trivially return the data
   itself.
 
 | Status                                                                        | Meaning                                                                                  |
@@ -64,7 +64,7 @@ via composition, and 40 are missing.
 <thead markdown="1"><tr markdown="1"><th markdown="1">Operation</th><th markdown="1">GeoPandas</th><th markdown="1">GeoPolars</th><th markdown="1">Status</th></tr></thead>
 <tbody markdown="1">
 <tr markdown="1"><td markdown="1">Area</td><td markdown="1">`gs.area`</td><td markdown="1">[`area`](https://docs.pola.rs/api/geopolars/stable/reference/geo/api/geopolars.area.html)</td><td markdown="1"><span class="geo-status geo-status--parity">Parity</span></td></tr>
-<tr class="geo-notes" markdown="1"><td colspan="4" markdown="1">Refuses non-polygons unless `allow_non_polygons=True`. Matches GeoPandas' returning 0 if set to `False`</td></tr>
+<tr class="geo-notes" markdown="1"><td colspan="4" markdown="1">Refuses non-polygons unless `allow_non_polygons=True`. Matches GeoPandas' returning 0 if set to `True`</td></tr>
 <tr markdown="1"><td markdown="1">Length</td><td markdown="1">`gs.length`</td><td markdown="1">[`length`](https://docs.pola.rs/api/geopolars/stable/reference/geo/api/geopolars.length.html)</td><td markdown="1"><span class="geo-status geo-status--parity">Parity</span></td></tr>
 <tr class="geo-notes" markdown="1"><td colspan="4" markdown="1">GeoPandas measures the polygon boundary, holes included. GeoPolars makes you pick the rings: `length(boundary("geometry"))` matches GeoPandas, `length(exterior("geometry"))` leaves out the holes. For multipolygons, do it per part.</td></tr>
 <tr markdown="1"><td markdown="1">Distance</td><td markdown="1">`gs.distance`</td><td markdown="1">[`distance`](https://docs.pola.rs/api/geopolars/stable/reference/geo/api/geopolars.distance.html)</td><td markdown="1"><span class="geo-status geo-status--parity">Parity</span></td></tr>
