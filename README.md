@@ -44,52 +44,114 @@ To learn more, read the
 
 ## GeoPolars in action
 
-### Reading GeoParquet
+To get a feel for how GeoPolars works. This should be pretty familiar for anyone who's worked with
+Polars before!
 
-GeoParquet keeps the encoding and the CRS of its geometry columns in the metadata of the file, which
-Polars reads when `POLARS_GEOPARQUET_READ` is set. The CRS here is longitude/latitude, so `area`
-measures on the ellipsoid, in square metres:
+### Native geometry types
+
+Points, line strings, polygons and their multi forms live in the same columnar memory as the rest of
+your data, and carry their CRS in their type:
 
 ```python
-import os
-
 import polars as pl
 
 import geopolars as geo
-from geopolars import MultiPolygonXY
 
-# Polars' GeoParquet support is still experimental, and must be switched on.
-os.environ["POLARS_GEOPARQUET_READ"] = "1"
-
-countries = (
-    pl.scan_parquet("countries.parquet")
-    .select("name", geometry=geo.from_wkb("geometry", MultiPolygonXY))
-    .with_columns(area_km2=geo.area("geometry") / 1e6)
-    .sort("area_km2", descending=True)
-    .collect()
+cities = pl.DataFrame({
+    "city": ["Amsterdam", "Paris", "Berlin"],
+    "lon": [4.90, 2.35, 13.40],
+    "lat": [52.37, 48.86, 52.52],
+}).with_columns(
+    location=geo.point("lon", "lat", crs="EPSG:4326"),
 )
+print(cities)
 ```
 
-### From longitude/latitude to GeoParquet
+```text
+shape: (3, 4)
+┌───────────┬──────┬───────┬──────────────────────────┐
+│ city      ┆ lon  ┆ lat   ┆ location                 │
+│ ---       ┆ ---  ┆ ---   ┆ ---                      │
+│ str       ┆ f64  ┆ f64   ┆ ext[point[xy] EPSG:4326] │
+╞═══════════╪══════╪═══════╪══════════════════════════╡
+│ Amsterdam ┆ 4.9  ┆ 52.37 ┆ {4.9,52.37}              │
+│ Paris     ┆ 2.35 ┆ 48.86 ┆ {2.35,48.86}             │
+│ Berlin    ┆ 13.4 ┆ 52.52 ┆ {13.4,52.52}             │
+└───────────┴──────┴───────┴──────────────────────────┘
+```
 
-Build points from plain coordinate columns, reproject them, and write a file that other GeoParquet
-readers (such as GeoPandas and GDAL) understand. `POLARS_GEOPARQUET_WRITE` makes Polars write the
-metadata they need:
+### CRS-aware by default
+
+Measure on the ellipsoid or on the plane, and reproject with PROJ. Mixing two coordinate systems is
+refused:
 
 ```python
-os.environ["POLARS_GEOPARQUET_WRITE"] = "1.1"
-
-cities = pl.scan_csv("cities.csv").select(
-    "city",
-    # EPSG:28992 is the Dutch national grid, in metres.
-    geometry=geo.to_crs(geo.point("lon", "lat", crs="EPSG:4326"), "EPSG:28992"),
+trip = pl.DataFrame({
+    "from_lon": [4.90], "from_lat": [52.37],  # Amsterdam
+    "to_lon": [2.35], "to_lat": [48.86],      # Paris
+}).select(
+    start=geo.point("from_lon", "from_lat", crs="EPSG:4326"),
+    end=geo.point("to_lon", "to_lat", crs="EPSG:4326"),
 )
-# GeoParquet needs the CRS as PROJJSON, rather than as a code.
-cities.with_columns(geo.crs_to_projjson("geometry")).sink_parquet("cities.parquet")
+
+trip.select(
+    meters=pl.col("start").geo.distance("end"),  # on the ellipsoid
+    degrees=pl.col("start").geo.distance("end", distance_method="planar"),
+)
+# meters: 430081.43, degrees: 4.34
+
+trip.select(pl.col("start").geo.to_crs("EPSG:28992").geo.distance("end"))
+# ValueError: the points declare different CRSs, EPSG:28992 and EPSG:4326;
+# use `to_crs` to bring one onto the other first
 ```
 
-Every operation is also in the `.geo` namespace: `geo.col("geometry").geo.area()` is the same as
-`geo.area("geometry")`.
+### Fast, and streaming
+
+Simple operations run natively on the Arrow data, the more nuanced ones on GEOS. They are regular
+Polars expressions, so they also run on the streaming engine:
+
+```python
+amsterdam = geo.point(pl.lit(4.90), pl.lit(52.37), crs="EPSG:4326")
+
+nearby = (
+    pl.scan_parquet("pings.parquet")
+    .with_columns(location=geo.point("lon", "lat", crs="EPSG:4326"))
+    .filter(pl.col("location").geo.distance(amsterdam) < 50_000)  # meters
+    .collect(engine="streaming")
+)
+```
+
+### Checked at plan time
+
+A mismatched type or an unsupported operation is rejected while the query is built, before a single
+row is read:
+
+```python
+query = (
+    pl.scan_parquet("pings.parquet")
+    .with_columns(location=geo.point("lon", "lat", crs="EPSG:4326"))
+    .with_columns(area=pl.col("location").geo.area())  # a point has no area
+)
+
+query.collect_schema()
+# TypeError: area does not accept a `geoarrow.point` column, got:
+# PointXY(meta={"crs":"EPSG:4326"}); pass `allow_non_polygons=True`
+# to give it an area of 0.0
+```
+
+### GeoParquet
+
+Read and write it with Polars' own Parquet readers and writers:
+
+```python
+import os
+os.environ["POLARS_GEOPARQUET_WRITE"] = "1.1"  # writing GeoParquet is opt-in
+
+# GeoParquet stores the CRS as PROJJSON
+cities.with_columns(geo.crs_to_projjson("location")).write_parquet("cities.parquet")
+
+pl.scan_parquet("cities.parquet").filter(pl.col("city") != "Paris").collect()
+```
 
 ## Installation
 
