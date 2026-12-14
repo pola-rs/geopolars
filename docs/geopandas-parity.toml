@@ -323,6 +323,11 @@ order](../concepts/winding-order.md).
 name = "Is valid coverage"
 geopandas = '`gs.is_valid_coverage`'
 status = "missing"
+notes = '''
+Workaround exists.
+No pair of rows may have interiors that meet (`relate` starts with `F`), and no vertex may lie
+inside a neighbour. Like GEOS, it assumes valid polygons.
+'''
 
 [[category.op]]
 name = "Invalid coverage edges"
@@ -480,18 +485,31 @@ notes = "The result has the kind of `a`, multi by default where it can split (`p
 name = "Union (pairwise)"
 geopandas = '`gs.union`'
 status = "missing"
+notes = '''
+Workaround exists.
+Polygons: `buffer(add_parts("a", "b"), 0)`, which drops z. Points: concatenate the parts and drop
+duplicates. Lines can't be composed.
+'''
 
 [[category.op]]
 name = "Symmetric difference"
 geopandas = '`gs.symmetric_difference`'
 status = "missing"
-notes = "Could be composed as the union of both differences, once union exists."
+notes = '''
+Workaround exists.
+Polygons: `buffer(add_parts(difference("a", "b"), difference("b", "a")), 0)`. Points: keep the
+points in only one side. Lines can't be composed.
+'''
 
 [[category.op]]
 name = "Union all (aggregate)"
 geopandas = '`gs.union_all`, `unary_union`'
 status = "missing"
-notes = "No geometry aggregations yet, except [`total_bounds`]."
+notes = '''
+Workaround exists.
+Polygons: `buffer(multi_polygons_from_polygons(pl.col("g").drop_nulls().implode()), 0)`. Points:
+explode the storage and drop duplicates. Lines can't be composed.
+'''
 
 [[category.op]]
 name = "Intersection all (aggregate)"
@@ -519,13 +537,21 @@ needs union, which is missing.
 name = "Overlay"
 geopandas = '`gpd.overlay`'
 status = "missing"
-notes = "Needs union, symmetric difference and a spatial index."
+notes = '''
+Workaround exists.
+Polygons. `how="intersection"`: keep intersecting pairs, then
+`intersection("a", "b", keep="polygons")`. `"difference"`: subtract the union of each row's
+matches. GeoPandas builds the other modes from these two. O(n·m) without a spatial index.
+'''
 
 [[category.op]]
 name = "Dissolve"
 geopandas = '`GeoDataFrame.dissolve`'
 status = "missing"
-notes = "`group_by` works, but there is no union aggregation."
+notes = '''
+Workaround exists.
+`group_by(key).agg(...)` with the union all workaround, then `.sort(key)` for GeoPandas' order.
+'''
 
 [[category.op]]
 name = "Shared paths"
@@ -671,7 +697,11 @@ notes = "Consecutive repeats, as in Shapely. Adds options for lines that collaps
 name = "Extract unique points"
 geopandas = '`gs.extract_unique_points`'
 status = "missing"
-notes = "On the roadmap as 'drop all repeated points (out of order)', under spatial hashing."
+notes = '''
+Workaround exists.
+Flatten the vertices with `list.eval(pl.element().explode())`, keep the first of each (x, y) and
+cast to MultiPoint. Keeps m, which GEOS drops.
+'''
 
 [[category.op]]
 name = "Line merge"
@@ -772,6 +802,11 @@ status = "missing"
 name = "Make grid"
 geopandas = '`gs.make_grid`, `gpd.make_grid`'
 status = "missing"
+notes = '''
+Workaround exists.
+Cell indices from `pl.int_ranges`, cells from `to_polygon(box(...))`, and [`relate`] for
+`intersect=True`. Square grids only.
+'''
 
 [[category.op]]
 name = "Closest point on geometry"
@@ -1017,7 +1052,11 @@ notes = "Without predicates or an index, only a cross join with [`relate`] works
 name = "Nearest join"
 geopandas = '`gpd.sjoin_nearest`'
 status = "missing"
-notes = "An expression to get neighbours is on the roadmap."
+notes = '''
+Workaround exists.
+`dist = length(shortest_line_between("a", "b"))`, then `.filter(dist == dist.min().over("id"))`.
+Keeps ties, as GeoPandas does. Drop empty rows first. O(n·m) without a spatial index.
+'''
 
 [[category.op]]
 name = "Coordinate slicing"
