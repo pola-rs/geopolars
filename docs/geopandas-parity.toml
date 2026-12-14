@@ -1,5 +1,5 @@
 # The source of truth of the GeoPandas parity page of the user guide.
-# `make fmt` renders docs/source/geo/migration/geopandas-parity.md from it, with
+# `make geopandas-parity` renders docs/source/geo/migration/geopandas-parity.md from it, with
 # scripts/geopandas_parity.py. That script also lists the statuses.
 #
 # Text is markdown. [`area`] links to the API reference page of `area`.

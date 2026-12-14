@@ -1,6 +1,6 @@
 SHELL=/bin/bash
 
-.PHONY: help install install-release wheel docs docs-api docs-api-build docs-guide docs-guide-build docs-guide-serve docs-guide-stage polars-src pre-commit fmt clippy doc-rust test test-all test-rust test-python test-python-all clean
+.PHONY: help install install-release wheel docs docs-api docs-api-build docs-guide docs-guide-build docs-guide-serve docs-guide-stage polars-src pre-commit fmt geopandas-parity clippy doc-rust test test-all test-rust test-python test-python-all clean
 
 # The polars commit we build against. Cargo.toml is the source of truth;
 # this checks out the same commit, for the docs config,
@@ -141,13 +141,16 @@ pre-commit: fmt clippy doc-rust test
 ## Lint and format the Python with ruff, format the Rust with rustfmt,
 ## and the markdown, TOML and JSON with dprint.
 # dprint.json is the Polars config, so that our files format as theirs do.
-# The GeoPandas parity page is rendered from its TOML first, so that dprint formats it too.
-fmt:
+fmt: geopandas-parity
 	.venv/bin/ruff check --fix
 	.venv/bin/ruff format
 	cargo fmt --all
-	.venv/bin/python scripts/geopandas_parity.py
 	dprint fmt
+
+## Render the GeoPandas parity page of the user guide from docs/geopandas-parity.toml.
+geopandas-parity:
+	.venv/bin/python scripts/geopandas_parity.py
+	dprint fmt docs/source/geo/migration/geopandas-parity.md
 
 ## Lint the Rust with clippy, as CI does.
 # Without default features, as in `make test-rust`.
