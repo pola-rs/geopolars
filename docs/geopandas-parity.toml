@@ -1,10 +1,10 @@
-# The source of truth of the GeoPandas parity page of the user guide.
-# `make geopandas-parity` renders docs/source/geo/migration/geopandas-parity.md from it, with
-# scripts/geopandas_parity.py. That script also lists the statuses.
+# This is used to generate the GeoPandas parity page of the user guide.
+# See `make geopandas-parity`.
 #
-# Text is markdown. [`area`] links to the API reference page of `area`.
-# `geopandas` is left out when GeoPandas has no such operation, and `geopolars` when the status is
-# `missing`.
+# Text is markdown.
+# [`area`] links to the API reference page of `area`.
+# `geopandas` is left out when GeoPandas has no such operation.
+# If status is missing, put a `-` for geopolars
 
 intro = '''
 Here you will find a comparison between GeoPandas 1.2 and GeoPolars.

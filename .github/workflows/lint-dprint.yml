@@ -36,8 +36,7 @@ jobs:
       - name: Run dprint check
         uses: dprint/check@v2.6
 
-      # Renders the page as `make geopandas-parity` does, with the dprint that the step above installed.
-      # The script also fails on a link to a function that is no longer in the API reference.
+      # like `make geopandas-parity`, so it can check for build and link errors.
       - name: Check the GeoPandas parity page
         run: |
           python3 scripts/geopandas_parity.py

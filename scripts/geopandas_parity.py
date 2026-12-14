@@ -1,10 +1,4 @@
-"""Render the GeoPandas parity page of the user guide from its TOML.
-
-`docs/geopandas-parity.toml` is the source of truth, and the page is overwritten.
-`make geopandas-parity` runs this, and then dprint, which formats the page as any other.
-
-In the TOML, ``[`area`]`` links to the API reference page of `area`.
-"""
+"""Render the GeoPandas parity page of the user guide from `docs/geopandas-parity.toml`."""
 
 from __future__ import annotations
 
@@ -138,8 +132,8 @@ def summary(categories: list[dict]) -> str:
     return f"{headline}\n\n{counts}"
 
 
-# `md_in_html` only renders the markdown in an element that has this attribute,
-# and in none of its children that lack it.
+# `md_in_html` only renders the markdown in an element that has this attribute.
+# Not in its children!
 MD = ' markdown="1"'
 
 
@@ -148,10 +142,8 @@ def html_row(cells: list[str], tag: str = "td") -> str:
 
 
 def category_section(category: dict, urls: dict[str, str]) -> str:
-    """An HTML table, as only that can give the notes of an op a row of their own, full width.
-
-    The rows are not indented, as markdown would take an indented line for code.
-    """
+    """Render a category as a heading and an HTML table,
+    as only HTML can give the notes of an op a full-width row of their own."""
     header = ["Operation", "GeoPandas", "GeoPolars", "Status"]
     rows = []
     for op in category["op"]:
@@ -169,6 +161,7 @@ def category_section(category: dict, urls: dict[str, str]) -> str:
             rows.append(
                 f'<tr class="geo-notes"{MD}><td colspan="{len(header)}"{MD}>{notes}</td></tr>'
             )
+    # The rows are not indented, as markdown would take an indented line for code.
     lines = [
         f"<table{MD}>",
         f"<thead{MD}>{html_row(header, 'th')}</thead>",
@@ -182,7 +175,7 @@ def category_section(category: dict, urls: dict[str, str]) -> str:
 
 def render(source: dict, urls: dict[str, str]) -> str:
     categories = source["category"]
-    # Before the summary, as these check every op.
+    # Built before the summary, as building the sections checks every op.
     sections = [category_section(category, urls) for category in categories]
     legend = table(
         ["Status", "Meaning"],
