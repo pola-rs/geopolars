@@ -86,7 +86,7 @@ def link_api(text: str, urls: dict[str, str], where: str) -> str:
 
 
 def cell(text: str) -> str:
-    return " ".join(text.split()).replace("|", "\\|")
+    return " ".join(text.split())
 
 
 def pill(status: str) -> str:
