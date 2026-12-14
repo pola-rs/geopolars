@@ -11,7 +11,7 @@ body:
         Describe the feature or enhancement and explain why it should be implemented.
         Include a code example if applicable.
 
-        Check the [roadmap](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/development/roadmap.md)
+        Check the pinned roadmap issue in the [issue tracker](https://github.com/pola-rs/geopolars/issues)
         first, it may already be planned.
     validations:
       required: true

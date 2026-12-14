@@ -20,9 +20,9 @@ such as `buffer` and `intersection`, and [PROJ](https://proj.org/) for
 database of coordinate reference systems. These copies are separate from any GEOS or PROJ on your
 system, or the ones that come with shapely or pyproj.
 
-!!! warning "Alpha"
+!!! warning "Before 1.0"
 
-    GeoPolars is in alpha: expect breaking changes between releases.
+    GeoPolars is before 1.0: expect breaking changes between releases.
 
 [Getting started](getting-started.md) shows how the two fit together.
 

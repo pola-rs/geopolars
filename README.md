@@ -99,7 +99,7 @@ Install the latest GeoPolars version with:
 pip install polars[geo]
 ```
 
-GeoPolars is in alpha: expect breaking changes between releases. See
+GeoPolars is before 1.0: expect breaking changes between releases. See
 [installation](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/installation.md) in
 the user guide for what it requires and comes with.
 
