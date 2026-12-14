@@ -199,12 +199,6 @@ status = "via_composition"
 notes = "GeoPandas returns a flat DataFrame. in GeoPolars, explode the nested lists."
 
 [[category.op]]
-name = "Coordinate precision"
-geopandas = '`gs.get_precision`'
-status = "missing"
-notes = "GeoPolars stores no precision model."
-
-[[category.op]]
 name = "CRS inspection"
 geopandas = '`gs.crs` (a pyproj CRS)'
 geopolars = 'The CRS in the dtype metadata'
@@ -802,12 +796,6 @@ geopolars = '[`affine_transform`] with `[0, 1, 1, 0, …]`'
 status = "via_composition"
 
 [[category.op]]
-name = "Extract from collection"
-shapely = '`shp.get_parts`, then a filter'
-status = "missing"
-notes = "GeoPolars has no GeometryCollection."
-
-[[category.op]]
 name = "Force multi"
 geopolars = '''
 [`multi_point_from_points`], [`multi_line_string_from_line_strings`],
@@ -989,18 +977,13 @@ geopandas = '`gpd.read_file`, `GeoDataFrame.to_file`'
 status = "missing"
 
 [[category.op]]
-name = "File metadata / layers"
-geopandas = '`gpd.list_layers`, `read_file_info`'
-status = "missing"
-
-[[category.op]]
 name = "PostGIS"
 geopandas = '`gpd.read_postgis`, `GeoDataFrame.to_postgis`'
 status = "missing"
 
 [[category.op]]
 name = "GeoJSON"
-geopandas = '`gs.to_json`, `GeoDataFrame.from_features`, `to_geo_dict`'
+geopandas = '`gs.to_json`'
 status = "missing"
 
 [[category.op]]
@@ -1023,11 +1006,6 @@ Polars IPC keeps the geometry types and the CRS. A GeoPandas file comes in as `W
 
 [[category]]
 name = "Spatial index & joins"
-
-[[category.op]]
-name = "Spatial index"
-geopandas = '`gs.sindex`'
-status = "missing"
 
 [[category.op]]
 name = "Spatial join"
@@ -1084,11 +1062,6 @@ notes = '''
 Likely out of scope. Convert to GeoPandas and plot there (see
 [converting](geopandas.md#converting-between-geopandas-and-geopolars)).
 '''
-
-[[category.op]]
-name = "Geocoding"
-geopandas = '`gpd.tools.geocode`, `reverse_geocode`'
-status = "missing"
 
 [[category]]
 name = "Constructors"
