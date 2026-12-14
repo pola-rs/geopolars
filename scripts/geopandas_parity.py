@@ -116,12 +116,13 @@ def geopandas_cell(op: dict) -> str:
 
 def summary(categories: list[dict]) -> str:
     ops = [op for category in categories for op in category["op"]]
-    geopandas = [op["status"] for op in ops if "geopandas" in op]
+    # Every row but `beyond_geopandas`, so each count matches the Total row below.
+    compared = [op["status"] for op in ops if op["status"] != "beyond_geopandas"]
     headline = (
-        f"GeoPandas has {len(geopandas)} of the operations below. Of those, GeoPolars has"
-        f" {geopandas.count('parity')} at parity, {geopandas.count('partial')} partially and"
-        f" {geopandas.count('via_composition')} via composition, and"
-        f" {geopandas.count('missing')} are missing."
+        f"Of the {len(compared)} operations below that are not beyond GeoPandas, GeoPolars has"
+        f" {compared.count('parity')} at parity, {compared.count('partial')} partially and"
+        f" {compared.count('via_composition')} via composition, and"
+        f" {compared.count('missing')} are missing."
     )
     rows = []
     for category in [*categories, {"name": "**Total**", "op": ops}]:

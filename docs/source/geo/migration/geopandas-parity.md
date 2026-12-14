@@ -36,8 +36,8 @@ below:
 
 ## Summary
 
-GeoPandas has 121 of the operations below. Of those, GeoPolars has 48 at parity, 4 partially and 29
-via composition, and 40 are missing.
+Of the 131 operations below that are not beyond GeoPandas, GeoPolars has 48 at parity, 4 partially
+and 36 via composition, and 43 are missing.
 
 | Category              | <span class="geo-status geo-status--parity">Parity</span> | <span class="geo-status geo-status--partial">Partial</span> | <span class="geo-status geo-status--via-composition">Via composition</span> | <span class="geo-status geo-status--missing">Missing</span> | <span class="geo-status geo-status--beyond-geopandas">Beyond GeoPandas</span> | Total |
 | --------------------- | --------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- | ----- |
