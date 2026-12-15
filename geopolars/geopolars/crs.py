@@ -17,6 +17,22 @@ if TYPE_CHECKING:
     from geopolars.datatypes import GeoArrowType
     from geopolars.datatypes.encoded import EncodedGeometry
 
+def crs(geometry: IntoExprColumn) -> pl.Expr:
+  """The column's CRS in text form, or null if it has none.
+    
+    The CRS is the same for every row, so this is decided while the plan is built
+    and gives a single string (broadcast by `with_columns`), not one per row.
+
+    .. code-block:: python
+
+        df.select(geo.crs("parcel"))
+    """
+
+    def build(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
+        return pl.lit(geometry._crs(), dtype=pl.String)
+
+    return on_geometry(geometry, build)
+
 
 @doc()
 def set_crs(geometry: IntoExprColumn, crs: str, *, force: bool = False) -> pl.Expr:
