@@ -159,7 +159,7 @@ is.
   conversion to GEOS.
 - `"finite"` lets an empty point inside a geometry through to GEOS. What GEOS then does is described
   under `early_coord_check` in
-  [Common arguments](https://docs.pola.rs/api/geopolars/stable/reference/common_arguments.html).
+  [Common arguments](https://docs.geo.pola.rs/api/python/stable/reference/common_arguments.html).
 - A module whose check can be turned off documents what GEOS does with non-finite input, as
   `geos/convex_hull.rs` does.
 - An error from GEOS goes through `on_row_error` (e.g. with `row_or_null`), never straight to a

@@ -1,4 +1,5 @@
-# Build the wheels, publish them to PyPI, and tag the release as v<version>.
+# Build the wheels, publish them to PyPI, tag the release as v<version>,
+# and trigger the workflows related to the release, like the docs deploy.
 # Run it as a dry run to build and smoke-test the wheels without publishing.
 
 name: Release Python
@@ -56,9 +57,9 @@ jobs:
             target: aarch64-apple-darwin
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
-          # Disabled until it builds.
-          # - runner: windows-11-arm
-          #   target: aarch64-pc-windows-msvc
+            # Disabled until it builds.
+            # - runner: windows-11-arm
+            #   target: aarch64-pc-windows-msvc
     permissions:
       contents: read
     steps:
@@ -173,4 +174,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION=$(python3 -c 'import tomllib; print(tomllib.load(open("geopolars/pyproject.toml", "rb"))["project"]["version"])')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$(git rev-parse HEAD)"
+
+      - name: Trigger other workflows related to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/dispatches" -f event_type=python-release \
+            -f "client_payload[version]=$VERSION" -f "client_payload[tag]=v$VERSION" \
+            -f "client_payload[sha]=$(git rev-parse HEAD)"
