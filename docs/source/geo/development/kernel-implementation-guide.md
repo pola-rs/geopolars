@@ -19,7 +19,7 @@ Some names in the code are older than the ones used here. Read them as follows:
 | `NULLS`     | `ALL_VALID`, which is its opposite |
 
 The arguments are described in
-[Common arguments](https://docs.pola.rs/api/geopolars/stable/reference/common_arguments.html).
+[Common arguments](https://docs.geo.pola.rs/api/python/stable/reference/common_arguments.html).
 
 ## The entry point
 

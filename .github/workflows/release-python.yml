@@ -1,4 +1,4 @@
-# Build the wheels, publish them to PyPI, deploy the API reference to docs.pola.rs,
+# Build the wheels, publish them to PyPI, deploy the API reference to docs.geo.pola.rs,
 # and tag the release as v<version>.
 # Run it as a dry run to build and smoke-test the wheels without publishing.
 
@@ -157,12 +157,12 @@ jobs:
       - name: Publish to PyPI
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086
 
-  # Polars serves docs.pola.rs from the gh-pages branch of pola-rs/polars.
+  # GitHub Pages serves docs.geo.pola.rs from the gh-pages branch of this repo.
   deploy-docs:
     needs: publish
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Check out codebase
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -192,16 +192,20 @@ jobs:
         run: |
           sphinx-build -M html geopolars/docs/source target/docs --fail-on-warning
 
+      # The deploy replaces the whole branch, so it brings the custom domain along,
+      # and .nojekyll, without which Pages drops Sphinx's `_static` and other `_` folders.
+      - name: Stage site
+        run: |
+          mkdir -p target/site/api/python
+          mv target/docs/html target/site/api/python/stable
+          echo docs.geo.pola.rs > target/site/CNAME
+          touch target/site/.nojekyll
+
       # https://github.com/marketplace/actions/deploy-to-github-pages
       - name: Deploy docs
         uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
-          repository-name: pola-rs/polars
-          branch: gh-pages
-          # Needs write access to the contents of pola-rs/polars.
-          token: ${{ secrets.POLARS_DOCS_TOKEN }}
-          folder: target/docs/html
-          target-folder: api/geopolars/stable
+          folder: target/site
           single-commit: true
 
   create-tag:
