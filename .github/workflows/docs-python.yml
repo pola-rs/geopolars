@@ -11,6 +11,12 @@ on:
   repository_dispatch:
     types:
       - python-release
+  # To redeploy the stable docs, specify the commit of the latest release
+  workflow_dispatch:
+    inputs:
+      git_commit:
+        description: 'Which commit to build'
+        required: true
 
 env:
   RUSTFLAGS: -C debuginfo=0  # Do not produce debug symbols to keep memory usage down
@@ -34,12 +40,12 @@ jobs:
       # For the deploys.
       contents: write
     steps:
-      # Chooses the release commit if triggered by a release.
+      # Chooses the manually given or release commit if triggered by hand or by a release.
       # https://github.com/marketplace/actions/checkout
       - name: Check out codebase
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.client_payload.sha }}
+          ref: ${{ github.event.inputs.git_commit || github.event.client_payload.sha }}
           persist-credentials: false
 
       # https://github.com/marketplace/actions/astral-sh-setup-uv
@@ -84,7 +90,7 @@ jobs:
           single-commit: true
 
       - name: Deploy Python docs for latest release version - stable
-        if: github.event_name == 'repository_dispatch'
+        if: github.event_name == 'repository_dispatch' || github.event_name == 'workflow_dispatch'
         uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
         with:
           folder: target/docs/html
@@ -109,7 +115,7 @@ jobs:
           single-commit: true
 
   docs-guide:
-    if: github.event_name != 'repository_dispatch'
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: read
