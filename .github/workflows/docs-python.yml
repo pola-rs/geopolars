@@ -99,11 +99,16 @@ jobs:
 
       # Pages needs .nojekyll at the root, or it drops Sphinx's `_static` and other `_` folders.
       # Polars deploys these with its global docs; here nothing else covers the root.
+      # Only this repo claims the domain, so a fork deploys to its own github.io.
       - name: Stage root files
         if: github.event_name != 'pull_request'
+        env:
+          IS_UPSTREAM: ${{ github.repository == 'pola-rs/geopolars' }}
         run: |
           mkdir -p target/site-root
-          echo docs.geo.pola.rs > target/site-root/CNAME
+          if [[ "$IS_UPSTREAM" == true ]]; then
+            echo docs.geo.pola.rs > target/site-root/CNAME
+          fi
           touch target/site-root/.nojekyll
 
       - name: Deploy root files
