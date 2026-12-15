@@ -1,5 +1,4 @@
-# Build the API reference and the guides, failing on any warning,
-# and deploy the API reference to docs.geo.pola.rs, as Polars does to docs.pola.rs.
+# Build the API reference and the guides and deploy the API reference to docs.geo.pola.rs
 
 name: Build Python docs
 
@@ -19,12 +18,12 @@ on:
         required: true
 
 env:
-  RUSTFLAGS: -C debuginfo=0  # Do not produce debug symbols to keep memory usage down
+  RUSTFLAGS: -C debuginfo=0 # Do not produce debug symbols to keep memory usage down
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # The deploys all write to the gh-pages branch, so they wait for each other.
-  # shortcut: a push to main cancels a pending release deploy, rerun it when that happens.
+  # All deploys write to the gh-pages branch, so they wait for each other.
+  # shortcut: a push to main cancels a pending release deploy and reruns
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
@@ -37,10 +36,9 @@ jobs:
   docs-python:
     runs-on: ubuntu-latest
     permissions:
-      # For the deploys.
       contents: write
     steps:
-      # Chooses the manually given or release commit if triggered by hand or by a release.
+      # Choose commit
       # https://github.com/marketplace/actions/checkout
       - name: Check out codebase
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -98,8 +96,6 @@ jobs:
           single-commit: true
 
       # Pages needs .nojekyll at the root, or it drops Sphinx's `_static` and other `_` folders.
-      # Polars deploys these with its global docs; here nothing else covers the root.
-      # Only this repo claims the domain, so a fork deploys to its own github.io.
       - name: Stage root files
         if: github.event_name != 'pull_request'
         env:

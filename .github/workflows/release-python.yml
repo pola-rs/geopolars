@@ -57,9 +57,9 @@ jobs:
             target: aarch64-apple-darwin
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
-          # Disabled until it builds.
-          # - runner: windows-11-arm
-          #   target: aarch64-pc-windows-msvc
+            # Disabled until it builds.
+            # - runner: windows-11-arm
+            #   target: aarch64-pc-windows-msvc
     permissions:
       contents: read
     steps:
@@ -177,7 +177,6 @@ jobs:
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
           gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$(git rev-parse HEAD)"
 
-      # The event Polars sends too, for docs-python.yml to deploy the stable docs.
       - name: Trigger other workflows related to the release
         env:
           GH_TOKEN: ${{ github.token }}
