@@ -54,7 +54,7 @@ from geopolars.construct.polygon import (
 from geopolars.convex_hull import convex_hull
 from geopolars.coordinates import m, x, y, z
 from geopolars.count_coordinates import count_coordinates
-from geopolars.crs import crs_to_projjson, is_geographic, set_crs, to_crs
+from geopolars.crs import crs, crs_to_projjson, is_geographic, set_crs, to_crs
 from geopolars.datatypes import (
     BoxType,
     BoxXY,
@@ -196,6 +196,7 @@ __all__ = [
     "col",
     "convex_hull",
     "count_coordinates",
+    "crs",
     "crs_to_projjson",
     "datatypes",
     "difference",
