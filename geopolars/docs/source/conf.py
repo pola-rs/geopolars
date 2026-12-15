@@ -66,6 +66,8 @@ copybutton_prompt_is_regexp = True
 
 html_theme = "pydata_sphinx_theme"
 html_show_sourcelink = False
+# The dev pages point search engines at their stable counterparts too.
+html_baseurl = "https://docs.geo.pola.rs/api/python/stable/"
 
 html_theme_options = {
     "icon_links": [

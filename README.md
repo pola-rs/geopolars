@@ -19,7 +19,7 @@
 
 <p align="center">
   <b>Documentation</b>:
-  <a href="https://github.com/pola-rs/geopolars/tree/main/geopolars/docs/source/reference">Python</a>
+  <a href="https://docs.geo.pola.rs/api/python/stable/reference/index.html">Python</a>
   |
   <a href="https://github.com/pola-rs/geopolars/tree/main/docs/source/geo">User guide</a>
 </p>
