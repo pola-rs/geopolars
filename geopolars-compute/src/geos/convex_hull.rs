@@ -53,6 +53,7 @@ use geos::{CoordSeq, Geom, Geometry, GeometryTypes};
 
 use super::{axes, coords_pass_early_check, GeosGeometries, GeosRow, GeosRows};
 use crate::early_coord_check::is_geoarrow_empty_point;
+use crate::utils::extend_from_ranges;
 use crate::{
     row_or_null, EarlyCoordCheck, GeoComputeResult, GeometryOrientation, NewHoles,
     NewRingOrientation, OnRowError,
@@ -289,13 +290,11 @@ fn hulls_with<
                 row_x.clear();
                 row_y.clear();
                 row_z.clear();
-                for range in [first, second].into_iter().chain(ranges) {
-                    row_x.extend_from_slice(&in_x[range.clone()]);
-                    row_y.extend_from_slice(&in_y[range.clone()]);
-                    if Z {
-                        row_z.extend_from_slice(&in_z[range]);
-                    }
-                }
+                extend_from_ranges::<Z, false>(
+                    coords,
+                    [first, second].into_iter().chain(ranges),
+                    (&mut row_x, &mut row_y, &mut row_z, &mut Vec::new()),
+                );
                 row_hull(&row_x, &row_y, &row_z)?
             }
         });

@@ -146,14 +146,30 @@ fn copy_ranges_with<const Z: bool, const M: bool>(
     ranges: impl Iterator<Item = Range<usize>>,
     len: usize,
 ) -> ValidCoords {
+    let (mut x, mut y) = (Vec::with_capacity(len), Vec::with_capacity(len));
+    let mut z = Vec::with_capacity(if Z { len } else { 0 });
+    let mut m = Vec::with_capacity(if M { len } else { 0 });
+    extend_from_ranges::<Z, M>(coords, ranges, (&mut x, &mut y, &mut z, &mut m));
+    debug_assert_eq!(x.len(), len);
+    ValidCoords::from_axes((x, y, Z.then_some(z), M.then_some(m)))
+}
+
+/// Appends the coordinates at `ranges` onto the buffers `(x, y, z, m)`, in order,
+/// appending z only if `Z=true`, and m only if `M=true`.
+/// `coords` must have every axis that is appended.
+///
+/// Unlike [copy_ranges], the caller owns the buffers, so it can reuse them.
+#[inline(always)]
+pub(crate) fn extend_from_ranges<const Z: bool, const M: bool>(
+    coords: &ValidCoords,
+    ranges: impl Iterator<Item = Range<usize>>,
+    (x, y, z, m): (&mut Vec<f64>, &mut Vec<f64>, &mut Vec<f64>, &mut Vec<f64>),
+) {
     let (src_x, src_y) = (coords.x(), coords.y());
     let (src_z, src_m) = (
         coords.z().filter(|_| Z).unwrap_or_default(),
         coords.m().filter(|_| M).unwrap_or_default(),
     );
-    let (mut x, mut y) = (Vec::with_capacity(len), Vec::with_capacity(len));
-    let mut z = Vec::with_capacity(if Z { len } else { 0 });
-    let mut m = Vec::with_capacity(if M { len } else { 0 });
     for range in ranges {
         x.extend_from_slice(&src_x[range.clone()]);
         y.extend_from_slice(&src_y[range.clone()]);
@@ -164,8 +180,6 @@ fn copy_ranges_with<const Z: bool, const M: bool>(
             m.extend_from_slice(&src_m[range]);
         }
     }
-    debug_assert_eq!(x.len(), len);
-    ValidCoords::from_axes((x, y, Z.then_some(z), M.then_some(m)))
 }
 
 /// Copies the rings of each of `runs` (a range of `rings`).
