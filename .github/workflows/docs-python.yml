@@ -96,6 +96,7 @@ jobs:
           single-commit: true
 
       # Pages needs .nojekyll at the root, or it drops Sphinx's `_static` and other `_` folders.
+      # The root itself redirects to the user guide
       - name: Stage root files
         if: github.event_name != 'pull_request'
         env:
@@ -106,6 +107,20 @@ jobs:
             echo docs.geo.pola.rs > target/site-root/CNAME
           fi
           touch target/site-root/.nojekyll
+          cat > target/site-root/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <title>Redirecting</title>
+            <meta http-equiv="refresh" content="0; url=https://docs.pola.rs/geo/">
+            <link rel="canonical" href="https://docs.pola.rs/geo/">
+          </head>
+          <body>
+            Redirecting to <a href="https://docs.pola.rs/geo/">the GeoPolars user guide</a>...
+          </body>
+          </html>
+          EOF
 
       - name: Deploy root files
         if: github.event_name != 'pull_request'
