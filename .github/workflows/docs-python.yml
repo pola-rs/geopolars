@@ -1,4 +1,5 @@
-# Build the API reference and the guides, failing on any warning.
+# Build the API reference and the guides, failing on any warning,
+# and deploy the API reference to docs.geo.pola.rs, as Polars does to docs.pola.rs.
 
 name: Build Python docs
 
@@ -7,13 +8,18 @@ on:
   push:
     branches:
       - main
+  repository_dispatch:
+    types:
+      - python-release
 
 env:
   RUSTFLAGS: -C debuginfo=0  # Do not produce debug symbols to keep memory usage down
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # The deploys all write to the gh-pages branch, so they wait for each other.
+  # shortcut: a push to main cancels a pending release deploy, rerun it when that happens.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions: {}
 
@@ -25,12 +31,15 @@ jobs:
   docs-python:
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      # For the deploys.
+      contents: write
     steps:
+      # Chooses the release commit if triggered by a release.
       # https://github.com/marketplace/actions/checkout
       - name: Check out codebase
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
+          ref: ${{ github.event.client_payload.sha }}
           persist-credentials: false
 
       # https://github.com/marketplace/actions/astral-sh-setup-uv
@@ -65,7 +74,42 @@ jobs:
         run: |
           make docs-api-build SPHINXOPTS="--fail-on-warning"
 
+      # https://github.com/marketplace/actions/deploy-to-github-pages
+      - name: Deploy Python docs for latest development version
+        if: github.event_name == 'push' && github.ref_name == 'main'
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          folder: target/docs/html
+          target-folder: api/python/dev
+          single-commit: true
+
+      - name: Deploy Python docs for latest release version - stable
+        if: github.event_name == 'repository_dispatch'
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          folder: target/docs/html
+          target-folder: api/python/stable
+          single-commit: true
+
+      # Pages needs .nojekyll at the root, or it drops Sphinx's `_static` and other `_` folders.
+      # Polars deploys these with its global docs; here nothing else covers the root.
+      - name: Stage root files
+        if: github.event_name != 'pull_request'
+        run: |
+          mkdir -p target/site-root
+          echo docs.geo.pola.rs > target/site-root/CNAME
+          touch target/site-root/.nojekyll
+
+      - name: Deploy root files
+        if: github.event_name != 'pull_request'
+        uses: JamesIves/github-pages-deploy-action@fa24774553152dd7873cd16ebd8d959b010c5445 # v4.9.0
+        with:
+          folder: target/site-root
+          clean: false
+          single-commit: true
+
   docs-guide:
+    if: github.event_name != 'repository_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
