@@ -6,7 +6,7 @@ import geopolars as geo
 
 def _make_df(crs: str | None = None) -> pl.DataFrame:
     df = pl.DataFrame({"geom": ["POINT (0 0)", "POINT (1 1)"]}).select(
-        geo.from_wkt("geom")
+        geo.from_wkt("geom", geo.PointXY())
     )
     if crs is not None:
         df = df.with_columns(geo.set_crs("geom", crs))
