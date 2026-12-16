@@ -121,11 +121,9 @@ Reproject one of them with `to_crs` first.
 
 !!! warning "CRSs are compared by how they are written"
 
-```text
-`"EPSG:4326"` and `"epsg:4326"` are the same CRS to PROJ,
-but GeoPolars compares the label as written, so they count as different.
-Write every CRS the same way, for example always as `"EPSG:<code>"`.
-```
+    `"EPSG:4326"` and `"epsg:4326"` are the same CRS to PROJ,
+    but GeoPolars compares the label as written, so they count as different.
+    Write every CRS the same way, for example always as `"EPSG:<code>"`.
 
 ## CRS of expressions
 
@@ -157,11 +155,9 @@ the edge are moved:
 
 !!! tip "Data from 0° to 360°"
 
-```text
-Some data, such as many climate and ocean grids, runs from 0° to 360° instead.
-EPSG:4326 covers both conventions, so the CRS cannot tell you which one data uses.
-Pass `start=0` to wrap into `[0, 360]` instead.
-```
+    Some data, such as many climate and ocean grids, runs from 0° to 360° instead.
+    EPSG:4326 covers both conventions, so the CRS cannot tell you which one data uses.
+    Pass `start=0` to wrap into `[0, 360]` instead.
 
 A bounding box that crosses the antimeridian has `xmin > xmax`. `bounds` gives such a box for
 geometries that go past the edge:
