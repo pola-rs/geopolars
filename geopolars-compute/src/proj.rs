@@ -268,13 +268,16 @@ impl Operation {
     fn hides(&self, other: &Operation, earlier: bool) -> bool {
         // For each coordinate, PROJ looks at the operations whose area holds it
         // and picks the most accurate one (`pj_get_suggested_operation`).
-        // If an accuracy is unknown, PROJ picks the one that comes first in the list.
-        let more_accurate = if other.accuracy < 0.0 {
+        let better_pick = if self.accuracy == other.accuracy {
+            // PROJ then picks the smaller area, or the first of two the same.
+            earlier && self.area == other.area
+        } else if self.accuracy < 0.0 || other.accuracy < 0.0 {
+            // A pick of unknown accuracy is never replaced, and never replaces one.
             earlier
         } else {
-            self.accuracy >= 0.0 && self.accuracy < other.accuracy
+            self.accuracy < other.accuracy
         };
-        more_accurate && contains(self.area, other.area)
+        better_pick && contains(self.area, other.area)
     }
 }
 
@@ -707,5 +710,47 @@ unsafe fn errno_string(ctx: *mut PJ_CONTEXT, errno: c_int) -> String {
         "unknown error".to_owned()
     } else {
         CStr::from_ptr(message).to_string_lossy().into_owned()
+    }
+}
+
+// Rust-only: no CRS pair reachable from Python is known to hit these cases.
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn operation(area: Option<[f64; 4]>, accuracy: f64) -> Operation {
+        Operation {
+            area,
+            accuracy,
+            instantiable: true,
+            missing_grids: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn an_area_across_the_antimeridian_holds_one_past_it() {
+        let pacific = Some([170.0, -50.0, 190.0, 0.0]);
+        assert!(contains(pacific, Some([-175.0, -40.0, -172.0, -30.0])));
+        assert!(!contains(pacific, Some([-165.0, -40.0, -160.0, -30.0])));
+        assert!(!contains(pacific, None));
+        assert!(contains(None, pacific));
+    }
+
+    // Mirrors the choice in `pj_get_suggested_operation` (PROJ's `trans.cpp`).
+    #[test]
+    fn only_the_operation_proj_would_pick_hides_another() {
+        let conus = Some([-125.0, 24.0, -66.0, 50.0]);
+        let new_york = Some([-80.0, 40.0, -71.0, 45.0]);
+        assert!(operation(conus, 0.1).hides(&operation(new_york, 1.0), false));
+        assert!(!operation(new_york, 0.1).hides(&operation(conus, 1.0), true));
+        assert!(!operation(conus, 1.0).hides(&operation(new_york, 0.1), true));
+        // A first pick of unknown accuracy is kept, whatever comes after it.
+        assert!(operation(conus, -1.0).hides(&operation(new_york, 1.0), true));
+        assert!(operation(conus, 1.0).hides(&operation(new_york, -1.0), true));
+        assert!(!operation(conus, 1.0).hides(&operation(new_york, -1.0), false));
+        // Of the same accuracy, known or not, the smaller area wins.
+        assert!(!operation(conus, -1.0).hides(&operation(new_york, -1.0), true));
+        assert!(!operation(conus, 1.0).hides(&operation(new_york, 1.0), true));
+        assert!(operation(conus, 1.0).hides(&operation(conus, 1.0), true));
     }
 }
