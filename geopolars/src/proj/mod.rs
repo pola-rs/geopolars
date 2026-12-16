@@ -370,6 +370,11 @@ impl Context {
         )?;
         let from = self.object(proj_create(self.0, lonlat.as_ptr()), name)?;
         let from = self.object(proj_normalize_for_visualization(self.0, from.0), name)?;
+        // NOTE: Deliberately not as strict as `to_crs` with `accuracy="best"` (`ONLY_BEST=YES`).
+        // A datum shift without its grid is off by metres at most,
+        // while areas of use are only given to about 0.01° (about 1 km).
+        // Being strict would also fail the bounds checks of CRSs such as EPSG:27700 without OSTN15,
+        // even for users who never reproject.
         self.object(
             proj_create_crs_to_crs_from_pj(self.0, from.0, to.0, ptr::null_mut(), ptr::null()),
             name,

@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     )
     from geopolars.centroid import CentroidAnchor, CentroidWeighing
     from geopolars.close_rings import CloseRings
+    from geopolars.crs import Accuracy
     from geopolars.datatypes import GeoArrowType
     from geopolars.filter_coordinates import NonFiniteAction
     from geopolars.fix_out_of_bounds import (
@@ -272,6 +273,7 @@ class ExprGeoNameSpace:
         *,
         allow_projection_with_unscaled_z: bool = False,
         assume_z_in_target_crs: bool = False,
+        accuracy: Accuracy = "best",
     ) -> pl.Expr:
         from geopolars.crs import to_crs
 
@@ -280,6 +282,7 @@ class ExprGeoNameSpace:
             crs,
             allow_projection_with_unscaled_z=allow_projection_with_unscaled_z,
             assume_z_in_target_crs=assume_z_in_target_crs,
+            accuracy=accuracy,
         )
 
     def is_geographic(self, *, ignore_errors: bool = False) -> pl.Expr:

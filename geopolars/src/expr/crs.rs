@@ -5,7 +5,7 @@ use std::cell::OnceCell;
 use std::rc::Rc;
 use std::sync::Arc;
 
-use geopolars_compute::proj::Transformation;
+use geopolars_compute::proj::{Accuracy, Transformation};
 use geopolars_compute::GeoComputeError;
 use geopolars_core::reproject;
 use polars::prelude::*;
@@ -23,7 +23,19 @@ struct ToCrsKwargs {
     to: String,
     allow_projection_with_unscaled_z: bool,
     assume_z_in_target_crs: bool,
+    #[serde(with = "AccuracyDef")]
+    accuracy: Accuracy,
 }
+
+#[derive(Deserialize)]
+#[serde(remote = "Accuracy", rename_all = "snake_case")]
+enum AccuracyDef {
+    Best,
+    Any,
+}
+
+/// The CRS to reproject from, the CRS to reproject to, and how accurately.
+type TransKey = (String, String, Accuracy);
 
 /// The geometry we were handed, with its metadata naming the target CRS.
 /// Type operation only.
@@ -36,23 +48,24 @@ fn reprojected_geometry_type(dtype: &DataType, to: &str) -> PolarsResult<Geo> {
 fn kernel_output_type_to_crs(input_fields: &[Field], kwargs: ToCrsKwargs) -> PolarsResult<Field> {
     let field = &input_fields[0];
     // Built here as well as in the kernel, so a CRS PROJ cannot use fails while the plan is built.
-    let cached = transformation(field.dtype(), &kwargs.to)?;
+    let cached = transformation(field.dtype(), &kwargs)?;
     reprojects_z(field.dtype(), &kwargs, &cached)?;
     let geo = reprojected_geometry_type(field.dtype(), &kwargs.to)?;
     Ok(Field::new(field.name().clone(), geo.dtype()))
 }
 
 /// One transformation per pair of CRSs for the whole process, which every thread clones.
-/// Creating one costs milliseconds, more than reprojecting a streaming batch,
-/// and threads creating them queue for the one connection PROJ shares to its database.
-/// A clone costs a few percent of that.
-/// It is cloned under the cache's lock, as only one thread at a time may use a template's PROJ objects.
-static TEMPLATES: SharedCache<(String, String), Transformation> = SharedCache::new();
+/// Creating one costs milliseconds, more than reprojecting a streaming batch.
+/// Threads creating them also queue for the one connection PROJ shares to its database.
+/// A clone costs a few percent of creating one.
+/// It is cloned under the cache's lock,
+/// as only one thread at a time may use a template's PROJ objects.
+static TEMPLATES: SharedCache<TransKey, Transformation> = SharedCache::new();
 
 thread_local! {
     /// This thread's clones of [`TEMPLATES`],
     /// as a [`Transformation`] can't be shared between threads.
-    static TRANSFORMATIONS: ThreadCache<(String, String), CachedTransformation> =
+    static TRANSFORMATIONS: ThreadCache<TransKey, CachedTransformation> =
         ThreadCache::default();
 }
 
@@ -76,9 +89,16 @@ impl CachedTransformation {
     }
 }
 
-/// The PROJ transformation from the CRS of `dtype` to `to`, cached per thread (see [`TRANSFORMATIONS`]).
-fn transformation(dtype: &DataType, to: &str) -> PolarsResult<Rc<CachedTransformation>> {
-    let key = (describe(dtype)?.metadata.crs()?.to_owned(), to.to_owned());
+/// The PROJ transformation from the CRS of `dtype` to `kwargs.to`, cached per thread (see [`TRANSFORMATIONS`]).
+fn transformation(
+    dtype: &DataType,
+    kwargs: &ToCrsKwargs,
+) -> PolarsResult<Rc<CachedTransformation>> {
+    let key = (
+        describe(dtype)?.metadata.crs()?.to_owned(),
+        kwargs.to.clone(),
+        kwargs.accuracy,
+    );
     TRANSFORMATIONS.with(|cache| {
         cache.get_or_build(&key, || {
             Ok(CachedTransformation {
@@ -89,11 +109,11 @@ fn transformation(dtype: &DataType, to: &str) -> PolarsResult<Rc<CachedTransform
     })
 }
 
-fn transformation_from_template(key: &(String, String)) -> PolarsResult<Transformation> {
+fn transformation_from_template(key: &TransKey) -> PolarsResult<Transformation> {
     let err = |e: GeoComputeError| polars_err!(ComputeError: "{e}");
     TEMPLATES.with_or_build(
         key,
-        || Transformation::new(&key.0, &key.1).map_err(err),
+        || Transformation::new(&key.0, &key.1, key.2).map_err(err),
         |template| template.try_clone().map_err(err),
     )
 }
@@ -142,7 +162,7 @@ fn reprojects_z(
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_to_crs)]
 fn to_crs(inputs: &[Series], kwargs: ToCrsKwargs) -> PolarsResult<Series> {
     let geo = describe(inputs[0].dtype())?;
-    let cached = transformation(inputs[0].dtype(), &kwargs.to)?;
+    let cached = transformation(inputs[0].dtype(), &kwargs)?;
     let z = reprojects_z(inputs[0].dtype(), &kwargs, &cached)?;
 
     let reprojected = reprojected_geometry_type(inputs[0].dtype(), &kwargs.to)?;

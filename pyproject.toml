@@ -21,6 +21,9 @@ dependencies = [
 # never built or published itself.
 package = false
 
+[tool.rumdl]
+flavor = "mkdocs"
+
 # Mirrors the Python members of the [workspace] in the root Cargo.toml.
 [tool.uv.workspace]
 members = ["geopolars"]
