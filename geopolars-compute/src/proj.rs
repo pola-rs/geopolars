@@ -47,11 +47,7 @@ use crate::{GeoComputeError, GeoComputeResult};
 /// Implements `accuracy` of the Python `to_crs`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Accuracy {
-    /// Only the most accurate operation PROJ knows of for each coordinate:
-    /// fails rather than fall back to a less accurate one when that needs a grid PROJ cannot use,
-    /// and never takes a ballpark one, which ignores any datum shift.
     Best,
-    /// PROJ's default: the most accurate operation it can use, down to a ballpark one.
     Any,
 }
 
@@ -72,10 +68,10 @@ pub struct Transformation {
 unsafe impl Send for Transformation {}
 
 impl Transformation {
-    /// `from` and `to` are anything PROJ accepts.
-    ///
-    /// With [`Accuracy::Best`], fails with [`GeoComputeError::MissingGrids`]
-    /// or [`GeoComputeError::NoAccurateOperation`] where the best operation cannot be used.
+    /// Looks up the transformation from the CRS `from` to the CRS `to` in PROJ's database,
+    /// with each CRS in any form PROJ accepts.
+    /// Where the best operation cannot be used, [`Accuracy::Best`] makes it fail
+    /// with [`GeoComputeError::MissingGrids`] or [`GeoComputeError::NoAccurateOperation`].
     pub fn new(from: &str, to: &str, accuracy: Accuracy) -> GeoComputeResult<Self> {
         let nul = |_| GeoComputeError::Transformation {
             from: from.to_owned(),
@@ -96,7 +92,8 @@ impl Transformation {
             .chain([ptr::null()])
             .collect();
         let mut best_usable = Ok(());
-        // SAFETY: `ctx` is alive, every PJ made here is freed here, and a null PJ is not used.
+        // SAFETY: `ctx` is alive, every PJ made here other than the one returned is freed here,
+        // and a null PJ is not used.
         let transformation = Self::in_new_context(from, to, accuracy, |ctx| unsafe {
             let source = proj_create(ctx, c_from.as_ptr());
             let target = proj_create(ctx, c_to.as_ptr());
@@ -144,7 +141,8 @@ impl Transformation {
         })
     }
 
-    /// A new context, with the PJ that `create_pj` makes in it, where null means PROJ failed.
+    /// Creates a transformation in a new PROJ context, with the PJ that `create_pj` makes in it.
+    /// `create_pj` returns null when PROJ fails, and this then returns the error PROJ reported.
     fn in_new_context(
         from: &str,
         to: &str,
@@ -179,7 +177,8 @@ impl Transformation {
     }
 }
 
-/// `crs` as `proj_create_crs_to_crs` reads it: a PROJ string gets `+type=crs`,
+/// Prepares `crs` for `proj_create`, the way `proj_create_crs_to_crs` would.
+/// It adds `+type=crs` to a PROJ string,
 /// as PROJ would otherwise read it as an operation rather than a CRS.
 fn with_type_crs(crs: &str) -> String {
     let is_proj_string = ["proj=", "+proj=", "+init=", "+title="]
@@ -194,12 +193,11 @@ fn with_type_crs(crs: &str) -> String {
 
 /// Checks that, with [`Accuracy::Best`], PROJ can use the best operation from `source` to `target`.
 ///
-/// This has to be done here, while the plan is built:
-/// with `ONLY_BEST=YES`, PROJ itself only fails once it transforms a coordinate,
-/// as it picks the operation per coordinate, by the area it lies in.
-/// So this looks at every operation PROJ might pick, as we do not know yet where the data lies.
-/// One that fails per coordinate anyway, such as one whose grid is found but cannot be read,
-/// still fails then.
+/// This has to be done while the plan is built,
+/// as PROJ itself only fails with `ONLY_BEST=YES` once it transforms a coordinate.
+/// It only picks the operation then, by the area the coordinate lies in.
+/// An operation that fails for another reason, such as one whose grid is found but cannot be read,
+/// still only fails once it transforms a coordinate.
 ///
 /// # Safety
 /// `ctx` must be alive, and `source` and `target` CRSs created in it.
@@ -212,7 +210,8 @@ unsafe fn check_best_usable(
 ) -> GeoComputeResult<()> {
     let operations = operations(ctx, source, target, false);
     if operations.is_empty() {
-        // Without any operation at all, the error PROJ gives on creating it says more.
+        // Without any operation at all, even a ballpark one,
+        // the error PROJ gives on creating the transformation says more.
         return if operations_exist(ctx, source, target) {
             Err(GeoComputeError::NoAccurateOperation {
                 from: from.to_owned(),
@@ -223,6 +222,7 @@ unsafe fn check_best_usable(
         };
     }
     let mut grids = Vec::new();
+    // This looks at every operation PROJ might pick, as we do not know yet where the data lies.
     for (i, operation) in operations.iter().enumerate() {
         if operation.instantiable
             || operations
@@ -245,8 +245,8 @@ unsafe fn check_best_usable(
     // - download them as needed, with PROJ's network access. The `proj` crate only sets that up
     //   through its `ProjBuilder`, not for a context of our own (`set_network_callbacks`).
     // - read them from `PROJ_DATA` once the user has downloaded them (e.g. with `projsync`).
-    //   Nearly every grid is a GeoTIFF, which the bundled PROJ only reads with libtiff,
-    //   which `proj-sys` links dynamically (its `tiff` feature), so every wheel would have to ship it.
+    //   Nearly every grid is a GeoTIFF, which the bundled PROJ only reads with libtiff.
+    //   `proj-sys` links libtiff dynamically (its `tiff` feature), so every wheel would have to ship it.
     //   A `proj-sys` option to link it statically avoids that.
     // - embed the most used ones in PROJ itself (`EMBED_GRIDS_DIRECTORY`, PROJ 9.6+),
     //   which `proj-sys` does not expose.
@@ -261,22 +261,21 @@ unsafe fn check_best_usable(
 /// What [check_best_usable] needs to know of one operation PROJ might pick.
 struct Operation {
     /// `[west, south, east, north]` in degrees, with `east` past 180 if it crosses the antimeridian.
-    /// `None` if unknown, which PROJ takes as the whole world.
     area: Option<[f64; 4]>,
-    /// In metres; negative if unknown.
+    /// In metres, or negative if unknown.
     accuracy: f64,
     instantiable: bool,
-    /// The grids it needs that PROJ cannot find.
     missing_grids: Vec<String>,
 }
 
 impl Operation {
     /// Whether PROJ never picks `other` for a coordinate, because it picks this one there instead.
-    /// `earlier` is whether this one comes before `other` in PROJ's list.
-    /// Mirrors how PROJ picks one per coordinate (`pj_get_suggested_operation`):
-    /// of those whose area holds the coordinate, the most accurate one,
-    /// or the first, while none of them knows its accuracy.
+    /// When `other` does not know its accuracy, PROJ picks by the order of its list,
+    /// so pass `earlier=true` if this one comes before `other` there.
     fn hides(&self, other: &Operation, earlier: bool) -> bool {
+        // Mirrors how PROJ picks an operation per coordinate (`pj_get_suggested_operation`).
+        // Of the operations whose area holds the coordinate, it picks the most accurate one.
+        // While none of them knows its accuracy, it picks the first one.
         let more_accurate = if other.accuracy < 0.0 {
             earlier
         } else {
@@ -288,6 +287,7 @@ impl Operation {
 
 /// Whether area `outer` holds all of `inner` (see [`Operation::area`]).
 fn contains(outer: Option<[f64; 4]>, inner: Option<[f64; 4]>) -> bool {
+    // `None` is an unknown area, which PROJ takes as the whole world.
     let Some([west, south, east, north]) = outer else {
         return true;
     };
@@ -302,8 +302,8 @@ fn contains(outer: Option<[f64; 4]>, inner: Option<[f64; 4]>) -> bool {
             .any(|shift| west <= inner_west + shift && east >= inner_east + shift)
 }
 
-/// The operations PROJ might pick from `source` to `target`,
-/// with a grid PROJ cannot find taken as there, as `proj_create_crs_to_crs` does with `ONLY_BEST=YES`.
+/// The operations PROJ might pick from `source` to `target`.
+/// Like `proj_create_crs_to_crs` with `ONLY_BEST=YES`, it treats a grid PROJ cannot find as available.
 ///
 /// # Safety
 /// As in [check_best_usable].
@@ -365,6 +365,8 @@ unsafe fn operations_exist(ctx: *mut PJ_CONTEXT, source: *const PJ, target: *con
     !operations(ctx, source, target, true).is_empty()
 }
 
+/// The area `operation` can be used in (see [`Operation::area`]).
+///
 /// # Safety
 /// `ctx` must be alive, and `operation` created in it.
 unsafe fn area_of_use(ctx: *mut PJ_CONTEXT, operation: *const PJ) -> Option<[f64; 4]> {
@@ -406,7 +408,7 @@ unsafe fn missing_grids(ctx: *mut PJ_CONTEXT, operation: *const PJ) -> Vec<Strin
                 ptr::null_mut(),
                 &mut available,
             ) != 0;
-            // Owned by `operation`: copied out before that is freed.
+            // `name` is owned by `operation`, so it is copied out before that is freed.
             (ok && available == 0 && !name.is_null())
                 .then(|| CStr::from_ptr(name).to_string_lossy().into_owned())
         })

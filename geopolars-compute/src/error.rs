@@ -13,7 +13,7 @@ pub enum GeoComputeError {
     /// A coordinate PROJ could not reproject.
     Reproject {
         position: (f64, f64),
-        /// That of the transformation, as [`Accuracy::Best`] fails on more.
+        /// The accuracy of the transformation, as [`Accuracy::Best`] fails on more coordinates.
         accuracy: Accuracy,
         source: ProjError,
     },
@@ -130,8 +130,8 @@ impl fmt::Display for GeoComputeError {
             Self::Transformation { from, to, message } => {
                 write!(f, "cannot reproject from {from} to {to}: {message}")
             }
-            // When grids can be used (see the TODO in `check_best_usable` of `proj.rs`),
-            // this points to how to get them, such as downloading them or putting them on `PROJ_DATA`.
+            // Once grids can be used (see the TODO in `check_best_usable` in `proj.rs`),
+            // this should point to how to get them, such as downloading them or putting them on `PROJ_DATA`.
             Self::MissingGrids { from, to, grids } => write!(
                 f,
                 "cannot reproject from {from} to {to} as accurately as PROJ knows how: \

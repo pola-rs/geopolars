@@ -55,10 +55,11 @@ fn kernel_output_type_to_crs(input_fields: &[Field], kwargs: ToCrsKwargs) -> Pol
 }
 
 /// One transformation per pair of CRSs for the whole process, which every thread clones.
-/// Creating one costs milliseconds, more than reprojecting a streaming batch,
-/// and threads creating them queue for the one connection PROJ shares to its database.
-/// A clone costs a few percent of that.
-/// It is cloned under the cache's lock, as only one thread at a time may use a template's PROJ objects.
+/// Creating one costs milliseconds, more than reprojecting a streaming batch.
+/// Threads creating them also queue for the one connection PROJ shares to its database.
+/// A clone costs a few percent of creating one.
+/// It is cloned under the cache's lock,
+/// as only one thread at a time may use a template's PROJ objects.
 static TEMPLATES: SharedCache<Key, Transformation> = SharedCache::new();
 
 thread_local! {
@@ -88,7 +89,7 @@ impl CachedTransformation {
     }
 }
 
-/// The PROJ transformation from the CRS of `dtype` to `to`, cached per thread (see [`TRANSFORMATIONS`]).
+/// The PROJ transformation from the CRS of `dtype` to `kwargs.to`, cached per thread (see [`TRANSFORMATIONS`]).
 fn transformation(
     dtype: &DataType,
     kwargs: &ToCrsKwargs,

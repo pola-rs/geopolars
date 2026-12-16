@@ -131,17 +131,19 @@ def to_crs(
     A geometry without `z` needs neither flag.
 
     Going from one datum to another, PROJ picks the most accurate operation it knows of.
-    That often needs a grid: a file of shifts, such as a geoid model for heights.
+    That often needs a grid (a file of shifts, such as a geoid model for heights).
     GeoPolars ships no grids, so for many datum shifts (e.g. `"EPSG:7415"` to `"EPSG:4979"`)
     the best operation cannot be used.
     What happens then depends on `accuracy`:
 
     - `"best"`: fails at plan time, naming the grids that are missing.
-      A datum shift PROJ only knows a ballpark operation for, which ignores the shift, fails too.
-      A grid PROJ finds but cannot read, such as a GeoTIFF one, fails once it is used.
+      It also fails on a datum shift for which PROJ only knows a ballpark operation,
+      as that ignores the shift.
+      A grid PROJ finds but cannot read, such as a GeoTIFF one, only fails once it is used.
     - `"any"`: takes the most accurate operation PROJ can use, as PROJ does by default.
-      That may be off by metres, or leave out a geoid, so that a height is off by tens of metres,
-      without telling.
+      That operation may be off by metres, and it may leave out a geoid,
+      which puts a height off by tens of metres.
+      Neither gives a warning.
     """
     validate_one_of("accuracy", accuracy, Accuracy)
     return register_plugin_function(

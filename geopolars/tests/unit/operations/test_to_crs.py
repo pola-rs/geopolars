@@ -483,7 +483,8 @@ def test_with_any_accuracy_a_ballpark_operation_is_used() -> None:
 
     out = lonlat.select(geo.to_crs("point", WGS84, accuracy="any"))
 
-    # It ignores the datum shift, so only the ellipsoid changes, which keeps longitude and latitude.
+    # The ballpark operation ignores the datum shift, so only the ellipsoid changes.
+    # Changing only the ellipsoid keeps longitude and latitude.
     assert _xy(out) == [pytest.approx((5.0, 52.0), abs=1e-9)]
 
 
