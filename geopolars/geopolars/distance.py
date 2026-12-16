@@ -122,8 +122,8 @@ def distance(
     `include_z=False` deliberately leaves the height out, even when both points have one.
     If only one of the points has a `z`, there is no height difference to count,
     and they are measured as if neither had one.
-    `"geodesic"` takes `z` to be in the same unit as the result,
-    but still measures the geodesic at the surface of the ellipsoid.
+    {z_needs_a_vertical_unit}
+    `"geodesic"` still measures the geodesic at the surface of the ellipsoid.
     At aircraft heights of 10 km, this comes out about 0.16% short.
     `m` is always ignored.
 

@@ -221,8 +221,6 @@ The x and y axes are always included, but sometimes it is better to leave the z 
 Both are included by default.
 Either flag is ignored for a geometry without that axis.
 
-This also ties into `early_coord_check`. See its description for more details.
-
 Building and repairing geometries
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

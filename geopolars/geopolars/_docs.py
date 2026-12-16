@@ -209,6 +209,9 @@ On the plane, an infinite coordinate gives `inf`,
 but NaN between two points with the same infinity on one axis.
 Along the ellipsoid this is handled by PROJ. The result can be NaN, a failed row, or a finite distance,
 depending on the CRS (in Web Mercator, `y = -inf` is the south pole).""",
+    "z_needs_a_vertical_unit": """\
+To be able to use the vertical and horizontal axes together, heights are converted into the unit
+of `x` and `y` first, which needs a CRS that declares the unit of `z`. See the CRS page on the user guide.""",
     "geos_errors": """\
 If GEOS returns an error for a row, it is handled through `on_row_error`.""",
     "geos_non_finite": """\

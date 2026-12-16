@@ -1,13 +1,15 @@
 //! How far apart two points are.
 //! Implements the Python `distance`.
-//! Also holds the [`geodesic_metric`] cache, which `area` and `length` measure with too.
+//!
+//! Also holds the [`geodesic_metric`] and [`z_scale_of`] caches.
+//! TODO: Move these into their own module
 
 use std::rc::Rc;
 
-use geopolars_compute::native::{Bounds, DistanceMetric};
+use geopolars_compute::native::{self, Bounds, DistanceMetric};
 use geopolars_compute::proj::{Accuracy, Transformation};
 use geopolars_compute::{GeoComputeError, GeodesicMetric, OnOutOfBounds, OnRowError, Planar};
-use geopolars_core::{distances_to_one, pairwise_distances};
+use geopolars_core::{affine_transform, distances_to_one, pairwise_distances};
 use geopolars_views::Kind;
 use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
@@ -16,13 +18,93 @@ use serde::Deserialize;
 use crate::cache::ThreadCache;
 use crate::common_arguments::{OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{
-    aligned_pairs, describe, ensure_same_crs_unless_bare, pairs_per_chunk, Pairing,
+    aligned_pairs, describe, ensure_same_crs_unless_bare, geometry_per_chunk, pairs_per_chunk,
+    Pairing,
 };
-use crate::proj::GeodeticCrs;
+use crate::proj::{self, GeodeticCrs, ZScale};
 
 thread_local! {
     /// Per thread, because a [`Transformation`] can't be shared between threads.
     static METRICS: ThreadCache<String, GeodesicMetric> = ThreadCache::default();
+    /// Apart from [`METRICS`], so measuring on the plane does not build a [`Transformation`]
+    /// it never uses.
+    static Z_SCALES: ThreadCache<String, ZScale> = ThreadCache::default();
+}
+
+/// How many units of `x` and `y` one unit of `z` is in the CRS `field` declares,
+/// to measure `z` together with them by `method`. `1.0` if `field` declares no CRS.
+///
+/// Refused if the CRS declares no vertical unit, or if `x` and `y` are angles on the plane,
+/// as `z` would then be added to something it cannot be compared to.
+/// `without_z` says how to leave `z` out, and `on_the_ellipsoid` how to avoid the plane.
+pub(crate) fn z_scale_of(
+    field: &Field,
+    method: DistanceMethod,
+    without_z: &str,
+    on_the_ellipsoid: &str,
+) -> PolarsResult<f64> {
+    let geo = describe(field.dtype())?;
+    if !geo.metadata.declares_crs() {
+        return Ok(1.0);
+    }
+    let crs = geo.metadata.crs()?;
+    let label = geo.metadata.crs_label().unwrap_or(crs);
+    let scale = Z_SCALES.with(|scales| scales.get_or_build(crs, || proj::z_scale(crs)))?;
+    let Some(geodesic) = scale.geodesic else {
+        polars_bail!(
+            SchemaMismatch: "`{label}` declares no vertical unit, so z cannot be measured against x/y; \
+            pass {without_z}, or declare a height-aware CRS such as `EPSG:4326+3855` or `EPSG:4979`"
+        );
+    };
+    match method {
+        DistanceMethod::Geodesic => Ok(geodesic),
+        DistanceMethod::Planar => scale.planar.ok_or_else(|| {
+            polars_err!(
+                SchemaMismatch: "planar measurement in `{label}` would add z, a length, to x/y in degrees; \
+                pass {on_the_ellipsoid}"
+            )
+        }),
+    }
+}
+
+/// The [`z_scale_of`] geometry columns in one CRS that take `include_z`,
+/// `1.0` if `z` is not measured: left out, or missing from any of them.
+pub(crate) fn included_z_scale(
+    fields: &[Field],
+    method: DistanceMethod,
+    include_z: bool,
+) -> PolarsResult<f64> {
+    for field in fields {
+        if !(include_z && describe(field.dtype())?.dim.has_z()) {
+            return Ok(1.0);
+        }
+    }
+    z_scale_of(
+        &fields[0],
+        method,
+        "`include_z=False`",
+        "`distance_method=\"geodesic\"` or `include_z=False`",
+    )
+}
+
+/// `geometries` with `z` multiplied by `z_scale`, the [`z_scale_of`] their CRS,
+/// so a metric can measure `z` together with `x` and `y`.
+pub(crate) fn with_z_scaled(geometries: &Series, z_scale: f64) -> PolarsResult<Series> {
+    if z_scale == 1.0 {
+        return Ok(geometries.clone());
+    }
+    let geo = describe(geometries.dtype())?;
+    #[rustfmt::skip]
+    let matrix = native::AffineMatrix {
+        coefficients: [
+            1.0, 0.0, 0.0, 0.0,
+            0.0, 1.0, 0.0, 0.0,
+            0.0, 0.0, z_scale, 0.0,
+        ],
+    };
+    geometry_per_chunk(geometries, geo.geo(), |chunk| {
+        affine_transform(chunk, geo.kind, &matrix)
+    })
 }
 
 /// Populates or gets the metric for `crs` from the cache.
@@ -132,6 +214,7 @@ fn kernel_output_type_distance(
             geodesic_metric(&geodesic_crs(input_fields)?)?;
         }
     }
+    included_z_scale(input_fields, kwargs.distance_method, kwargs.include_z)?;
     Ok(Field::new(
         input_fields[0].name().clone(),
         DataType::Float64,
@@ -193,14 +276,21 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
         inputs[0].field().into_owned(),
         inputs[1].field().into_owned(),
     ];
-    match kwargs.distance_method {
+    let metric = match kwargs.distance_method {
         DistanceMethod::Planar => {
             shared_crs(&fields)?;
-            measure(&Planar, inputs, &kwargs)
+            None
         }
-        DistanceMethod::Geodesic => {
-            measure(&*geodesic_metric(&geodesic_crs(&fields)?)?, inputs, &kwargs)
-        }
+        DistanceMethod::Geodesic => Some(geodesic_metric(&geodesic_crs(&fields)?)?),
+    };
+    let z_scale = included_z_scale(&fields, kwargs.distance_method, kwargs.include_z)?;
+    let inputs = [
+        with_z_scaled(&inputs[0], z_scale)?,
+        with_z_scaled(&inputs[1], z_scale)?,
+    ];
+    match metric {
+        None => measure(&Planar, &inputs, &kwargs),
+        Some(metric) => measure(&*metric, &inputs, &kwargs),
     }
 }
 
