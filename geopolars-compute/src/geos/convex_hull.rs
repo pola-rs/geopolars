@@ -283,15 +283,11 @@ fn hulls_with<
 
     let degenerate = || -> GeoComputeResult<_> {
         Ok(match degenerate_hulls {
-            DegenerateHulls::Null => GeosRow::Null,
             DegenerateHulls::Empty => GeosRow::Empty,
-            DegenerateHulls::Error => {
-                row_or_null(
-                    Err::<Option<()>, _>(GeoComputeError::DegenerateHull),
-                    on_row_error,
-                )?;
-                GeosRow::Null
+            DegenerateHulls::Error if on_row_error == OnRowError::Raise => {
+                return Err(GeoComputeError::DegenerateHull)
             }
+            DegenerateHulls::Null | DegenerateHulls::Error => GeosRow::Null,
         })
     };
 
