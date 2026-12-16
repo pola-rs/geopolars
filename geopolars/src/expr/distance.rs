@@ -1,7 +1,8 @@
 //! How far apart two points are.
 //! Implements the Python `distance`.
-//! Also holds the [`geodesic_metric`] cache, which `area` and `length` measure with too,
-//! and [`z_scale_of`], which `length` and `centroid` measure z with too.
+//!
+//! Also holds the [`geodesic_metric`] and [`z_scale_of`] caches.
+//! TODO: Move these into their own module
 
 use std::rc::Rc;
 

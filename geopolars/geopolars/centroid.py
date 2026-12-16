@@ -142,10 +142,6 @@ def centroid(
       and for a non-flat polygon the plane it casts the largest shadow on.
       With this method, a vertical linestring or polygon will have a centroid too.
       This is more expensive, but more representative if your data represents a sampled data set with height information.
-      As in `length`, the CRS has to declare the unit of `z`;
-      see :ref:`include_z <arg-include_z>` on the Common arguments page.
-      `"auto"` does not fall back to `"footprint"` when it cannot:
-      it raises at plan time, like `"3d"` does.
 
     `anchor` is only used for polygons, not for linestrings.
     A polygon's area is split into triangles that fan out from one point per ring, which `anchor` picks.

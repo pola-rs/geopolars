@@ -56,7 +56,7 @@ fn kernel_output_type_centroid(
     Ok(Field::new(input_fields[0].name().clone(), point.dtype()))
 }
 
-/// The [`z_scale_of`] the geometries on the plane, `1.0` if `z` is not measured.
+/// 1.0 if `z` is not measured.
 fn z_scale(field: &Field, kwargs: &CentroidKwargs) -> PolarsResult<f64> {
     let measures_z = matches!(kwargs.weighing_method, CentroidWeighing::ThreeD)
         && describe(field.dtype())?.dim.has_z();
@@ -81,6 +81,6 @@ fn centroid(inputs: &[Series], kwargs: CentroidKwargs) -> PolarsResult<Series> {
             kwargs.on_row_error,
         )
     })?;
-    // Back into the vertical unit, as a centroid's z is a height like any other.
+    // Need to convert back as the centroid's position is still given in the original units.
     with_z_scaled(&centroids, 1.0 / z_scale)
 }
