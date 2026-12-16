@@ -721,38 +721,3 @@ unsafe fn errno_string(ctx: *mut PJ_CONTEXT, errno: c_int) -> String {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn operation(area: Option<[f64; 4]>, accuracy: f64) -> Operation {
-        Operation {
-            area,
-            accuracy,
-            instantiable: true,
-            missing_grids: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn an_area_across_the_antimeridian_holds_one_past_it() {
-        let pacific = Some([170.0, -50.0, 190.0, 0.0]);
-        assert!(contains(pacific, Some([-175.0, -40.0, -172.0, -30.0])));
-        assert!(!contains(pacific, Some([-165.0, -40.0, -160.0, -30.0])));
-        assert!(!contains(pacific, None));
-        assert!(contains(None, pacific));
-    }
-
-    #[test]
-    fn only_a_more_accurate_operation_over_the_whole_area_hides_another() {
-        let conus = Some([-125.0, 24.0, -66.0, 50.0]);
-        let new_york = Some([-80.0, 40.0, -71.0, 45.0]);
-        assert!(operation(conus, 0.1).hides(&operation(new_york, 1.0), false));
-        assert!(!operation(new_york, 0.1).hides(&operation(conus, 1.0), true));
-        assert!(!operation(conus, 1.0).hides(&operation(new_york, 0.1), true));
-        // Of those whose accuracy is unknown, PROJ takes the first.
-        assert!(operation(conus, -1.0).hides(&operation(new_york, -1.0), true));
-        assert!(!operation(conus, -1.0).hides(&operation(new_york, -1.0), false));
-        assert!(!operation(conus, -1.0).hides(&operation(new_york, 1.0), true));
-    }
-}

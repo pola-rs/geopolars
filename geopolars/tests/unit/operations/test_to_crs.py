@@ -444,6 +444,20 @@ def test_a_missing_grid_fails_and_is_named() -> None:
         rd_nap.select(geo.to_crs("point", WGS84_3D))
 
 
+# JGD2011 longitude and latitude, with JGD2011 heights, on the geoid of Japan.
+JGD2011_HEIGHTS = "EPSG:6697"
+
+
+def test_a_grid_that_a_more_accurate_operation_replaces_is_not_named() -> None:
+    tokyo = _points_at([(139.7, 35.7)], crs=JGD2011_HEIGHTS)
+
+    with pytest.raises(ComputeError, match=r"jp_gsi_jpgeo2024\.tif") as error:
+        tokyo.select(geo.to_crs("point", WGS84_3D))
+
+    # The 2011 geoid covers all of Japan, as the 2024 one does, but less accurately.
+    assert "gsigeo2011" not in str(error.value)
+
+
 def test_with_any_accuracy_a_missing_grid_is_skipped() -> None:
     rd_nap = AMERSFOORT.select(geo.point("x", "y", z="z", crs=RD_NAP).alias("point"))
 
