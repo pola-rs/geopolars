@@ -139,6 +139,15 @@ def test_with_a_crs_straight_up_and_down_is_the_climb() -> None:
     assert _lengths(df) == pytest.approx([150.0])
 
 
+def test_the_vertical_unit_is_found_through_a_bound_crs() -> None:
+    """The `TOWGS84` wraps the British National Grid in a bound CRS,
+    inside a compound CRS with ODN heights in metres."""
+    line = [(400_000.0, 300_000.0, 0.0), (400_000.0, 300_000.0, 100.0)]
+    df = _line_with_heights(line, BNG_ODN_WKT1_TOWGS84)
+
+    assert _lengths(df) == pytest.approx([100.0])
+
+
 def test_with_a_crs_in_feet_the_length_is_in_feet() -> None:
     # New York Long Island, in US survey feet: 5000 feet on the grid, then straight up.
     line = [
