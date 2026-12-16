@@ -93,8 +93,9 @@ A 3D or compound CRS [says what `z` means](concepts/crs.md#heights). GeoParquet 
 other CRS, so the vertical datum survives writing and reading the file.
 
 A file with `z` but no `crs` key is a different story. Its default CRS, `"OGC:CRS84"`, is 2D.
-GeoPolars therefore does not know what its heights mean, and refuses to measure with them.
-You can specifically say what the z represents by relabeling the column with `set_crs(..., "OGC:CRS84h", force=True)`.
+GeoPolars therefore does not know what its heights mean, and refuses to measure with them. You can
+specifically say what the z represents by relabeling the column with
+`set_crs(..., "OGC:CRS84h", force=True)`.
 
 - Height above ellipsoid in metres (GPS): `"OGC:CRS84h"`
 - Height above sea level / geoid: `"OGC:LonLat84_5773"`.
