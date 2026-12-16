@@ -67,6 +67,19 @@ You can manually do some of this by putting the grid in a directory on `PROJ_DAT
 its older format under its old name, such as `rdtrans2018.gsb` for `nl_nsgi_rdtrans2018.tif`, as
 GeoPolars can't read the GeoTIFFs PROJ now publishes yet.
 
+### Reprojecting heights
+
+`to_crs` reprojects `z` together with `x` and `y` when both CRSs [say what `z` means](#heights).
+The heights then move from one vertical datum to the other. Going from heights above NAP
+(`"EPSG:7415"`) to heights above the ellipsoid (`"EPSG:4979"`) needs the Dutch geoid model, for
+example. When that [grid](#missing-grids) is missing, `to_crs` fails rather than give you a wrong
+height.
+
+When only one of the two CRSs says what `z` means, `to_crs` refuses to guess. You can tell it to
+keep `z` as it is with `allow_projection_with_unscaled_z=True`. If your `z` already is in the target
+CRS, pass `assume_z_in_target_crs=True` instead. The `to_crs` reference lists which flag each case
+needs.
+
 ## Geographic and projected
 
 A CRS is either _geographic_ or _projected_.
@@ -182,26 +195,43 @@ that does not exist.
 How a GeoParquet file stores the CRS of each geometry column, and what that means when you write or
 read one, is described under [CRS](../io.md#crs) on the reading and writing page.
 
-## height values
+## Heights
 
-Some operations measure height together with horizontal distance (e.g. length between points). This
-can only be done if `z` is in the same unit, but some CRSes define their height in a different unit
-than their position on the plane. GeoPolars always gives an answer in the units of `x` and `y`, so
-it converts `z` to the unit of `x` and `y` first.
+Like `x` and `y`, a `z` value could means anything on its own.
+It could be a height above the ellipsoid, a
+height above sea level (as given by a geoid), or a depth. The unit is up for grabs too.
+It could be in metres or in feet.
+The CRS clarifies what this value means, its unit, and its datum is.
 
-What unit `z` actually is comes from the CRS. This can be in the form of:
+- A 3D CRS, such as `"EPSG:4979"`, has heights above the ellipsoid.
+- A compound CRS adds a vertical CRS to a horizontal one. `"EPSG:7415"` combines the Dutch national
+  grid with heights above NAP (the Dutch sea level). It can also be written as `"EPSG:28992+5709"`.
 
-- A compound CRS, such as `EPSG:2263+5703` (feet across, metres up) or `EPSG:4326+3855`.
-- A 3D CRS, such as `EPSG:4979`.
+Data that has a vertical component, but uses a A plain 2D CRS like `"EPSG:4326"` is treated as being unknown.
+Instead of assuming anything, GeoPolars returns an error.
+If you know what your heights are, declare a CRS that says so with `set_crs` (with `force=True` if needed).
 
-A plain 2D CRS, such as `EPSG:4326` or `EPSG:2263`, does not explicitly state anything about the
-unit of `z`. As usual, GeoPolars prefers being strict and not guessing anything, so if such a CRS is
-used with a `z` value you will be met with a loud failure. You can either explicitly measure without
-the heights, passing `include_z=False`, or you can set the projection to something that matches what
-you want it to be with `set_crs`.
+{{code_block('geo/concepts/crs','heights',['geo.set_crs','geo.distance'])}}
 
-If `x` and `y` are longitude and latitude, planar measurement with `z` raises an error too, because
-metres can't be added to degrees. Use `distance_method="geodesic"` instead, or pass
-`include_z=False`.
+```python exec="on" result="text" session="geo/concepts/crs"
+--8<-- "python/geo/concepts/crs.py:heights"
+```
 
-Without a CRS, `z` is assumed to be in the same unit as `x` and `y` as you'd expect.
+Operations that do not use `z`, such as `area` or `intersection`, carry it along unchanged. They
+therefore work with any CRS.
+
+### Measuring with heights
+
+Some operations measure height together with horizontal distance, such as the length of a line. They
+can only do so with `z` in the same unit as `x` and `y`. Some CRSs measure height in another unit
+than the horizontal position, such as `"EPSG:2263+5703"` (feet across, metres up). GeoPolars always
+answers in the unit of `x` and `y`, so it first converts `z` to that unit.
+
+These operations again requires a CRS that defines a z-axis to get the unit from.
+You can rectify this by setting a CRS as mentioned before, or you can measure without the
+heights by passing `include_z=False`.
+
+Planar measurement with `z` also fails when `x` and `y` are longitude and latitude, as metres can't
+be added to degrees. Use `distance_method="geodesic"` instead, or pass `include_z=False`.
+
+Without a CRS, GeoPolars assumes that `z` is in the same unit as `x` and `y`.

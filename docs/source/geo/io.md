@@ -87,6 +87,29 @@ with `set_crs(..., force=True)`:
 --8<-- "python/geo/io.py:crs"
 ```
 
+#### Heights
+
+A 3D or compound CRS [says what `z` means](concepts/crs.md#heights). GeoParquet stores it like any
+other CRS, so the vertical datum survives writing and reading the file.
+
+A file with `z` but no `crs` key is a different story. Its default CRS, `"OGC:CRS84"`, is 2D.
+GeoPolars therefore does not know what its heights mean, and refuses to measure with them.
+You can specifically say what the z represents by relabeling the column with `set_crs(..., "OGC:CRS84h", force=True)`.
+
+- Height above ellipsoid in metres (GPS): `"OGC:CRS84h"`
+- Height above sea level / geoid: `"OGC:LonLat84_5773"`.
+
+For other common types you could use a compound CRS:
+
+- Height above sea level / geoid in metres: `"OGC:CRS84 + EPSG:3855"`.
+- Height above sea level in feet: `"OGC:CRS84 + EPSG8050"`
+- Height above sea level in US survey feet: `... + EPSG:8052`
+- Depth below sea level (MSL), metres `... + EPSG:5715` (5861 for LAT or 5866 for MLLW)
+- Depth below sea level (MSL), feet `... + EPSG:8051`
+- Depth below sea level (MSL), US survey feet `... + EPSG:8051`
+
+Many more exist of course. Check your data source and [epsg.io](https://epsg.io/)!
+
 ### Bounding boxes
 
 A GeoParquet file can store two kinds of bounding boxes, which readers can use to skip parts of the

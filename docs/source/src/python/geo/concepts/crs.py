@@ -63,6 +63,22 @@ result = routes.select(
 print(result)
 # --8<-- [end:antimeridian]
 
+# --8<-- [start:heights]
+# Heights above NAP, but the CRS only covers the Dutch national grid.
+flat = pl.DataFrame(
+    {"x": [121000.0, 121300.0], "y": [487000.0, 487400.0], "z": [0.0, 100.0]}
+).select(geometry=geo.point("x", "y", "z", crs="EPSG:28992"))
+first, last = pl.col("geometry").first(), pl.col("geometry").last()
+try:
+    flat.select(geo.distance(first, last))
+except pl.exceptions.ComputeError as err:
+    print(err)
+
+# EPSG:7415 is the Dutch national grid with heights above NAP.
+heights = flat.with_columns(geo.set_crs("geometry", "EPSG:7415", force=True))
+print(heights.select(distance=geo.distance(first, last)))
+# --8<-- [end:heights]
+
 # --8<-- [start:bounds]
 print(routes.select("name", bounds=geo.bounds("route")))
 # --8<-- [end:bounds]
