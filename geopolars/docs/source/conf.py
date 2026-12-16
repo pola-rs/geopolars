@@ -68,6 +68,9 @@ html_theme = "pydata_sphinx_theme"
 html_show_sourcelink = False
 # The dev pages point search engines at their stable counterparts too.
 html_baseurl = "https://docs.geo.pola.rs/api/python/stable/"
+html_static_path = ["_static"]
+# The same PostHog setup as the Polars API reference
+html_js_files = ["js/posthog-init.js"]
 
 html_theme_options = {
     "icon_links": [
