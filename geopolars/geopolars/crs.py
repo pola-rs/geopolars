@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from geopolars.datatypes.encoded import EncodedGeometry
 
 def crs(geometry: IntoExprColumn) -> pl.Expr:
-  """The column's CRS in text form, or null if it has none.
-    
+    """The column's CRS in text form, or null if it has none.
+
     The CRS is the same for every row, so this is decided while the plan is built
     and gives a single string (broadcast by `with_columns`), not one per row.
 
