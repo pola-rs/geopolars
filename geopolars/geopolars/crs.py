@@ -136,14 +136,9 @@ def to_crs(
     the best operation cannot be used.
     What happens then depends on `accuracy`:
 
-    - `"best"`: fails at plan time, naming the grids that are missing.
-      It also fails on a datum shift for which PROJ only knows a ballpark operation,
-      as that ignores the shift.
-      A grid PROJ finds but cannot read, such as a GeoTIFF one, only fails once it is used.
-    - `"any"`: takes the most accurate operation PROJ can use, as PROJ does by default.
-      That operation may be off by metres, and it may leave out a geoid,
-      which puts a height off by tens of metres.
-      Neither gives a warning.
+    - `"best"`: determines the most precise method, and fails loudly if that is not available or possible.
+    - `"any"`: takes the most accurate operation PROJ can use, allowing it to silently fall back to
+      a less accurate method such as `BALLPARK` (as PROJ does by default).
     """
     validate_one_of("accuracy", accuracy, Accuracy)
     return register_plugin_function(

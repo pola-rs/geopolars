@@ -70,8 +70,7 @@ unsafe impl Send for Transformation {}
 impl Transformation {
     /// Looks up the transformation from the CRS `from` to the CRS `to` in PROJ's database,
     /// with each CRS in any form PROJ accepts.
-    /// Where the best operation cannot be used, [`Accuracy::Best`] makes it fail
-    /// with [`GeoComputeError::MissingGrids`] or [`GeoComputeError::NoAccurateOperation`].
+    /// Only uses the best operation with [`Accuracy::Best`]
     pub fn new(from: &str, to: &str, accuracy: Accuracy) -> GeoComputeResult<Self> {
         let nul = |_| GeoComputeError::Transformation {
             from: from.to_owned(),
@@ -142,7 +141,6 @@ impl Transformation {
     }
 
     /// Creates a transformation in a new PROJ context, with the PJ that `create_pj` makes in it.
-    /// `create_pj` returns null when PROJ fails, and this then returns the error PROJ reported.
     fn in_new_context(
         from: &str,
         to: &str,
@@ -167,6 +165,8 @@ impl Transformation {
             to: to.to_owned(),
             accuracy,
         };
+
+        // `create_pj` returns null when PROJ fails, and this then returns the error PROJ reported.
         let pj = create_pj(ctx);
         if pj.is_null() {
             // SAFETY: `ctx` is alive.
@@ -177,7 +177,7 @@ impl Transformation {
     }
 }
 
-/// Prepares `crs` for `proj_create`, the way `proj_create_crs_to_crs` would.
+/// like `proj_create_crs_to_crs`, but for `proj_create`
 /// It adds `+type=crs` to a PROJ string,
 /// as PROJ would otherwise read it as an operation rather than a CRS.
 fn with_type_crs(crs: &str) -> String {
@@ -196,8 +196,6 @@ fn with_type_crs(crs: &str) -> String {
 /// This has to be done while the plan is built,
 /// as PROJ itself only fails with `ONLY_BEST=YES` once it transforms a coordinate.
 /// It only picks the operation then, by the area the coordinate lies in.
-/// An operation that fails for another reason, such as one whose grid is found but cannot be read,
-/// still only fails once it transforms a coordinate.
 ///
 /// # Safety
 /// `ctx` must be alive, and `source` and `target` CRSs created in it.
@@ -269,10 +267,12 @@ struct Operation {
 }
 
 impl Operation {
+    /// TODO: rewrite in easier language
     /// Whether PROJ never picks `other` for a coordinate, because it picks this one there instead.
     /// When `other` does not know its accuracy, PROJ picks by the order of its list,
     /// so pass `earlier=true` if this one comes before `other` there.
     fn hides(&self, other: &Operation, earlier: bool) -> bool {
+        /// TODO: rewrite in easier language
         // Mirrors how PROJ picks an operation per coordinate (`pj_get_suggested_operation`).
         // Of the operations whose area holds the coordinate, it picks the most accurate one.
         // While none of them knows its accuracy, it picks the first one.
@@ -357,7 +357,7 @@ unsafe fn operations(
     operations
 }
 
-/// Whether there is any operation from `source` to `target`, even a ballpark one.
+/// Whether there is *any* operation from `source` to `target`, including not 'best' ones
 ///
 /// # Safety
 /// As in [check_best_usable].
@@ -722,4 +722,3 @@ unsafe fn errno_string(ctx: *mut PJ_CONTEXT, errno: c_int) -> String {
         CStr::from_ptr(message).to_string_lossy().into_owned()
     }
 }
-

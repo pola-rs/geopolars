@@ -35,7 +35,7 @@ enum AccuracyDef {
 }
 
 /// The CRS to reproject from, the CRS to reproject to, and how accurately.
-type Key = (String, String, Accuracy);
+type TransKey = (String, String, Accuracy);
 
 /// The geometry we were handed, with its metadata naming the target CRS.
 /// Type operation only.
@@ -60,12 +60,12 @@ fn kernel_output_type_to_crs(input_fields: &[Field], kwargs: ToCrsKwargs) -> Pol
 /// A clone costs a few percent of creating one.
 /// It is cloned under the cache's lock,
 /// as only one thread at a time may use a template's PROJ objects.
-static TEMPLATES: SharedCache<Key, Transformation> = SharedCache::new();
+static TEMPLATES: SharedCache<TransKey, Transformation> = SharedCache::new();
 
 thread_local! {
     /// This thread's clones of [`TEMPLATES`],
     /// as a [`Transformation`] can't be shared between threads.
-    static TRANSFORMATIONS: ThreadCache<Key, CachedTransformation> =
+    static TRANSFORMATIONS: ThreadCache<TransKey, CachedTransformation> =
         ThreadCache::default();
 }
 
@@ -109,7 +109,7 @@ fn transformation(
     })
 }
 
-fn transformation_from_template(key: &Key) -> PolarsResult<Transformation> {
+fn transformation_from_template(key: &TransKey) -> PolarsResult<Transformation> {
     let err = |e: GeoComputeError| polars_err!(ComputeError: "{e}");
     TEMPLATES.with_or_build(
         key,

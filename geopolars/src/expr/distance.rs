@@ -45,7 +45,7 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
 
 fn build(crs: &str) -> PolarsResult<GeodesicMetric> {
     let geodetic = GeodeticCrs::of(crs)?;
-    // It never shifts datum (see `GeodeticCrs`), so `Accuracy::Best` would be no more accurate.
+    // Never shifts datum (see `GeodeticCrs`), so `Accuracy::Best` would be no more accurate.
     let to_lonlat = Transformation::new(crs, &geodetic.definition, Accuracy::Any).map_err(
         |e| polars_err!(ComputeError: "cannot measure along the ellipsoid in {crs}: {e}"),
     )?;
