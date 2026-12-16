@@ -4,7 +4,6 @@ use std::fmt;
 use geopolars_views::MIN_RING_VERTICES;
 use proj::ProjError;
 
-use crate::proj::Accuracy;
 use crate::OnRowError;
 
 /// An error from one of the kernels of this crate.
@@ -13,8 +12,8 @@ pub enum GeoComputeError {
     /// A coordinate PROJ could not reproject.
     Reproject {
         position: (f64, f64),
-        /// The accuracy of the transformation, as [`Accuracy::Best`] fails on more coordinates.
-        accuracy: Accuracy,
+        /// Whether PROJ failed as the best operation of an [`Accuracy::Best`](crate::proj::Accuracy::Best) transformation could not be used.
+        best_unavailable: bool,
         source: ProjError,
     },
     /// A transformation PROJ could not create.
@@ -23,14 +22,14 @@ pub enum GeoComputeError {
         to: String,
         message: String,
     },
-    /// A transformation with [`Accuracy::Best`], whose best operation needs grids PROJ cannot find.
+    /// A transformation with [`Accuracy::Best`](crate::proj::Accuracy::Best), whose best operation needs grids PROJ cannot find.
     MissingGrids {
         from: String,
         to: String,
         /// The file name of each grid, as PROJ knows it.
         grids: Vec<String>,
     },
-    /// A transformation with [`Accuracy::Best`], for which PROJ only has ballpark operations.
+    /// A transformation with [`Accuracy::Best`](crate::proj::Accuracy::Best), for which PROJ only has ballpark operations.
     NoAccurateOperation { from: String, to: String },
     /// A linestring that has to be a ring, but is not one.
     NotARing { vertices: usize },
@@ -111,11 +110,11 @@ impl fmt::Display for GeoComputeError {
         match self {
             Self::Reproject {
                 position: (x, y),
-                accuracy,
+                best_unavailable,
                 source,
             } => {
                 write!(f, "failed to reproject ({x}, {y}): {source}")?;
-                if *accuracy == Accuracy::Best {
+                if *best_unavailable {
                     // TODO: Name the grid, and say why it cannot be read.
                     // PROJ only logs that, so it needs a log handler on the context.
                     write!(

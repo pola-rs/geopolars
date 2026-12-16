@@ -37,6 +37,7 @@ use proj_sys::{
     proj_operation_factory_context_set_grid_availability_use,
     proj_operation_factory_context_set_spatial_criterion, proj_trans, proj_trans_generic, PJ,
     PJ_CONTEXT, PJ_COORD, PJ_DIRECTION_PJ_FWD, PJ_LOG_LEVEL_PJ_LOG_NONE, PJ_XYZT,
+    PROJ_ERR_COORD_TRANSFM_NO_OPERATION,
     PROJ_GRID_AVAILABILITY_USE_PROJ_GRID_AVAILABILITY_KNOWN_AVAILABLE,
     PROJ_SPATIAL_CRITERION_PROJ_SPATIAL_CRITERION_PARTIAL_INTERSECTION,
 };
@@ -677,7 +678,9 @@ pub(crate) fn reproject_position(
     if errno != 0 {
         return Err(GeoComputeError::Reproject {
             position: (x, y),
-            accuracy: transformation.accuracy,
+            // PROJ's error when the best operation fails with `ONLY_BEST=YES`, rather than the coordinate.
+            best_unavailable: transformation.accuracy == Accuracy::Best
+                && errno == PROJ_ERR_COORD_TRANSFM_NO_OPERATION as c_int,
             // SAFETY: the context is alive while `transformation` is.
             source: ProjError::Conversion(unsafe { errno_string(transformation.ctx, errno) }),
         });
