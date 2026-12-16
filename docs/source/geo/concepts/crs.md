@@ -184,26 +184,24 @@ read one, is described under [CRS](../io.md#crs) on the reading and writing page
 
 ## height values
 
-Some operations measure height together with horizontal distance (e.g. length between points).
-This can only be done if `z` is in the same unit, but some CRSes define their height in a different
-unit than their position on the plane.
-GeoPolars always gives an answer in the units of `x` and `y`,
-so it converts `z` to the unit of `x` and `y` first.
+Some operations measure height together with horizontal distance (e.g. length between points). This
+can only be done if `z` is in the same unit, but some CRSes define their height in a different unit
+than their position on the plane. GeoPolars always gives an answer in the units of `x` and `y`, so
+it converts `z` to the unit of `x` and `y` first.
 
-What unit `z` actually is comes from the CRS.
-This can be in the form of:
+What unit `z` actually is comes from the CRS. This can be in the form of:
 
 - A compound CRS, such as `EPSG:2263+5703` (feet across, metres up) or `EPSG:4326+3855`.
 - A 3D CRS, such as `EPSG:4979`.
 
-A plain 2D CRS, such as `EPSG:4326` or `EPSG:2263`, does not explicitly state anything about the unit of `z`.
-As usual, GeoPolars prefers being strict and not guessing anything, so if such a CRS is used with a `z` value
-you will be met with a loud failure.
-You can either explicitly measure without the heights, passing `include_z=False`,
-or you can set the projection to something that matches what you want it to be with `set_crs`.
+A plain 2D CRS, such as `EPSG:4326` or `EPSG:2263`, does not explicitly state anything about the
+unit of `z`. As usual, GeoPolars prefers being strict and not guessing anything, so if such a CRS is
+used with a `z` value you will be met with a loud failure. You can either explicitly measure without
+the heights, passing `include_z=False`, or you can set the projection to something that matches what
+you want it to be with `set_crs`.
 
-If `x` and `y` are longitude and latitude, planar measurement with `z` raises an error too,
-because metres can't be added to degrees.
-Use `distance_method="geodesic"` instead, or pass `include_z=False`.
+If `x` and `y` are longitude and latitude, planar measurement with `z` raises an error too, because
+metres can't be added to degrees. Use `distance_method="geodesic"` instead, or pass
+`include_z=False`.
 
 Without a CRS, `z` is assumed to be in the same unit as `x` and `y` as you'd expect.
