@@ -121,9 +121,11 @@ Reproject one of them with `to_crs` first.
 
 !!! warning "CRSs are compared by how they are written"
 
-    `"EPSG:4326"` and `"epsg:4326"` are the same CRS to PROJ,
-    but GeoPolars compares the label as written, so they count as different.
-    Write every CRS the same way, for example always as `"EPSG:<code>"`.
+```text
+`"EPSG:4326"` and `"epsg:4326"` are the same CRS to PROJ,
+but GeoPolars compares the label as written, so they count as different.
+Write every CRS the same way, for example always as `"EPSG:<code>"`.
+```
 
 ## CRS of expressions
 
@@ -155,9 +157,11 @@ the edge are moved:
 
 !!! tip "Data from 0° to 360°"
 
-    Some data, such as many climate and ocean grids, runs from 0° to 360° instead.
-    EPSG:4326 covers both conventions, so the CRS cannot tell you which one data uses.
-    Pass `start=0` to wrap into `[0, 360]` instead.
+```text
+Some data, such as many climate and ocean grids, runs from 0° to 360° instead.
+EPSG:4326 covers both conventions, so the CRS cannot tell you which one data uses.
+Pass `start=0` to wrap into `[0, 360]` instead.
+```
 
 A bounding box that crosses the antimeridian has `xmin > xmax`. `bounds` gives such a box for
 geometries that go past the edge:
@@ -181,3 +185,29 @@ that does not exist.
 
 How a GeoParquet file stores the CRS of each geometry column, and what that means when you write or
 read one, is described under [CRS](../io.md#crs) on the reading and writing page.
+
+## height values
+
+Some operations measure height together with horizontal distance (e.g. length between points).
+This can only be done if `z` is in the same unit, but some CRSes define their height in a different
+unit than their position on the plane.
+GeoPolars always gives an answer in the units of `x` and `y`,
+so it converts `z` to the unit of `x` and `y` first.
+
+What unit `z` actually is comes from the CRS.
+This can be in the form of:
+
+- A compound CRS, such as `EPSG:2263+5703` (feet across, metres up) or `EPSG:4326+3855`.
+- A 3D CRS, such as `EPSG:4979`.
+
+A plain 2D CRS, such as `EPSG:4326` or `EPSG:2263`, does not explicitly state anything about the unit of `z`.
+As usual, GeoPolars prefers being strict and not guessing anything, so if such a CRS is used with a `z` value
+you will be met with a loud failure.
+You can either explicitly measure without the heights, passing `include_z=False`,
+or you can set the projection to something that matches what you want it to be with `set_crs`.
+
+If `x` and `y` are longitude and latitude, planar measurement with `z` raises an error too,
+because metres can't be added to degrees.
+Use `distance_method="geodesic"` instead, or pass `include_z=False`.
+
+Without a CRS, `z` is assumed to be in the same unit as `x` and `y` as you'd expect.

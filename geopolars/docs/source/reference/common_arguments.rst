@@ -221,17 +221,6 @@ The x and y axes are always included, but sometimes it is better to leave the z 
 Both are included by default.
 Either flag is ignored for a geometry without that axis.
 
-Where `z` is measured together with `x` and `y` (`distance`, `length`, and a `"3d"` `centroid`),
-it is first converted into their unit, so the result stays in the unit of `x` and `y`.
-That needs a height-aware CRS: one that declares the unit of `z`,
-such as a compound CRS (`EPSG:2263+5703`, `EPSG:4326+3855`) or a 3D one (`EPSG:4979`).
-In a CRS without a vertical unit, such as `EPSG:4326` or `EPSG:2263`, measuring `z` raises at plan time,
-rather than guess its unit; pass `include_z=False` to leave it out.
-Planar measurement in a geographic CRS raises as well, as no factor turns a height into degrees.
-Without a CRS, `z` is taken to be in the unit of `x` and `y`.
-
-This also ties into `early_coord_check`. See its description for more details.
-
 Building and repairing geometries
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
