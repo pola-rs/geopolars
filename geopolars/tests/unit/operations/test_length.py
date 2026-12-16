@@ -24,6 +24,8 @@ from geopolars.datatypes import (
 from tests.unit.conftest import BNG_ODN_WKT1_TOWGS84, BNG_WKT1_TOWGS84, XY, Dimension
 
 WGS84 = "EPSG:4326"
+# With heights above the ellipsoid in metres, so z can be measured.
+WGS84_HEIGHTS = "EPSG:4326+3855"
 UNIT_SPHERE = "+proj=longlat +R=1 +type=crs"
 NEW_YORK = (-74.006, 40.7128)
 LONDON = (-0.1278, 51.5074)
@@ -115,7 +117,7 @@ def _line_with_heights(
     )
 
 
-@pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
+@pytest.mark.parametrize("crs", [None, WGS84_HEIGHTS], ids=["planar", "geodesic"])
 def test_without_include_z_the_height_is_left_out(crs: str | None) -> None:
     df = _line_with_heights([(0.0, 0.0, 0.0), (0.0, 1.0, 100_000.0)], crs)
     flat = _line_with_heights([(0.0, 0.0, 0.0), (0.0, 1.0, 0.0)], crs)
@@ -131,7 +133,7 @@ def test_without_include_z_the_height_is_left_out(crs: str | None) -> None:
 
 def test_with_a_crs_straight_up_and_down_is_the_climb() -> None:
     df = _line_with_heights(
-        [(*NEW_YORK, 0.0), (*NEW_YORK, 100.0), (*NEW_YORK, 50.0)], crs=WGS84
+        [(*NEW_YORK, 0.0), (*NEW_YORK, 100.0), (*NEW_YORK, 50.0)], crs=WGS84_HEIGHTS
     )
 
     assert _lengths(df) == pytest.approx([150.0])
@@ -144,12 +146,55 @@ def test_with_a_crs_in_feet_the_length_is_in_feet() -> None:
         (987_000.0, 204_000.0, 0.0),
         (987_000.0, 204_000.0, 1000.0),
     ]
-    df = _line_with_heights(line, "EPSG:2263")
+    df = _line_with_heights(line, "EPSG:2263+6360")
 
     assert _lengths(df) == pytest.approx([6000.0], rel=1e-4)
 
 
-@pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
+# One US survey foot, in metres.
+US_FOOT = 1200 / 3937
+
+
+@pytest.mark.parametrize("distance_method", ["geodesic", "planar"])
+def test_heights_in_metres_are_measured_in_the_feet_of_x_and_y(
+    distance_method: Method,
+) -> None:
+    """NAVD88 heights in metres, on a plane in US survey feet."""
+    line = [(984_000.0, 200_000.0, 0.0), (984_000.0, 200_000.0, 1000.0)]
+    df = _line_with_heights(line, "EPSG:2263+5703")
+
+    assert _lengths(df, distance_method) == pytest.approx([1000.0 / US_FOOT])
+
+
+@pytest.mark.parametrize("crs", [WGS84, "EPSG:2263"])
+@pytest.mark.parametrize("distance_method", ["auto", "geodesic", "planar"])
+def test_z_in_a_crs_without_a_vertical_unit_is_refused_while_resolving_the_schema(
+    crs: str, distance_method: Method
+) -> None:
+    lf = _line_with_heights([(0.0, 0.0, 0.0), (0.0, 0.0, 1.0)], crs).lazy()
+
+    with pytest.raises(ComputeError, match="declares no vertical unit"):
+        lf.select(geo.length("line", distance_method=distance_method)).collect_schema()
+
+
+def test_without_include_z_a_crs_without_a_vertical_unit_is_measured() -> None:
+    df = _line_with_heights([(*NEW_YORK, 0.0), (*LONDON, 10_000.0)], WGS84)
+    flat = _line_with_heights([(*NEW_YORK, 0.0), (*LONDON, 0.0)], WGS84_HEIGHTS)
+
+    assert _lengths(df, include_z=False) == pytest.approx(_lengths(flat))
+
+
+@pytest.mark.parametrize("crs", ["EPSG:4979", WGS84_HEIGHTS])
+def test_z_on_the_plane_of_degrees_is_refused_while_resolving_the_schema(
+    crs: str,
+) -> None:
+    lf = _line_with_heights([(0.0, 0.0, 0.0), (0.0, 0.0, 1.0)], crs).lazy()
+
+    with pytest.raises(ComputeError, match="to x/y in degrees"):
+        lf.select(geo.length("line", distance_method="planar")).collect_schema()
+
+
+@pytest.mark.parametrize("crs", [None, WGS84_HEIGHTS], ids=["planar", "geodesic"])
 def test_with_z_it_is_the_distance_between_consecutive_vertices(
     crs: str | None,
 ) -> None:
