@@ -93,7 +93,7 @@ What GEOS does with it depends on the operation, and often on where the point is
    * - `relate`
      - fails the row, unless it is the first vertex
    * - `convex_hull`
-     - is left out, but as the first vertex gives a hull that `degenerate_hulls` decides on
+     - is left out, but as the first vertex of a line or ring gives a hull that `degenerate_hulls` decides on
    * - `line_interpolate_point`
      - gives a wrong point
    * - `is_topologically_equal`
