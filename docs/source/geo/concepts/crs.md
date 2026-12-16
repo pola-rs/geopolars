@@ -47,20 +47,23 @@ declares the new CRS:
 --8<-- "python/geo/concepts/crs.py:to_crs"
 ```
 
+### Accuracy modes
+
+PROJ has multiple ways to move between datums. It will always use the most accurate one.
+The difference between can be tens of metres, so GeoPolars will fail loudly instead if it cannot.
+Instead of erroring, you may want to just use a less accurate method instead.
+This can be done by passing `accuracy="any"` (which is what GeoPandas does silently).
+
 ### Missing grids
 
-Going from one datum to another, PROJ picks the most accurate operation it knows of. That often
-needs a grid: a file of shifts, such as a geoid model that turns heights above sea level into
-heights above the ellipsoid. GeoPolars ships no grids, so for many datum shifts the best operation
-cannot be used. Rather than quietly fall back to a less accurate one, which may be metres off, or
-leave a height as it is where it should change by tens of metres, `to_crs` then fails, and names the
-grids it is missing.
+Sometimes, this requires a _grid_ (a file of shifts, such as a geoid model between heights above sea level and above the ellipsoid).
 
-GeoPolars cannot read GeoTIFF grids (`.tif`) yet, which is the format PROJ now publishes them in. A
-grid in an older format does work from a directory on `PROJ_DATA`, under its old name, such as
-`rdtrans2018.gsb` for `nl_nsgi_rdtrans2018.tif`. To
-accept the less accurate operation instead, pass `accuracy="any"`. That is what PROJ, and so
-GeoPandas, does by default.
+_Getting_ such grids is a a little pedantic. We're still figuring this out, as we can't
+ship large collections of binary files or downloading them on-the-go yet (See [#371](https://github.com/pola-rs/geopolars/issues/371) )
+
+You can manually do some of this by putting the grid in a directory on `PROJ_DATA`. It has to be in its older format under its
+old name, such as `rdtrans2018.gsb` for `nl_nsgi_rdtrans2018.tif`, as GeoPolars can't read the
+GeoTIFFs PROJ now publishes yet.
 
 ## Geographic and projected
 
