@@ -55,6 +55,8 @@ pub enum GeoComputeError {
     Split { parts: usize },
     /// A hole with vertices for a polygon with an empty exterior.
     HoleInEmptyExterior,
+    /// A convex hull that encloses nothing.
+    DegenerateHull,
     /// A coordinate at `position` outside `bounds`, the `[xmin, ymin, xmax, ymax]` of its CRS.
     OutOfBounds {
         position: (f64, f64),
@@ -193,6 +195,11 @@ impl fmt::Display for GeoComputeError {
                 "a polygon with an empty exterior got a hole with vertices, which is not valid OGC; \
                 set `empty_polygon_exterior` to \"null\", \"empty\" or \"keep\" not to raise"
             ),
+            Self::DegenerateHull => write!(
+                f,
+                "the convex hull encloses nothing, as every vertex is on one point or one line! \
+                set `degenerate_hulls` to \"null\" or \"empty\" not to raise"
+            ),
             Self::OutOfBounds {
                 position: (x, y),
                 bounds: [xmin, ymin, xmax, ymax],
@@ -252,6 +259,7 @@ impl std::error::Error for GeoComputeError {
             | Self::NegativeOneSidedDistance { .. }
             | Self::Split { .. }
             | Self::HoleInEmptyExterior
+            | Self::DegenerateHull
             | Self::OutOfBounds { .. }
             | Self::CentroidWithoutWeight { .. }
             | Self::HolesExceedExterior => None,
