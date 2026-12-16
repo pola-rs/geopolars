@@ -17,6 +17,7 @@ if TYPE_CHECKING:
     from geopolars.datatypes import GeoArrowType
     from geopolars.datatypes.encoded import EncodedGeometry
 
+
 def crs(geometry: IntoExprColumn) -> pl.Expr:
     """The column's CRS in text form, or null if it has none.
 
