@@ -49,17 +49,16 @@ declares the new CRS:
 
 ### Accuracy modes
 
-PROJ has multiple ways to move between datums. It will always use the most accurate one.
-The difference between can be tens of metres, so GeoPolars will fail loudly instead if it cannot.
-Instead of erroring, you may want to just use a less accurate method instead.
-This can be done by passing `accuracy="any"` (which is what GeoPandas does silently).
+PROJ has multiple ways to move between datums. GeoPolars always uses the most accurate one.
+The difference between them can be tens of metres, so if it cannot use the most accurate one, it fails loudly.
+To fall back to a less accurate method instead, pass `accuracy="any"` (which is what GeoPandas does silently).
 
 ### Missing grids
 
 Sometimes, this requires a _grid_ (a file of shifts, such as a geoid model between heights above sea level and above the ellipsoid).
 
-_Getting_ such grids is a a little pedantic. We're still figuring this out, as we can't
-ship large collections of binary files or downloading them on-the-go yet (See [#371](https://github.com/pola-rs/geopolars/issues/371) )
+_Getting_ such grids is a little pedantic. We're still figuring this out, as we can't
+ship large collections of binary files or download them on the go yet (see [#371](https://github.com/pola-rs/geopolars/issues/371)).
 
 You can manually do some of this by putting the grid in a directory on `PROJ_DATA`. It has to be in its older format under its
 old name, such as `rdtrans2018.gsb` for `nl_nsgi_rdtrans2018.tif`, as GeoPolars can't read the

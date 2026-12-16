@@ -18,7 +18,7 @@
 
 use std::ffi::{CStr, CString};
 use std::ops::Range;
-use std::os::raw::{c_char, c_int};
+use std::os::raw::c_int;
 use std::ptr;
 
 use geopolars_views::{Coords, ValidCoords};
@@ -81,15 +81,15 @@ impl Transformation {
             CString::new(with_type_crs(from)).map_err(nul)?,
             CString::new(with_type_crs(to)).map_err(nul)?,
         );
-        let options: &[&CStr] = match accuracy {
-            Accuracy::Best => &[c"ONLY_BEST=YES", c"ALLOW_BALLPARK=NO"],
-            Accuracy::Any => &[],
+        // A null-terminated list, as PROJ takes it.
+        let options = match accuracy {
+            Accuracy::Best => vec![
+                c"ONLY_BEST=YES".as_ptr(),
+                c"ALLOW_BALLPARK=NO".as_ptr(),
+                ptr::null(),
+            ],
+            Accuracy::Any => vec![ptr::null()],
         };
-        let options: Vec<*const c_char> = options
-            .iter()
-            .map(|option| option.as_ptr())
-            .chain([ptr::null()])
-            .collect();
         let mut best_usable = Ok(());
         // SAFETY: `ctx` is alive, every PJ made here other than the one returned is freed here,
         // and a null PJ is not used.
@@ -114,11 +114,8 @@ impl Transformation {
                     );
                 }
             }
-            for crs in [source, target] {
-                if !crs.is_null() {
-                    proj_destroy(crs);
-                }
-            }
+            proj_destroy(source);
+            proj_destroy(target);
             if pj.is_null() {
                 return pj;
             }
@@ -177,9 +174,8 @@ impl Transformation {
     }
 }
 
-/// like `proj_create_crs_to_crs`, but for `proj_create`
-/// It adds `+type=crs` to a PROJ string,
-/// as PROJ would otherwise read it as an operation rather than a CRS.
+/// Adds `+type=crs` to a PROJ string, as `proj_create_crs_to_crs` does,
+/// since `proj_create` would otherwise read it as an operation rather than a CRS.
 fn with_type_crs(crs: &str) -> String {
     let is_proj_string = ["proj=", "+proj=", "+init=", "+title="]
         .iter()
@@ -206,28 +202,27 @@ unsafe fn check_best_usable(
     from: &str,
     to: &str,
 ) -> GeoComputeResult<()> {
-    let operations = operations(ctx, source, target, false);
-    if operations.is_empty() {
+    let candidates = operations(ctx, source, target, false);
+    if candidates.is_empty() {
         // Without any operation at all, even a ballpark one,
         // the error PROJ gives on creating the transformation says more.
-        return if operations_exist(ctx, source, target) {
+        return if operations(ctx, source, target, true).is_empty() {
+            Ok(())
+        } else {
             Err(GeoComputeError::NoAccurateOperation {
                 from: from.to_owned(),
                 to: to.to_owned(),
             })
-        } else {
-            Ok(())
         };
     }
     let mut grids = Vec::new();
     // This looks at every operation PROJ might pick, as we do not know yet where the data lies.
-    for (i, operation) in operations.iter().enumerate() {
-        if operation.instantiable
-            || operations
-                .iter()
-                .enumerate()
-                .any(|(j, other)| other.hides(operation, j < i))
-        {
+    for (i, operation) in candidates.iter().enumerate() {
+        let hidden = candidates
+            .iter()
+            .enumerate()
+            .any(|(j, other)| other.hides(operation, j < i));
+        if operation.instantiable || hidden {
             continue;
         }
         for grid in &operation.missing_grids {
@@ -267,15 +262,12 @@ struct Operation {
 }
 
 impl Operation {
-    /// TODO: rewrite in easier language
-    /// Whether PROJ never picks `other` for a coordinate, because it picks this one there instead.
-    /// When `other` does not know its accuracy, PROJ picks by the order of its list,
-    /// so pass `earlier=true` if this one comes before `other` there.
+    /// Whether PROJ will never use `other`, because this one is always a better pick.
+    /// `earlier` says whether this one comes before `other` in PROJ's list.
     fn hides(&self, other: &Operation, earlier: bool) -> bool {
-        /// TODO: rewrite in easier language
-        // Mirrors how PROJ picks an operation per coordinate (`pj_get_suggested_operation`).
-        // Of the operations whose area holds the coordinate, it picks the most accurate one.
-        // While none of them knows its accuracy, it picks the first one.
+        // For each coordinate, PROJ looks at the operations whose area holds it
+        // and picks the most accurate one (`pj_get_suggested_operation`).
+        // If an accuracy is unknown, PROJ picks the one that comes first in the list.
         let more_accurate = if other.accuracy < 0.0 {
             earlier
         } else {
@@ -355,14 +347,6 @@ unsafe fn operations(
         .collect();
     proj_list_destroy(list);
     operations
-}
-
-/// Whether there is *any* operation from `source` to `target`, including not 'best' ones
-///
-/// # Safety
-/// As in [check_best_usable].
-unsafe fn operations_exist(ctx: *mut PJ_CONTEXT, source: *const PJ, target: *const PJ) -> bool {
-    !operations(ctx, source, target, true).is_empty()
 }
 
 /// The area `operation` can be used in (see [`Operation::area`]).
