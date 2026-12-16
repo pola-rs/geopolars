@@ -5,7 +5,7 @@
 use std::rc::Rc;
 
 use geopolars_compute::native::{Bounds, DistanceMetric};
-use geopolars_compute::proj::Transformation;
+use geopolars_compute::proj::{Accuracy, Transformation};
 use geopolars_compute::{GeoComputeError, GeodesicMetric, OnOutOfBounds, OnRowError, Planar};
 use geopolars_core::{distances_to_one, pairwise_distances};
 use geopolars_views::Kind;
@@ -45,7 +45,8 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
 
 fn build(crs: &str) -> PolarsResult<GeodesicMetric> {
     let geodetic = GeodeticCrs::of(crs)?;
-    let to_lonlat = Transformation::new(crs, &geodetic.definition).map_err(
+    // Never shifts datum (see `GeodeticCrs`), so it is as accurate either way.
+    let to_lonlat = Transformation::new(crs, &geodetic.definition, Accuracy::Any).map_err(
         |e| polars_err!(ComputeError: "cannot measure along the ellipsoid in {crs}: {e}"),
     )?;
     Ok(GeodesicMetric::new(

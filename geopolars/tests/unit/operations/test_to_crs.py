@@ -419,11 +419,63 @@ NAD27_IN_WGS84 = [
 def test_a_transformation_with_several_operations_picks_one_per_coordinate(
     engine: EngineType,
 ) -> None:
-    lf = _points_at(NAD27_POINTS, crs=NAD27).lazy().select(geo.to_crs("point", WGS84))
+    # The best operations need NADCON grids, which GeoPolars does not ship.
+    lf = (
+        _points_at(NAD27_POINTS, crs=NAD27)
+        .lazy()
+        .select(geo.to_crs("point", WGS84, accuracy="any"))
+    )
 
     out = lf.collect(engine=engine)
 
     assert _xy(out) == [pytest.approx(p, abs=1e-9) for p in NAD27_IN_WGS84]
+
+
+# Amersfoort / RD New + NAP height, whose best operation to WGS 84 3D needs RDNAPTRANS grids.
+RD_NAP = "EPSG:7415"
+# Amersfoort, at 0 m NAP, which lies about 43 m above the ellipsoid there.
+AMERSFOORT = pl.DataFrame({"x": [155_000.0], "y": [463_000.0], "z": [0.0]})
+
+
+def test_a_missing_grid_fails_and_is_named() -> None:
+    rd_nap = AMERSFOORT.select(geo.point("x", "y", z="z", crs=RD_NAP).alias("point"))
+
+    with pytest.raises(ComputeError, match=r"nl_nsgi_nlgeo2018\.tif.*accuracy=\"any\""):
+        rd_nap.select(geo.to_crs("point", WGS84_3D))
+
+
+def test_with_any_accuracy_a_missing_grid_is_skipped() -> None:
+    rd_nap = AMERSFOORT.select(geo.point("x", "y", z="z", crs=RD_NAP).alias("point"))
+
+    out = rd_nap.select(geo.to_crs("point", WGS84_3D, accuracy="any"))
+
+    # Without the geoid, the height is kept as it is, rather than becoming about 43 m.
+    assert out.item()["z"] == 0.0
+
+
+# Longitude and latitude on the International 1924 ellipsoid, without a datum.
+UNKNOWN_DATUM = "+proj=longlat +ellps=intl"
+
+
+def test_a_ballpark_operation_fails() -> None:
+    lonlat = _points_at([(5.0, 52.0)], crs=UNKNOWN_DATUM)
+
+    with pytest.raises(ComputeError, match="only knows a ballpark operation"):
+        lonlat.select(geo.to_crs("point", WGS84))
+
+
+def test_with_any_accuracy_a_ballpark_operation_is_used() -> None:
+    lonlat = _points_at([(5.0, 52.0)], crs=UNKNOWN_DATUM)
+
+    out = lonlat.select(geo.to_crs("point", WGS84, accuracy="any"))
+
+    # It ignores the datum shift, so only the ellipsoid changes, which keeps longitude and latitude.
+    assert _xy(out) == [pytest.approx((5.0, 52.0), abs=1e-9)]
+
+
+def test_an_unknown_accuracy_is_rejected() -> None:
+    with pytest.raises(ValueError, match="`accuracy` must be one of"):
+        geo.to_crs("point", WGS84, accuracy="close")  # type: ignore[arg-type]
 
 
 # More target CRSs than the 16 transformations kept per process, and per thread.

@@ -2,20 +2,22 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import polars as pl
 from polars.plugins import register_plugin_function
 
 from geopolars._dispatch import on_geometry
 from geopolars._docs import doc
-from geopolars._utils import LIB
+from geopolars._utils import LIB, validate_one_of
 from geopolars.datatypes import BoxType, Wkb, Wkt
 
 if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
     from geopolars.datatypes import GeoArrowType
     from geopolars.datatypes.encoded import EncodedGeometry
+
+Accuracy = Literal["best", "any"]
 
 
 @doc()
@@ -103,6 +105,7 @@ def to_crs(
     *,
     allow_projection_with_unscaled_z: bool = False,
     assume_z_in_target_crs: bool = False,
+    accuracy: Accuracy = "best",
 ) -> pl.Expr:
     """Reproject every coordinate from the column's CRS to `crs`.
 
@@ -126,7 +129,21 @@ def to_crs(
     =============  =============  =======================================  ===========
 
     A geometry without `z` needs neither flag.
+
+    Going from one datum to another, PROJ picks the most accurate operation it knows of.
+    That often needs a grid: a file of shifts, such as a geoid model for heights.
+    GeoPolars ships no grids, so for many datum shifts (e.g. `"EPSG:7415"` to `"EPSG:4979"`)
+    the best operation cannot be used.
+    What happens then depends on `accuracy`:
+
+    - `"best"`: fails at plan time, naming the grids that are missing.
+      A datum shift PROJ only knows a ballpark operation for, which ignores the shift, fails too.
+      A grid PROJ finds but cannot read, such as a GeoTIFF one, fails once it is used.
+    - `"any"`: takes the most accurate operation PROJ can use, as PROJ does by default.
+      That may be off by metres, or leave out a geoid, so that a height is off by tens of metres,
+      without telling.
     """
+    validate_one_of("accuracy", accuracy, Accuracy)
     return register_plugin_function(
         plugin_path=LIB,
         args=[geometry],
@@ -136,5 +153,6 @@ def to_crs(
             "to": crs,
             "allow_projection_with_unscaled_z": allow_projection_with_unscaled_z,
             "assume_z_in_target_crs": assume_z_in_target_crs,
+            "accuracy": accuracy,
         },
     )

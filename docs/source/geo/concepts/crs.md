@@ -47,6 +47,21 @@ declares the new CRS:
 --8<-- "python/geo/concepts/crs.py:to_crs"
 ```
 
+### Missing grids
+
+Going from one datum to another, PROJ picks the most accurate operation it knows of. That often
+needs a grid: a file of shifts, such as a geoid model that turns heights above sea level into
+heights above the ellipsoid. GeoPolars ships no grids, so for many datum shifts the best operation
+cannot be used. Rather than quietly fall back to a less accurate one, which may be metres off, or
+leave a height as it is where it should change by tens of metres, `to_crs` then fails, and names the
+grids it is missing.
+
+GeoPolars cannot read GeoTIFF grids (`.tif`) yet, which is the format PROJ now publishes them in. A
+grid in an older format does work from a directory on `PROJ_DATA`, under its old name, such as
+`rdtrans2018.gsb` for `nl_nsgi_rdtrans2018.tif`. To
+accept the less accurate operation instead, pass `accuracy="any"`. That is what PROJ, and so
+GeoPandas, does by default.
+
 ## Geographic and projected
 
 A CRS is either _geographic_ or _projected_.

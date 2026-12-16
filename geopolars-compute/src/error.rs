@@ -4,6 +4,7 @@ use std::fmt;
 use geopolars_views::MIN_RING_VERTICES;
 use proj::ProjError;
 
+use crate::proj::Accuracy;
 use crate::OnRowError;
 
 /// An error from one of the kernels of this crate.
@@ -12,6 +13,8 @@ pub enum GeoComputeError {
     /// A coordinate PROJ could not reproject.
     Reproject {
         position: (f64, f64),
+        /// That of the transformation, as [`Accuracy::Best`] fails on more.
+        accuracy: Accuracy,
         source: ProjError,
     },
     /// A transformation PROJ could not create.
@@ -20,6 +23,15 @@ pub enum GeoComputeError {
         to: String,
         message: String,
     },
+    /// A transformation with [`Accuracy::Best`], whose best operation needs grids PROJ cannot find.
+    MissingGrids {
+        from: String,
+        to: String,
+        /// The file name of each grid, as PROJ knows it.
+        grids: Vec<String>,
+    },
+    /// A transformation with [`Accuracy::Best`], for which PROJ only has ballpark operations.
+    NoAccurateOperation { from: String, to: String },
     /// A linestring that has to be a ring, but is not one.
     NotARing { vertices: usize },
     /// A ring that has to be closed or empty, but is neither.
@@ -99,11 +111,44 @@ impl fmt::Display for GeoComputeError {
         match self {
             Self::Reproject {
                 position: (x, y),
+                accuracy,
                 source,
-            } => write!(f, "failed to reproject ({x}, {y}): {source}"),
+            } => {
+                write!(f, "failed to reproject ({x}, {y}): {source}")?;
+                if *accuracy == Accuracy::Best {
+                    // TODO: Name the grid, and say why it cannot be read.
+                    // PROJ only logs that, so it needs a log handler on the context.
+                    write!(
+                        f,
+                        "; with `accuracy=\"best\"`, this may be a grid PROJ found but cannot read, \
+                        such as a GeoTIFF one, which GeoPolars cannot read yet. \
+                        Pass `accuracy=\"any\"` to accept a less accurate operation"
+                    )?;
+                }
+                Ok(())
+            }
             Self::Transformation { from, to, message } => {
                 write!(f, "cannot reproject from {from} to {to}: {message}")
             }
+            // When grids can be used (see the TODO in `check_best_usable` of `proj.rs`),
+            // this points to how to get them, such as downloading them or putting them on `PROJ_DATA`.
+            Self::MissingGrids { from, to, grids } => write!(
+                f,
+                "cannot reproject from {from} to {to} as accurately as PROJ knows how: \
+                that needs the grids {}, which PROJ cannot find. \
+                GeoPolars cannot read GeoTIFF grids (.tif) yet; \
+                a grid in an older format (such as .gsb or .gtx) does work from a directory on `PROJ_DATA`, \
+                under its old name. \
+                Pass `accuracy=\"any\"` to accept a less accurate operation, \
+                which may ignore part of the datum shift, or a geoid in z",
+                grids.join(", ")
+            ),
+            Self::NoAccurateOperation { from, to } => write!(
+                f,
+                "cannot reproject from {from} to {to} accurately: \
+                PROJ only knows a ballpark operation, which ignores any datum shift. \
+                Pass `accuracy=\"any\"` to accept it"
+            ),
             Self::NotARing { vertices } => write!(
                 f,
                 "expects rings (at least {MIN_RING_VERTICES} vertices, the last at the first), \
@@ -197,6 +242,8 @@ impl std::error::Error for GeoComputeError {
         match self {
             Self::Reproject { source, .. } => Some(source),
             Self::Transformation { .. }
+            | Self::MissingGrids { .. }
+            | Self::NoAccurateOperation { .. }
             | Self::NotARing { .. }
             | Self::NotClosed { .. }
             | Self::GeosNotFinite { .. }
