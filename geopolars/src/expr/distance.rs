@@ -66,6 +66,26 @@ pub(crate) fn z_scale_of(
     }
 }
 
+/// The [`z_scale_of`] geometry columns in one CRS that take `include_z`,
+/// `1.0` if `z` is not measured: left out, or missing from any of them.
+pub(crate) fn included_z_scale(
+    fields: &[Field],
+    method: DistanceMethod,
+    include_z: bool,
+) -> PolarsResult<f64> {
+    for field in fields {
+        if !(include_z && describe(field.dtype())?.dim.has_z()) {
+            return Ok(1.0);
+        }
+    }
+    z_scale_of(
+        &fields[0],
+        method,
+        "`include_z=False`",
+        "`distance_method=\"geodesic\"` or `include_z=False`",
+    )
+}
+
 /// `geometries` with `z` multiplied by `z_scale`, the [`z_scale_of`] their CRS,
 /// so a metric can measure `z` together with `x` and `y`.
 pub(crate) fn with_z_scaled(geometries: &Series, z_scale: f64) -> PolarsResult<Series> {
@@ -193,25 +213,11 @@ fn kernel_output_type_distance(
             geodesic_metric(&geodesic_crs(input_fields)?)?;
         }
     }
-    z_scale(input_fields, &kwargs)?;
+    included_z_scale(input_fields, kwargs.distance_method, kwargs.include_z)?;
     Ok(Field::new(
         input_fields[0].name().clone(),
         DataType::Float64,
     ))
-}
-
-/// The [`z_scale_of`] two point columns in one CRS, `1.0` if `z` is not measured.
-fn z_scale(fields: &[Field], kwargs: &DistanceKwargs) -> PolarsResult<f64> {
-    let has_z = |field: &Field| PolarsResult::Ok(describe(field.dtype())?.dim.has_z());
-    if !(kwargs.include_z && has_z(&fields[0])? && has_z(&fields[1])?) {
-        return Ok(1.0);
-    }
-    z_scale_of(
-        &fields[0],
-        kwargs.distance_method,
-        "`include_z=False`",
-        "`distance_method=\"geodesic\"` or `include_z=False`",
-    )
 }
 
 fn measure(
@@ -276,7 +282,7 @@ fn distance(inputs: &[Series], kwargs: DistanceKwargs) -> PolarsResult<Series> {
         }
         DistanceMethod::Geodesic => Some(geodesic_metric(&geodesic_crs(&fields)?)?),
     };
-    let z_scale = z_scale(&fields, &kwargs)?;
+    let z_scale = included_z_scale(&fields, kwargs.distance_method, kwargs.include_z)?;
     let inputs = [
         with_z_scaled(&inputs[0], z_scale)?,
         with_z_scaled(&inputs[1], z_scale)?,
