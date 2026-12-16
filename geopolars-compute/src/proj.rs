@@ -89,7 +89,8 @@ impl Transformation {
                 c"ALLOW_BALLPARK=NO".as_ptr(),
                 ptr::null(),
             ],
-            Accuracy::Any => vec![ptr::null()],
+            // Explicit, as `PROJ_ONLY_BEST_DEFAULT` or `proj.ini` may otherwise make it strict.
+            Accuracy::Any => vec![c"ONLY_BEST=NO".as_ptr(), ptr::null()],
         };
         let mut best_usable = Ok(());
         // SAFETY: `ctx` is alive, every PJ made here other than the one returned is freed here,

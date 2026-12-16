@@ -43,6 +43,8 @@ def shortest_line_between(
     and the line is given in it.
     `in_crs` is experimental, and may change or go away.
     Reprojecting both geometries with `to_crs` first gives the same line.
+    `in_crs` reprojects with `accuracy="best"`, so for a less accurate datum shift,
+    reproject with `to_crs(..., accuracy="any")` first.
 
     ========  ==========================================  ======================
     `in_crs`  `a` and `b`                                 line in
