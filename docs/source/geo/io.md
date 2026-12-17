@@ -97,19 +97,20 @@ GeoPolars therefore does not know what its heights mean, and refuses to measure 
 specifically say what the z represents by relabeling the column with
 `set_crs(..., "OGC:CRS84h", force=True)`.
 
-- Height above ellipsoid in metres (GPS): `"OGC:CRS84h"`
-- Height above sea level / geoid: `"OGC:LonLat84_5773"`.
-
-For other common types you could use a compound CRS:
-
-- Height above sea level / geoid in metres: `"OGC:CRS84+EPSG:3855"`.
+- Height above ellipsoid in metres (GPS): `"OGC:CRS84h"`, `"EPSG:4979"`[^lat-first]
+- Height above the EGM2008 geoid in metres: `"EPSG:9518"`[^lat-first] or `"OGC:CRS84+EPSG:3855"`
+- Height above the EGM96 geoid in metres: `"EPSG:9707"`[^lat-first] or `"OGC:CRS84+EPSG:5773"`
+- Height above mean sea level in metres: `"EPSG:9705"`[^lat-first] or `"OGC:CRS84+EPSG:5714"`
 - Height above sea level in feet: `"OGC:CRS84+EPSG:8050"`
-- Height above sea level in US survey feet: `...+EPSG:8052`
-- Depth below sea level (MSL), metres `...+EPSG:5715` (5861 for LAT or 5866 for MLLW)
-- Depth below sea level (MSL), feet `...+EPSG:8051`
-- Depth below sea level (MSL), US survey feet `...+EPSG:8053`
+- Height above sea level in US survey feet: `OGC:CRS84+EPSG:8052`
+- Depth below sea level (MSL), metres `OGC:CRS84+EPSG:5715` (5861 for LAT or 5866 for MLLW)
+- Depth below sea level (MSL), feet `OGC:CRS84+EPSG:8051`
+- Depth below sea level (MSL), US survey feet `OGC:CRS84+EPSG:8053`
 
 Many more exist of course. Check your data source and [epsg.io](https://epsg.io/)!
+
+[^lat-first]: These CRSs put latitude first. That is not a problem, see
+    [axis order](concepts/crs.md#axis-order). GeoParquet does the same thing.
 
 ### Bounding boxes
 

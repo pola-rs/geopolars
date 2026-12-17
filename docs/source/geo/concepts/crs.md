@@ -114,6 +114,13 @@ Give an example comparing the distance in degrees and km somewhere very far up n
 Measuring an area works on a similar basis. Being length-conserving does not imply being
 area-conserving though- that's a separate property!
 
+### Axis order
+
+Conventionally, CRSes list longitude before latitude. Some do it the other way around,
+such as the ubiquitous `"EPSG:4326"`.
+The order of a CRS _does not matter_ for geopolars. Following [GeoArrow](https://geoarrow.org/extension-types.html),
+`x` is always the longitude (or easting), and `y` the latitude (or northing). You never have to swap your coordinates to match a CRS.
+
 ## Combining columns
 
 An operation on two geometry columns, such as `distance` or `intersection`, needs both to declare
