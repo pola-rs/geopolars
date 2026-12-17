@@ -8,9 +8,6 @@
 //!
 //! An empty row, or a row of one coordinate, never goes to GEOS,
 //! as its hull is known in advance.
-//! Empty parts are skipped, as the Python `convex_hull` documents.
-//! That includes the empty points of a multipoint,
-//! so the cases below are only about the coordinates of a line or ring.
 //!
 //! This trick almost always gives the same hull as GEOS on the geometry itself,
 //! but there are some edge cases:
@@ -60,8 +57,7 @@ use crate::{
 };
 
 const_enum!(
-    /// What a hull that encloses nothing gives.
-    /// Implements `degenerate_hulls` of the Python `convex_hull`.
+    /// User arg that says what to do with a a hull that encloses nothing.
     pub enum DegenerateHulls {
         Null,
         Empty,
@@ -74,7 +70,7 @@ const_enum!(
 // and if so, reproject the input before the hull and back after.
 
 /// Finds the convex hull of every linestring through GEOS.
-/// Implements the Python `convex_hull` for linestrings, which documents its behaviour.
+/// Implements the Python `convex_hull` for linestrings
 pub fn line_string_convex_hulls(
     array: &LineStringArray,
     on_row_error: OnRowError,
@@ -96,7 +92,7 @@ pub fn line_string_convex_hulls(
 }
 
 /// Finds the convex hull of every multipoint through GEOS.
-/// Implements the Python `convex_hull` for multipoints, which documents its behaviour.
+/// Implements the Python `convex_hull` for multipoints
 pub fn multi_point_convex_hulls(
     array: &MultiPointArray,
     on_row_error: OnRowError,
@@ -140,7 +136,7 @@ fn multi_point_convex_hulls_non_empty_runs<'a>(
 }
 
 /// Finds the convex hull of every multilinestring through GEOS.
-/// Implements the Python `convex_hull` for multilinestrings, which documents its behaviour.
+/// Implements the Python `convex_hull` for multilinestrings
 pub fn multi_line_string_convex_hulls(
     array: &MultiLineStringArray,
     on_row_error: OnRowError,
@@ -163,7 +159,7 @@ pub fn multi_line_string_convex_hulls(
 }
 
 /// Finds the convex hull of every polygon through GEOS.
-/// Implements the Python `convex_hull` for polygons, which documents its behaviour.
+/// Implements the Python `convex_hull` for polygons
 pub fn polygon_convex_hulls(
     array: &PolygonArray,
     on_row_error: OnRowError,
@@ -189,7 +185,7 @@ pub fn polygon_convex_hulls(
 }
 
 /// Finds the convex hull of every multipolygon through GEOS.
-/// Implements the Python `convex_hull` for multipolygons, which documents its behaviour.
+/// Implements the Python `convex_hull` for multipolygons
 pub fn multi_polygon_convex_hulls(
     array: &MultiPolygonArray,
     on_row_error: OnRowError,
@@ -284,7 +280,7 @@ fn hulls_with<
         Ok(match degenerate_hulls {
             DegenerateHulls::Empty => GeosRow::Empty,
             DegenerateHulls::Error if on_row_error == OnRowError::Raise => {
-                return Err(GeoComputeError::DegenerateHull)
+                return Err(GeoComputeError::HullEnclosesNothing)
             }
             DegenerateHulls::Null | DegenerateHulls::Error => GeosRow::Null,
         })
