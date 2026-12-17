@@ -208,7 +208,8 @@ is.
   grid with heights above NAP (the Dutch sea level).
 
 Data that has a vertical component, but uses a A plain 2D CRS like `"EPSG:4326"` is treated as being
-unknown. Instead of assuming anything, GeoPolars returns an error. If you know what your heights
+unknown. Instead of assuming anything, GeoPolars returns an error when an operation needs to know
+what `z` means. If you know what your heights
 are, declare a CRS that says so with `set_crs` (with `force=True` if needed).
 
 {{code_block('geo/concepts/crs','heights',['geo.set_crs','geo.distance'])}}
@@ -217,8 +218,7 @@ are, declare a CRS that says so with `set_crs` (with `force=True` if needed).
 --8<-- "python/geo/concepts/crs.py:heights"
 ```
 
-Operations that do not use `z`, such as `area` or `intersection`, carry it along unchanged. They
-therefore work with any CRS.
+Operations that ignore `z`, such as `area` or `intersection`, work with any CRS.
 
 ### Measuring with heights
 
