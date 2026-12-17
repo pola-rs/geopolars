@@ -232,8 +232,9 @@ Without a CRS, GeoPolars assumes that `z` is in the same unit as `x` and `y`.
 ### Reprojecting heights
 
 `to_crs` can reproject `z` to another vertical datum. This requires both CRSes to be height-aware.
-When either one is _not_ height aware (2D CRS), it does not know what units and datum your data uses, so `to_crs` fails.
-You can either explicitly declare what your heights are, or keep z unchanged.
+When either one is _not_ height aware (2D CRS), it does not know what units and datum your data
+uses, so `to_crs` fails. You can either explicitly declare what your heights are, or keep z
+unchanged.
 
 - `allow_projection_with_unscaled_z=True` when the target CRS has no `z`.
 - `assume_z_in_target_crs=True` when only the target CRS has `z`, and your heights already match it.
