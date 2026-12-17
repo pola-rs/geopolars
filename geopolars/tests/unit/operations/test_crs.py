@@ -1,3 +1,5 @@
+import json
+
 import polars as pl
 import pytest
 
@@ -16,52 +18,53 @@ def _make_df(crs: str | None = None) -> pl.DataFrame:
 @pytest.mark.parametrize("crs_str", ["EPSG:4326", "EPSG:28992"])
 def test_crs_with_crs_set(crs_str: str) -> None:
     df = _make_df(crs_str)
-    res_fn = df.select(geo.crs("geom"))
-    res_expr = df.select(pl.col("geom").geo.crs())
+    res_short = df.select(geo.crs("geom"))
+    res_full = df.select(geo.crs("geom", format="full"))
 
-    assert res_fn.schema == {"geom": pl.String}
-    assert res_expr.schema == {"geom": pl.String}
-    assert res_fn.height == 1
-    assert res_expr.height == 1
-    assert res_fn.item() == crs_str
-    assert res_expr.item() == crs_str
+    assert res_short.schema == {"geom": pl.String}
+    assert res_short.height == 1
+    assert res_short.item() == crs_str
+    assert res_full.item() == crs_str
 
 
 def test_crs_none_when_unset() -> None:
     df = _make_df()
-    res_fn = df.select(geo.crs("geom"))
-    res_expr = df.select(pl.col("geom").geo.crs())
+    res = df.select(geo.crs("geom"))
 
-    assert res_fn.schema == {"geom": pl.String}
-    assert res_expr.schema == {"geom": pl.String}
-    assert res_fn.height == 1
-    assert res_expr.height == 1
-    assert res_fn.item() is None
-    assert res_expr.item() is None
+    assert res.schema == {"geom": pl.String}
+    assert res.height == 1
+    assert res.item() is None
 
 
 def test_crs_broadcasts_in_with_columns() -> None:
     df = _make_df("EPSG:4326")
-    res = df.with_columns(
-        crs_fn=geo.crs("geom"),
-        crs_expr=pl.col("geom").geo.crs(),
-    )
+    res = df.with_columns(crs=geo.crs("geom"))
+
+    assert res.schema["crs"] == pl.String
     assert res.height == 2
-    assert res["crs_fn"].to_list() == ["EPSG:4326", "EPSG:4326"]
-    assert res["crs_expr"].to_list() == ["EPSG:4326", "EPSG:4326"]
+    assert res["crs"].to_list() == ["EPSG:4326", "EPSG:4326"]
 
 
-def test_crs_after_crs_to_projjson() -> None:
+def test_crs_projjson_short_and_full() -> None:
     df = _make_df("EPSG:4326").with_columns(geo.crs_to_projjson("geom"))
-    val = df.select(geo.crs("geom")).item()
-    assert isinstance(val, str)
-    assert len(val) > 0
-    assert df.select(pl.col("geom").geo.crs()).item() == val
+    res_short = df.select(geo.crs("geom"))
+    res_full = df.select(geo.crs("geom", format="full"))
+
+    assert res_short.schema == {"geom": pl.String}
+    assert res_short.item() == "EPSG:4326"
+
+    full_val = res_full.item()
+    assert isinstance(full_val, str)
+    assert json.loads(full_val)["id"] == {"authority": "EPSG", "code": 4326}
 
 
-def test_crs_non_geometry_raises_at_plan_time() -> None:
-    lf = pl.LazyFrame({"x": [1, 2]})
+def test_crs_invalid_format_raises() -> None:
+    df = _make_df("EPSG:4326")
+    with pytest.raises(ValueError, match="expected format to be 'short' or 'full'"):
+        df.lazy().select(geo.crs("geom", format="invalid")).collect_schema()
+
+
+def test_crs_non_geometry_raises() -> None:
+    df = pl.DataFrame({"x": [1, 2]})
     with pytest.raises(TypeError):
-        lf.select(geo.crs("x")).collect_schema()
-    with pytest.raises(TypeError):
-        lf.select(pl.col("x").geo.crs()).collect_schema()
+        df.lazy().select(geo.crs("x")).collect_schema()
