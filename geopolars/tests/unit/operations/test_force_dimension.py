@@ -160,7 +160,7 @@ def test_keeps_the_crs(op: Op, z: bool | None, m: bool | None) -> None:
 
     dtype = df.select(op("point")).schema["point"]
 
-    assert dtype._crs() == "EPSG:4326"
+    assert dtype._declared_crs() == "EPSG:4326"
 
 
 def test_toggles_z_and_m_independently(line_coords: pl.DataFrame) -> None:

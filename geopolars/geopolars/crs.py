@@ -28,10 +28,13 @@ def crs(
 ) -> pl.Expr:
     """The column's CRS in text form, or null if it has none.
 
-    With ``format="short"`` (the default), a PROJJSON CRS is returned as a short
-    label (such as its authority id or name). With ``format="full"``, the full
-    CRS string is returned as stored in the metadata. For non-PROJJSON CRSs, both
-    formats return the same text string.
+    ``format="short"`` gives something human friendly:
+        - PROJJSON: a short label (such as its authority id or name)
+        - opaque SRID ``SRID:<code>``.
+        - text: as normal
+
+    With ``format="full"``, the full CRS string is returned as stored in the metadata.
+    For other CRSs, both formats return the same text string.
 
     .. code-block:: python
 
@@ -45,7 +48,7 @@ def crs(
         value = (
             _rust.crs_label(geometry.ext_metadata())
             if format == "short"
-            else geometry._crs()
+            else geometry._declared_crs()
         )
         return pl.lit(value, dtype=pl.String)
 

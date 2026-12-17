@@ -1,4 +1,4 @@
-use polars::prelude::PolarsError;
+use polars::prelude::{PolarsError, PolarsResult};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3_polars::PolarsAllocator;
@@ -40,23 +40,32 @@ fn declares_crs(metadata: Option<&str>) -> PyResult<bool> {
 #[pyo3(signature = (metadata))]
 fn crs_label(metadata: Option<&str>) -> PyResult<Option<String>> {
     geoarrow::crs::ExtensionMetadata::parse(metadata)
-        .map(|metadata| metadata.crs_label().map(str::to_owned))
+        .map(|metadata| metadata.crs_label())
         .map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
-/// See `GeoArrowType._crs`.
+/// See `GeoArrowType._declared_crs`.
 #[pyfunction]
 #[pyo3(signature = (metadata))]
-fn crs(metadata: Option<&str>) -> PyResult<Option<String>> {
+fn declared_crs(metadata: Option<&str>) -> PyResult<Option<String>> {
     let metadata = geoarrow::crs::ExtensionMetadata::parse(metadata)
         .map_err(|e| PyValueError::new_err(e.to_string()))?;
-    if !metadata.declares_crs() {
-        return Ok(None);
-    }
     metadata
-        .crs()
-        .map(|crs| Some(crs.to_owned()))
+        .declared_crs()
+        .map(|crs| crs.map(|crs| crs.into_written().into_owned()))
         .map_err(|e| PyValueError::new_err(e.to_string()))
+}
+
+/// See `ensure_same_crs`. Glue for comparing two [geoarrow::crs::DeclaredCrs].
+#[pyfunction]
+#[pyo3(signature = (a, b))]
+fn same_crs(a: Option<&str>, b: Option<&str>) -> PyResult<bool> {
+    let same = || -> PolarsResult<bool> {
+        let a = geoarrow::crs::ExtensionMetadata::parse(a)?;
+        let b = geoarrow::crs::ExtensionMetadata::parse(b)?;
+        Ok(a.declared_crs()? == b.declared_crs()?)
+    };
+    same().map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
 /// See `GeoArrowType._with_crs`.
@@ -89,8 +98,8 @@ fn longitude_turn(py: Python<'_>, metadata: Option<&str>) -> PyResult<Option<f64
         return Ok(None);
     }
     metadata
-        .crs()
-        .and_then(proj::longitude_turn)
+        .proj_crs()
+        .and_then(|crs| proj::longitude_turn(&crs))
         .map_err(|e| polars_exception(py, e))
 }
 
@@ -110,8 +119,8 @@ fn crs_bounds(
         return Ok(None);
     }
     metadata
-        .crs()
-        .and_then(|crs| proj::crs_bounds(crs, allow_wrapped_longitude, within_area_of_use))
+        .proj_crs()
+        .and_then(|crs| proj::crs_bounds(&crs, allow_wrapped_longitude, within_area_of_use))
         .map_err(|e| polars_exception(py, e))
 }
 
@@ -125,8 +134,8 @@ fn is_projected(py: Python<'_>, metadata: Option<&str>) -> PyResult<bool> {
         return Ok(false);
     }
     metadata
-        .crs()
-        .and_then(proj::is_projected)
+        .proj_crs()
+        .and_then(|crs| proj::is_projected(&crs))
         .map_err(|e| polars_exception(py, e))
 }
 
@@ -140,8 +149,8 @@ fn is_equal_area(py: Python<'_>, metadata: Option<&str>) -> PyResult<bool> {
         return Ok(false);
     }
     metadata
-        .crs()
-        .and_then(proj::is_equal_area)
+        .proj_crs()
+        .and_then(|crs| proj::is_equal_area(&crs))
         .map_err(|e| polars_exception(py, e))
 }
 
@@ -169,7 +178,8 @@ fn geopolars(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(extension_metadata, m)?)?;
     m.add_function(wrap_pyfunction!(declares_crs, m)?)?;
     m.add_function(wrap_pyfunction!(crs_label, m)?)?;
-    m.add_function(wrap_pyfunction!(crs, m)?)?;
+    m.add_function(wrap_pyfunction!(declared_crs, m)?)?;
+    m.add_function(wrap_pyfunction!(same_crs, m)?)?;
     m.add_function(wrap_pyfunction!(with_crs, m)?)?;
     m.add_function(wrap_pyfunction!(with_projjson_crs, m)?)?;
     m.add_function(wrap_pyfunction!(longitude_turn, m)?)?;

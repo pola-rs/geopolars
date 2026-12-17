@@ -1,8 +1,9 @@
 //! Home of [ExtensionMetadata].
-use std::hash::{Hash, Hasher};
+use std::borrow::Cow;
+use std::fmt;
 use std::sync::Arc;
 
-use geoarrow_schema::{Crs, CrsType, Edges};
+use geoarrow_schema::{CrsType, Edges};
 use polars::prelude::*;
 use proj::Proj;
 use serde::Deserialize;
@@ -24,53 +25,12 @@ use serde_json::{Map, Value};
 ///
 /// whitespace and key order do not make two metadata different,
 /// and [`serialize`](Self::serialize) always writes compact JSON.
-///
-/// The CRS and edges are parsed once, when the metadata is built, and cached next to the map.
-/// The map stays the source of truth: only it is compared, hashed and serialized.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct ExtensionMetadata {
     map: Map<String, Value>,
-    /// Cache of `map`: the CRS in a form PROJ accepts, or why there is none.
-    crs: Result<String, String>,
-    /// Cache of `map`: how the edges run, or why they are invalid.
-    // Unused until an operation depends on the edges.
-    #[allow(dead_code)]
-    edges: Result<Option<Edges>, String>,
-    /// Cache of `map`: a short name for the CRS, to display. `None` without one.
-    crs_label: Option<String>,
-}
-
-impl PartialEq for ExtensionMetadata {
-    fn eq(&self, other: &Self) -> bool {
-        self.map == other.map
-    }
-}
-
-impl Eq for ExtensionMetadata {}
-
-impl Hash for ExtensionMetadata {
-    fn hash<H: Hasher>(&self, state: &mut H) {
-        self.map.hash(state)
-    }
-}
-
-impl Default for ExtensionMetadata {
-    fn default() -> Self {
-        Self::from_map(Map::new())
-    }
 }
 
 impl ExtensionMetadata {
-    /// The only constructor, so the caches never drift from the map.
-    fn from_map(map: Map<String, Value>) -> Self {
-        Self {
-            crs: crs_of(&map),
-            edges: edges_of(&map),
-            crs_label: crs_label_of(&map),
-            map,
-        }
-    }
-
     /// Parses the raw metadata string.
     /// If no metadata is found, it produces an empty object.
     pub fn parse(metadata: Option<&str>) -> PolarsResult<Self> {
@@ -80,7 +40,7 @@ impl ExtensionMetadata {
             Some(metadata) => metadata,
         };
         match serde_json::from_str(metadata) {
-            Ok(Value::Object(map)) => Ok(Self::from_map(map)),
+            Ok(Value::Object(map)) => Ok(Self { map }),
             Ok(_) => polars_bail!(
                 ComputeError: "GeoArrow extension metadata must be a JSON object, got: {metadata}"
             ),
@@ -96,22 +56,59 @@ impl ExtensionMetadata {
         (!self.map.is_empty()).then(|| serde_json::to_string(&self.map).unwrap())
     }
 
-    /// Gets the CRS in a form PROJ accepts
-    ///
-    /// Errors if there is no CRS.
-    pub fn crs(&self) -> PolarsResult<&str> {
-        self.crs
-            .as_deref()
-            .map_err(|e| polars_err!(ComputeError: "{e}"))
+    /// The CRS as written, to compare or show. `None` without one.
+    /// An opaque SRID is fine here; only malformed metadata errors.
+    pub fn declared_crs(&self) -> PolarsResult<Option<DeclaredCrs<'_>>> {
+        let crs_type = match self.map.get("crs_type") {
+            None | Some(Value::Null) => None,
+            Some(crs_type) => Some(CrsType::deserialize(crs_type).map_err(|e| {
+                polars_err!(ComputeError: "invalid crs_type {crs_type} in GeoArrow metadata: {e}")
+            })?),
+        };
+        Ok(Some(match (self.map.get("crs"), crs_type) {
+            (None | Some(Value::Null), _) => return Ok(None),
+            (Some(Value::String(srid)), Some(CrsType::Srid)) => {
+                DeclaredCrs::OpaqueSrid(srid.into())
+            }
+            (Some(Value::Number(srid)), Some(CrsType::Srid)) => {
+                DeclaredCrs::OpaqueSrid(srid.to_string().into())
+            }
+            (Some(Value::String(crs)), _) => DeclaredCrs::Text(crs),
+            (Some(Value::Object(projjson)), _) => DeclaredCrs::Projjson(projjson),
+            (Some(other), _) => polars_bail!(
+                ComputeError: "a CRS must be a PROJJSON object or a string, got: {other}"
+            ),
+        }))
     }
 
-    /// A short name for the CRS, to display: a PROJJSON CRS by its id or name.
+    /// The CRS in a form PROJ accepts: the only way to hand a CRS to PROJ.
+    ///
+    /// Errors if there is no CRS, or if it is an opaque SRID.
+    pub fn proj_crs(&self) -> PolarsResult<Cow<'_, str>> {
+        match self.declared_crs()? {
+            None => polars_bail!(
+                ComputeError: "the column does not declare a CRS, so it cannot be reprojected"
+            ),
+            // Only the producer knows what an SRID refers to.
+            Some(DeclaredCrs::OpaqueSrid(srid)) => polars_bail!(
+                ComputeError: "the column's CRS is the opaque SRID {srid}, which PROJ cannot read"
+            ),
+            // PROJJSON, WKT, `AUTH:CODE`, or a string of unstated kind: PROJ gets to try.
+            Some(crs) => Ok(crs.into_written()),
+        }
+    }
+
+    /// A short name for the CRS, to display: see [`DeclaredCrs`]'s `Display`.
     /// `None` if the metadata declares no CRS.
-    pub fn crs_label(&self) -> Option<&str> {
+    /// Malformed metadata still gets a label, so a dtype can always be shown.
+    pub fn crs_label(&self) -> Option<String> {
         // TODO: add a little marker so that a string CRS can be differentiated from a PROJJSON one.
         // For PROJJSON, also make it so that in the debug view it also shows the rest of the json key,
         // not just the name/id
-        self.crs_label.as_deref()
+        match self.declared_crs() {
+            Ok(crs) => crs.map(|crs| crs.to_string()),
+            Err(_) => self.map.get("crs").map(Value::to_string),
+        }
     }
 
     /// Whether the metadata names a CRS at all (whether or not PROJ can use it).
@@ -129,7 +126,7 @@ impl ExtensionMetadata {
         let mut map = self.map;
         map.insert("crs".to_owned(), crs_value(crs));
         map.shift_remove("crs_type");
-        Self::from_map(map)
+        Self { map }
     }
 
     pub fn with_projjson_crs(self) -> PolarsResult<Self> {
@@ -151,8 +148,8 @@ impl ExtensionMetadata {
             Some(Value::Object(projjson)) => return Ok(Some(projjson.clone())),
             Some(_) => {}
         }
-        let crs = self.crs()?;
-        let projjson = Proj::new(crs)
+        let crs = self.proj_crs()?;
+        let projjson = Proj::new(&crs)
             .map_err(|e| polars_err!(ComputeError: "PROJ cannot read the CRS {crs}: {e}"))?
             .to_projjson(None, None, None)
             .map_err(
@@ -170,66 +167,59 @@ impl ExtensionMetadata {
     // Unused until an operation depends on the edges.
     #[allow(dead_code)]
     pub fn edges(&self) -> PolarsResult<Option<Edges>> {
-        self.edges
-            .clone()
-            .map_err(|e| polars_err!(ComputeError: "{e}"))
-    }
-}
-
-/// What [`ExtensionMetadata::crs`] gives for `map`, with the error as a message.
-fn crs_of(map: &Map<String, Value>) -> Result<String, String> {
-    let crs = Crs::deserialize(map).map_err(|e| {
-        let metadata = serde_json::to_string(map).unwrap();
-        format!("invalid CRS in GeoArrow metadata {metadata}: {e}")
-    })?;
-
-    match (crs.crs_value(), crs.crs_type()) {
-        (None, _) => Err("the column does not declare a CRS, so it cannot be reprojected".into()),
-        // Only the producer knows what an SRID refers to.
-        (Some(srid), Some(CrsType::Srid)) => Err(format!(
-            "the column's CRS is the opaque SRID {srid}, which PROJ cannot read"
-        )),
-        // PROJJSON, WKT, `AUTH:CODE`, or a string of unstated kind: PROJ gets to try.
-        (Some(Value::String(crs)), _) => Ok(crs.clone()),
-        (Some(projjson @ Value::Object(_)), _) => Ok(projjson.to_string()),
-        (Some(other), _) => Err(format!(
-            "a CRS must be a PROJJSON object or a string, got: {other}"
-        )),
-    }
-}
-
-/// What [`ExtensionMetadata::crs_label`] gives for `map`.
-/// Whether PROJ can use the CRS does not matter.
-fn crs_label_of(map: &Map<String, Value>) -> Option<String> {
-    match map.get("crs")? {
-        Value::Null => None,
-        Value::String(crs) => Some(crs.clone()),
-        Value::Object(projjson) => {
-            let id = projjson.get("id").and_then(|id| {
-                let authority = id.get("authority")?.as_str()?;
-                match id.get("code")? {
-                    Value::String(code) => Some(format!("{authority}:{code}")),
-                    code @ Value::Number(_) => Some(format!("{authority}:{code}")),
-                    _ => None,
-                }
-            });
-            let name = || projjson.get("name")?.as_str().map(str::to_owned);
-            Some(
-                id.or_else(name)
-                    .unwrap_or_else(|| Value::Object(projjson.clone()).to_string()),
-            )
+        match self.map.get("edges") {
+            None | Some(Value::Null) => Ok(None),
+            Some(edges) => Edges::deserialize(edges).map(Some).map_err(
+                |e| polars_err!(ComputeError: "invalid edges {edges} in GeoArrow metadata: {e}"),
+            ),
         }
-        other => Some(other.to_string()),
     }
 }
 
-/// What [`ExtensionMetadata::edges`] gives for `map`, with the error as a message.
-fn edges_of(map: &Map<String, Value>) -> Result<Option<Edges>, String> {
-    match map.get("edges") {
-        None | Some(Value::Null) => Ok(None),
-        Some(edges) => Edges::deserialize(edges)
-            .map(Some)
-            .map_err(|e| format!("invalid edges {edges} in GeoArrow metadata: {e}")),
+/// The CRS a column declares, which means it does not consider equivalent crses etc.
+/// See [`ExtensionMetadata::declared_crs`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DeclaredCrs<'a> {
+    /// `AUTH:CODE`, WKT, or another string for PROJ to try.
+    Text(&'a str),
+    Projjson(&'a Map<String, Value>),
+    /// A code only the producer can resolve, as text: `4326` and `"4326"` are the same SRID.
+    OpaqueSrid(Cow<'a, str>),
+}
+
+impl<'a> DeclaredCrs<'a> {
+    /// The CRS as text, as it is written in the metadata.
+    pub fn into_written(self) -> Cow<'a, str> {
+        match self {
+            Self::Text(crs) => Cow::Borrowed(crs),
+            Self::OpaqueSrid(srid) => srid,
+            Self::Projjson(projjson) => Cow::Owned(serde_json::to_string(projjson).unwrap()),
+        }
+    }
+}
+
+/// A short name to show: a PROJJSON CRS by its id or name, an opaque SRID as `SRID:<code>`.
+impl fmt::Display for DeclaredCrs<'_> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Text(crs) => f.write_str(crs),
+            Self::OpaqueSrid(srid) => write!(f, "SRID:{srid}"),
+            Self::Projjson(projjson) => {
+                let id = projjson.get("id").and_then(|id| {
+                    let authority = id.get("authority")?.as_str()?;
+                    match id.get("code")? {
+                        Value::String(code) => Some(format!("{authority}:{code}")),
+                        code @ Value::Number(_) => Some(format!("{authority}:{code}")),
+                        _ => None,
+                    }
+                });
+                let name = || projjson.get("name")?.as_str().map(str::to_owned);
+                let label = id
+                    .or_else(name)
+                    .unwrap_or_else(|| self.clone().into_written().into_owned());
+                f.write_str(&label)
+            }
+        }
     }
 }
 
@@ -266,13 +256,14 @@ impl MetadataKwargs {
             return Ok(metadata);
         };
 
-        match metadata.map.get("crs") {
-            None | Some(Value::Null) => Ok(Arc::new(Arc::unwrap_or_clone(metadata).with_crs(crs))),
-            Some(declared) if *declared == crs_value(crs) => Ok(metadata),
+        let requested = ExtensionMetadata::default().with_crs(crs);
+        let requested = requested.declared_crs()?;
+        match metadata.declared_crs()? {
+            None => Ok(Arc::new(Arc::unwrap_or_clone(metadata).with_crs(crs))),
+            Some(declared) if requested.as_ref() == Some(&declared) => Ok(metadata),
             Some(declared) => polars_bail!(
-                SchemaMismatch: "the CRS of the {name_in_err_msg} is already {declared}, not {}; \
-                use `to_crs` to reproject instead",
-                crs_value(crs)
+                SchemaMismatch: "the CRS of the {name_in_err_msg} is already {declared}, not {crs}; \
+                use `to_crs` to reproject instead"
             ),
         }
     }
@@ -285,7 +276,9 @@ mod tests {
     use super::*;
 
     fn crs_of(metadata: Option<&str>) -> PolarsResult<String> {
-        ExtensionMetadata::parse(metadata)?.crs().map(str::to_owned)
+        ExtensionMetadata::parse(metadata)?
+            .proj_crs()
+            .map(Cow::into_owned)
     }
 
     fn with_crs(metadata: Option<&str>, crs: &str) -> Option<String> {
@@ -404,6 +397,37 @@ mod tests {
     fn refuses_to_relabel_a_declared_crs() {
         let err = apply(Some(r#"{"crs":"EPSG:4326"}"#), Some("EPSG:28992")).unwrap_err();
         assert!(err.to_string().contains("to_crs"), "{err}");
+    }
+
+    fn same_crs(a: &str, b: &str) -> bool {
+        let [a, b] = [a, b].map(|m| ExtensionMetadata::parse(Some(m)).unwrap());
+        a.declared_crs().unwrap() == b.declared_crs().unwrap()
+    }
+
+    #[test]
+    fn a_declared_crs_is_the_same_only_if_written_the_same() {
+        let srid = r#"{"crs":"4326","crs_type":"srid"}"#;
+        assert!(same_crs(srid, r#"{"crs":4326,"crs_type":"srid"}"#));
+        assert!(!same_crs(srid, r#"{"crs":"4326"}"#));
+        let srid = ExtensionMetadata::parse(Some(srid)).unwrap();
+        assert_eq!(srid.crs_label().unwrap(), "SRID:4326");
+        // Only `srid` changes what a CRS means.
+        assert!(same_crs(
+            r#"{"crs":"EPSG:4326","crs_type":"authority_code"}"#,
+            r#"{"crs":"EPSG:4326"}"#
+        ));
+        assert!(same_crs(
+            r#"{"crs":{"type":"GeographicCRS","name":"WGS 84"}}"#,
+            r#"{"crs":{"name":"WGS 84","type":"GeographicCRS"}}"#
+        ));
+        assert!(same_crs(r#"{"crs":null}"#, "{}"));
+    }
+
+    #[test]
+    fn a_malformed_crs_is_not_declared() {
+        let metadata = ExtensionMetadata::parse(Some(r#"{"crs":5}"#)).unwrap();
+        assert!(metadata.declared_crs().is_err());
+        assert_eq!(metadata.crs_label().unwrap(), "5");
     }
 
     #[test]

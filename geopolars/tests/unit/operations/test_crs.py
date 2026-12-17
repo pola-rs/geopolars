@@ -68,3 +68,53 @@ def test_crs_non_geometry_raises() -> None:
     df = pl.DataFrame({"x": [1, 2]})
     with pytest.raises(TypeError):
         df.lazy().select(geo.crs("x")).collect_schema()
+
+
+def _srid_df(srid: str = "4326") -> pl.DataFrame:
+    """Points whose CRS is an opaque SRID, which only its producer can read."""
+    dtype = _make_df()["geom"].dtype
+    metadata = json.dumps({"crs": srid, "crs_type": "srid"})
+    srid_dtype = dtype.ext_from_params(
+        dtype._extension_name, dtype._geo_storage, metadata
+    )
+    return _make_df().select(pl.col("geom").ext.storage().ext.to(srid_dtype))
+
+
+def test_an_opaque_srid_is_marked_short_and_kept_as_written_full() -> None:
+    df = _srid_df()
+
+    assert df.select(geo.crs("geom")).item() == "SRID:4326"
+    assert df.select(geo.crs("geom", format="full")).item() == "4326"
+
+
+def test_columns_with_the_same_opaque_srid_can_be_compared() -> None:
+    df = _srid_df().with_columns(other="geom")
+    # `"auto"` would ask PROJ whether the CRS is projected.
+    distance = geo.distance("geom", "other", distance_method="planar")
+    out = df.select(geo.is_equal("geom", "other"), d=distance)
+
+    assert out["geom"].to_list() == [True, True]
+    assert out["d"].to_list() == [0.0, 0.0]
+
+
+@pytest.mark.parametrize(
+    ("other", "label"),
+    [(_srid_df("28992")["geom"], "SRID:28992"), (_make_df("4326")["geom"], "4326")],
+)
+def test_an_opaque_srid_differs_from_any_other_crs(
+    other: pl.Series, label: str
+) -> None:
+    df = _srid_df().with_columns(other=other)
+
+    with pytest.raises(ValueError, match=f"different CRSs, SRID:4326 and {label}"):
+        df.select(geo.is_equal("geom", "other"))
+
+
+def test_an_opaque_srid_cannot_be_reprojected() -> None:
+    df = _srid_df().with_columns(other="geom")
+
+    with pytest.raises(pl.exceptions.ComputeError, match="opaque SRID"):
+        df.select(geo.to_crs("geom", "EPSG:3857"))
+    # Even to a CRS written like it.
+    with pytest.raises(pl.exceptions.ComputeError, match="opaque SRID"):
+        df.select(geo.shortest_line_between("geom", "other", in_crs="4326"))

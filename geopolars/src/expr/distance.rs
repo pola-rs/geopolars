@@ -5,6 +5,7 @@
 //! TODO: Move these into their own module
 
 use std::rc::Rc;
+use std::sync::Arc;
 
 use geopolars_compute::native::{self, Bounds, DistanceMetric};
 use geopolars_compute::proj::{Accuracy, Transformation};
@@ -17,6 +18,7 @@ use serde::Deserialize;
 
 use crate::cache::ThreadCache;
 use crate::common_arguments::{OnOutOfBoundsDef, OnRowErrorDef};
+use crate::geoarrow::crs::ExtensionMetadata;
 use crate::geoarrow::{
     aligned_pairs, describe, ensure_same_crs_unless_bare, geometry_per_chunk, pairs_per_chunk,
     Pairing,
@@ -47,9 +49,9 @@ pub(crate) fn z_scale_of(
     if !geo.metadata.declares_crs() {
         return Ok(1.0);
     }
-    let crs = geo.metadata.crs()?;
-    let label = geo.metadata.crs_label().unwrap_or(crs);
-    let scale = Z_SCALES.with(|scales| scales.get_or_build(crs, || proj::z_scale(crs)))?;
+    let crs = geo.metadata.proj_crs()?;
+    let label = geo.metadata.crs_label().unwrap_or_else(|| crs.to_string());
+    let scale = Z_SCALES.with(|scales| scales.get_or_build(&*crs, || proj::z_scale(&crs)))?;
     let Some(geodesic) = scale.geodesic else {
         polars_bail!(
             SchemaMismatch: "`{label}` declares no vertical unit, so z cannot be measured against x/y; \
@@ -109,7 +111,7 @@ pub(crate) fn with_z_scaled(geometries: &Series, z_scale: f64) -> PolarsResult<S
 
 /// Populates or gets the metric for `crs` from the cache.
 ///
-/// `crs` is anything PROJ accepts, as [`ExtensionMetadata::crs`](crate::geoarrow::crs::ExtensionMetadata::crs) gives it.
+/// `crs` is anything PROJ accepts, as [`ExtensionMetadata::proj_crs`](crate::geoarrow::crs::ExtensionMetadata::proj_crs) gives it.
 pub fn geodesic_metric(crs: &str) -> PolarsResult<Rc<GeodesicMetric>> {
     METRICS.with(|metrics| metrics.get_or_build(crs, || build(crs)))
 }
@@ -122,7 +124,7 @@ pub(crate) fn geodesic_metric_of(field: &Field) -> PolarsResult<Rc<GeodesicMetri
         geo.metadata.declares_crs(),
         SchemaMismatch: "the geometry declares no CRS, so there is no ellipsoid to measure on"
     );
-    geodesic_metric(geo.metadata.crs()?)
+    geodesic_metric(&geo.metadata.proj_crs()?)
 }
 
 fn build(crs: &str) -> PolarsResult<GeodesicMetric> {
@@ -165,11 +167,12 @@ pub(crate) struct DistanceKwargs {
     // Should be false by default (which raises plan-time error)
 }
 
-/// The CRS two point columns share, or `None` if neither declares one. Type operation only.
+/// The metadata of the first of two point columns, once both declare the same CRS
+/// (or neither does). Type operation only.
 ///
 /// Distances between points in different CRSs would have to pick one of them,
 /// so they are refused rather than silently reprojected.
-fn shared_crs(fields: &[Field]) -> PolarsResult<Option<String>> {
+fn shared_crs(fields: &[Field]) -> PolarsResult<Arc<ExtensionMetadata>> {
     let [a, b] = fields else {
         polars_bail!(ComputeError: "a distance is between two points, got {} inputs", fields.len());
     };
@@ -186,19 +189,17 @@ fn shared_crs(fields: &[Field]) -> PolarsResult<Option<String>> {
 
     let [a, b] = [&metadata[0], &metadata[1]];
     ensure_same_crs_unless_bare(Some(a), Some(b), ("first point", "second point"))?;
-    Ok(a.declares_crs()
-        .then(|| a.crs())
-        .transpose()?
-        .map(str::to_owned))
+    Ok(Arc::clone(a))
 }
 
-/// The CRS to measure along the ellipsoid of. Type operation only.
+/// The CRS to measure along the ellipsoid of, in a form PROJ accepts. Type operation only.
 fn geodesic_crs(fields: &[Field]) -> PolarsResult<String> {
-    shared_crs(fields)?.ok_or_else(|| {
-        polars_err!(
-            SchemaMismatch: "neither point declares a CRS, so there is no ellipsoid to measure on"
-        )
-    })
+    let metadata = shared_crs(fields)?;
+    polars_ensure!(
+        metadata.declares_crs(),
+        SchemaMismatch: "neither point declares a CRS, so there is no ellipsoid to measure on"
+    );
+    Ok(metadata.proj_crs()?.into_owned())
 }
 
 fn kernel_output_type_distance(

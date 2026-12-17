@@ -95,7 +95,7 @@ fn transformation(
     kwargs: &ToCrsKwargs,
 ) -> PolarsResult<Rc<CachedTransformation>> {
     let key = (
-        describe(dtype)?.metadata.crs()?.to_owned(),
+        describe(dtype)?.metadata.proj_crs()?.into_owned(),
         kwargs.to.clone(),
         kwargs.accuracy,
     );
@@ -129,8 +129,8 @@ fn reprojects_z(
     if !geo.dim.has_z() {
         return Ok(false);
     }
-    let (from, to) = (geo.metadata.crs()?, kwargs.to.as_str());
-    match cached.specify_z(from, to)? {
+    let (from, to) = (geo.metadata.proj_crs()?, kwargs.to.as_str());
+    match cached.specify_z(&from, to)? {
         (true, true) => Ok(true),
         (true, false) => {
             polars_ensure!(

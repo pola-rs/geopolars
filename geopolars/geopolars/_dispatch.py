@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from geopolars import geopolars as _rust
 from geopolars.datatypes import GEOMETRY_DTYPES, BoxType, GeoArrowType
 
 if TYPE_CHECKING:
@@ -123,11 +124,12 @@ def ensure_same_crs(
     a_dtype: GeoArrowType, b_dtype: GeoArrowType, *, described_as: str = "geometries"
 ) -> None:
     """Raises unless `a_dtype` and `b_dtype` declare the same CRS, or neither declares one."""
-    a_crs, b_crs = a_dtype._crs(), b_dtype._crs()
-    if (a_crs is None) != (b_crs is None):
+    a_meta, b_meta = a_dtype.ext_metadata(), b_dtype.ext_metadata()
+    if a_dtype._declares_crs() != b_dtype._declares_crs():
         msg = f"only one of the {described_as} declares a CRS; declare the same one on both"
         raise ValueError(msg)
-    if a_crs != b_crs:
+    if not _rust.same_crs(a_meta, b_meta):
+        a_crs, b_crs = _rust.crs_label(a_meta), _rust.crs_label(b_meta)
         msg = (
             f"the {described_as} declare different CRSs, {a_crs} and {b_crs}; "
             "use `to_crs` to bring one onto the other first"
