@@ -39,8 +39,7 @@ other.
   distance are measured on their ellipsoid for longitude/latitude.
 - **GeoParquet**: read and write it with Polars' own Parquet readers and writers.
 
-To learn more, read the
-[user guide](https://docs.pola.rs/user-guide/geo/).
+To learn more, read the [user guide](https://docs.pola.rs/user-guide/geo/).
 
 ## GeoPolars in action
 
@@ -162,8 +161,8 @@ pip install polars[geo]
 ```
 
 GeoPolars is before 1.0: expect breaking changes between releases. See
-[installation](https://docs.pola.rs/user-guide/geo/installation/) in
-the user guide for what it requires and comes with.
+[installation](https://docs.pola.rs/user-guide/geo/installation/) in the user guide for what it
+requires and comes with.
 
 <details>
 <summary><b>Compile GeoPolars from source</b></summary>
@@ -186,8 +185,8 @@ other targets.
 ## Contributing
 
 Want to contribute? Read our
-[contributing guide](https://docs.pola.rs/user-guide/geo/development/contributing/)
-and check the [issue tracker](https://github.com/pola-rs/geopolars/issues).
+[contributing guide](https://docs.pola.rs/user-guide/geo/development/contributing/) and check the
+[issue tracker](https://github.com/pola-rs/geopolars/issues).
 
 ## License
 
