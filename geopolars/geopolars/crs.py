@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 import polars as pl
 from polars.plugins import register_plugin_function
@@ -14,8 +14,6 @@ from geopolars._utils import LIB
 from geopolars.datatypes import BoxType, Wkb, Wkt
 
 if TYPE_CHECKING:
-    from typing import Literal
-
     from geopolars._typing import IntoExprColumn
     from geopolars.datatypes import GeoArrowType
     from geopolars.datatypes.encoded import EncodedGeometry
