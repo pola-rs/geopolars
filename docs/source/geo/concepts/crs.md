@@ -70,14 +70,9 @@ GeoPolars can't read the GeoTIFFs PROJ now publishes yet.
 ### Reprojecting heights
 
 `to_crs` reprojects `z` together with `x` and `y` when both CRSs [say what `z` means](#heights). The
-heights then move from one vertical datum to the other. Going from heights above NAP (`"EPSG:7415"`)
-to heights above the ellipsoid (`"EPSG:4979"`) needs the Dutch geoid model, for example. When that
-[grid](#missing-grids) is missing, `to_crs` fails rather than give you a wrong height.
-
-When only one of the two CRSs says what `z` means, `to_crs` refuses to guess. You can tell it to
-keep `z` as it is with `allow_projection_with_unscaled_z=True`. If your `z` already is in the target
-CRS, pass `assume_z_in_target_crs=True` instead. The `to_crs` reference lists which flag each case
-needs.
+heights then move from one vertical datum to the other. For example, going from heights above NAP (`"EPSG:7415"`)
+to heights above the ellipsoid (`"EPSG:4979"`) needs the Dutch geoid model. When this cannot be done accurately,
+for example due to a [missing grid](#missing-grids), `to_crs` fails rather than giving you a wrong height.
 
 ## Geographic and projected
 
@@ -203,7 +198,7 @@ is.
 
 - A 3D CRS, such as `"EPSG:4979"`, has heights above the ellipsoid.
 - A compound CRS adds a vertical CRS to a horizontal one. `"EPSG:7415"` combines the Dutch national
-  grid with heights above NAP (the Dutch sea level). It can also be written as `"EPSG:28992+5709"`.
+  grid with heights above NAP (the Dutch sea level).
 
 Data that has a vertical component, but uses a A plain 2D CRS like `"EPSG:4326"` is treated as being
 unknown. Instead of assuming anything, GeoPolars returns an error. If you know what your heights
