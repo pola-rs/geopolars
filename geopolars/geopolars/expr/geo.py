@@ -256,10 +256,10 @@ class ExprGeoNameSpace:
 
         return snap_to_grid(self._expr, spacing, origin=origin, mode=mode)
 
-    def crs(self) -> pl.Expr:
+    def crs(self, *, format: Literal["short", "full"] = "short") -> pl.Expr:
         from geopolars.crs import crs
 
-        return crs(self._expr)
+        return crs(self._expr, format=format)
 
     def set_crs(self, crs: str, *, force: bool = False) -> pl.Expr:
         from geopolars.crs import set_crs
