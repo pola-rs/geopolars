@@ -7,6 +7,7 @@ Coordinate reference systems
 .. autosummary::
     :toctree: api/
 
+    crs
     set_crs
     crs_to_projjson
     to_crs

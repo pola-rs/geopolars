@@ -201,12 +201,12 @@ notes = "GeoPandas returns a flat DataFrame. in GeoPolars, explode the nested li
 [[category.op]]
 name = "CRS inspection"
 geopandas = '`gs.crs` (a pyproj CRS)'
-geopolars = 'The CRS in the dtype metadata'
-status = "via_composition"
+geopolars = '[`crs`]'
+status = "partial"
 notes = '''
-Stored in the dtype metadata, as a string or PROJJSON, not as a pyproj CRS. To get one:
-`pyproj.CRS(json.loads(df.schema["geometry"].ext_metadata())["crs"])`. [`crs_to_projjson`] rewrites
-it as PROJJSON.
+A string resolved at plan time, not a pyproj CRS: a short label by default, the full CRS with
+`format="full"`. To get a pyproj CRS: `pyproj.CRS(df.select(geo.crs("geometry", format="full")).item())`.
+[`crs_to_projjson`] rewrites it as PROJJSON.
 '''
 
 [[category.op]]
