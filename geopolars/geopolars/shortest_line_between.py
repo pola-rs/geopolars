@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 
 from polars.plugins import register_plugin_function
 
+from geopolars import geopolars as _rust
 from geopolars._dispatch import ensure_same_crs, on_geometry_pair
 from geopolars._docs import doc
 from geopolars._typing import EarlyCoordCheck, OnRowError
@@ -107,8 +108,10 @@ def shortest_line_between(
 
             # The CRSs are compared as written, so a CRS written differently
             # (e.g. as PROJJSON) is still reprojected, which only costs time.
+            in_meta = _rust.extension_metadata(crs=in_crs)
+
             def in_plane(side: pl.Expr, dtype: GeoArrowType) -> pl.Expr:
-                if dtype._crs() == in_crs:
+                if _rust.same_crs(dtype.ext_metadata(), in_meta):
                     return side
                 return to_crs(side, in_crs, **z_flags)
 

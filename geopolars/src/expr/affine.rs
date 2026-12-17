@@ -62,8 +62,9 @@ fn kernel_output_type_wrapper_same_geometry_by_points(
         Kind::Point.name(), points.typ
     );
     // Points without a CRS are plain positions, like ones given as numbers.
-    if metadata.declares_crs() && points.metadata.declares_crs() {
-        let (crs, points_crs) = (metadata.crs()?, points.metadata.crs()?);
+    if let (Some(crs), Some(points_crs)) =
+        (metadata.declared_crs()?, points.metadata.declared_crs()?)
+    {
         polars_ensure!(
             crs == points_crs,
             SchemaMismatch: "the geometry is in {crs}, but its points are in {points_crs}; \

@@ -835,7 +835,7 @@ def test_the_crs_of_a_is_kept() -> None:
 
     out = df.select(geo.intersection("a", "b"))
 
-    assert out["a"].dtype._crs() == df["a"].dtype._crs()
+    assert out["a"].dtype._declared_crs() == df["a"].dtype._declared_crs()
 
 
 def test_different_crss_are_refused() -> None:

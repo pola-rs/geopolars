@@ -226,10 +226,9 @@ pub fn ensure_same_crs_unless_bare(
         return Ok(());
     };
     let (name_a, name_b) = names_in_err_msg;
-    match (a.declares_crs(), b.declares_crs()) {
-        (false, false) => Ok(()),
-        (true, true) => {
-            let (crs_a, crs_b) = (a.crs()?, b.crs()?);
+    match (a.declared_crs()?, b.declared_crs()?) {
+        (None, None) => Ok(()),
+        (Some(crs_a), Some(crs_b)) => {
             polars_ensure!(
                 crs_a == crs_b,
                 SchemaMismatch: "the {name_a} and the {name_b} declare different CRSs, {crs_a} and {crs_b}; \
@@ -237,7 +236,7 @@ pub fn ensure_same_crs_unless_bare(
             );
             Ok(())
         }
-        (true, false) | (false, true) => polars_bail!(
+        (Some(_), None) | (None, Some(_)) => polars_bail!(
             SchemaMismatch: "only one of the {name_a} and the {name_b} declares a CRS; \
             declare the same one on both"
         ),
