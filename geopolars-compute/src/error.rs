@@ -30,7 +30,10 @@ pub enum GeoComputeError {
         grids: Vec<String>,
     },
     /// A transformation with [`Accuracy::Best`](crate::proj::Accuracy::Best), for which PROJ only has ballpark operations.
-    NoAccurateOperation { from: String, to: String },
+    NoAccurateOperation {
+        from: String,
+        to: String,
+    },
     /// A linestring that has to be a ring, but is not one.
     NotARing {
         vertices: usize,
