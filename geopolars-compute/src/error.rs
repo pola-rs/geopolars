@@ -30,16 +30,27 @@ pub enum GeoComputeError {
         grids: Vec<String>,
     },
     /// A transformation with [`Accuracy::Best`](crate::proj::Accuracy::Best), for which PROJ only has ballpark operations.
-    NoAccurateOperation { from: String, to: String },
+    NoAccurateOperation {
+        from: String,
+        to: String,
+    },
     /// A linestring that has to be a ring, but is not one.
-    NotARing { vertices: usize },
+    NotARing {
+        vertices: usize,
+    },
     /// A ring that has to be closed or empty, but is neither.
-    NotClosed { vertices: usize },
+    NotClosed {
+        vertices: usize,
+    },
     /// A coordinate with a NaN or infinite x or y, which GEOS cannot take.
-    GeosNotFinite { position: (f64, f64) },
+    GeosNotFinite {
+        position: (f64, f64),
+    },
     /// A ring whose ends at `position` are the same in x and y only because a NaN equals a NaN.
     /// GEOS compares them with `==`, so it does not take the ring as closed.
-    GeosNanRingEnds { position: (f64, f64) },
+    GeosNanRingEnds {
+        position: (f64, f64),
+    },
     /// A coordinate with a NaN or infinite value where a native kernel needs a finite one.
     NotFiniteCoordinate {
         x: f64,
@@ -47,14 +58,21 @@ pub enum GeoComputeError {
         z: Option<f64>,
         m: Option<f64>,
     },
-    /// A NaN or infinite distance.
-    NotFiniteDistance { distance: f64 },
+    NotFiniteDistance {
+        distance: f64,
+    },
     /// A negative distance for a buffer of one side, whose side is not given by the sign.
-    NegativeOneSidedDistance { distance: f64 },
+    NegativeOneSidedDistance {
+        distance: f64,
+    },
     /// A result in several parts, where only one fits.
-    Split { parts: usize },
+    Split {
+        parts: usize,
+    },
     /// A hole with vertices for a polygon with an empty exterior.
     HoleInEmptyExterior,
+    /// A convex hull that encloses nothing.
+    HullEnclosesNothing,
     /// A coordinate at `position` outside `bounds`, the `[xmin, ymin, xmax, ymax]` of its CRS.
     OutOfBounds {
         position: (f64, f64),
@@ -193,6 +211,11 @@ impl fmt::Display for GeoComputeError {
                 "a polygon with an empty exterior got a hole with vertices, which is not valid OGC; \
                 set `empty_polygon_exterior` to \"null\", \"empty\" or \"keep\" not to raise"
             ),
+            Self::HullEnclosesNothing => write!(
+                f,
+                "the convex hull encloses nothing, as every vertex is on one point or one line! \
+                set `degenerate_hulls` to \"null\" or \"empty\" not to raise"
+            ),
             Self::OutOfBounds {
                 position: (x, y),
                 bounds: [xmin, ymin, xmax, ymax],
@@ -252,6 +275,7 @@ impl std::error::Error for GeoComputeError {
             | Self::NegativeOneSidedDistance { .. }
             | Self::Split { .. }
             | Self::HoleInEmptyExterior
+            | Self::HullEnclosesNothing
             | Self::OutOfBounds { .. }
             | Self::CentroidWithoutWeight { .. }
             | Self::HolesExceedExterior => None,

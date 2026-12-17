@@ -25,16 +25,16 @@
 //!
 //! # Const generic flags
 //!
-//! See [super] for `EARLY_COORD_CHECK`, `ALL_VALID` and `Z`.
+//! See [super] for `EARLY_COORD_CHECK`, `ALL_VALID`, and `Z`.
 //! With [EarlyCoordCheck::Off], what happens to NaN coordinates depends on where they are placed.
 //! [EarlyCoordCheck::Finite] only lets empty points (x and y NaN) through,
 //! so the first three cases below apply to it too.
-//! - only empty points -> a `POINT (NaN NaN)`, so the row is null
+//! - only empty points -> a `POINT (NaN NaN)`, so the row goes to `degenerate_hulls`
 //! - an empty point first, then real ones -> also a `POINT (NaN NaN)`,
-//!   so the row is silently null, even with `on_row_error=`[OnRowError::Raise];
+//!   so the row silently goes to `degenerate_hulls`, even with `on_row_error=`[OnRowError::Raise]
 //! - an empty point after a real one -> it is left out, giving the hull of the others
 //! - a vertex with just one NaN axis -> an error ("orientationIndex encountered NaN/Inf numbers").
-//!   So the error is returned, or with `on_row_error=`[OnRowError::Null] the row is null.
+//!   The error is returned, unless `on_row_error=`[OnRowError::Null] makes the row null.
 //!
 //! With [EarlyCoordCheck::FiniteAndEmpty], each of these rows fails the same way a GEOS error does,
 //! which makes this consistent.
@@ -49,23 +49,35 @@ use geopolars_views::{
 use geos::{CoordSeq, Geom, Geometry, GeometryTypes};
 
 use super::{axes, coords_pass_early_check, GeosGeometries, GeosRow, GeosRows};
+use crate::early_coord_check::is_geoarrow_empty_point;
+use crate::utils::extend_from_ranges;
 use crate::{
-    row_or_null, EarlyCoordCheck, GeoComputeResult, GeometryOrientation, NewHoles,
+    row_or_null, EarlyCoordCheck, GeoComputeError, GeoComputeResult, GeometryOrientation, NewHoles,
     NewRingOrientation, OnRowError,
 };
 
+const_enum!(
+    /// User arg that says what to do with a a hull that encloses nothing.
+    pub enum DegenerateHulls {
+        Null,
+        Empty,
+        Error,
+    }
+);
+
 // TODO: a geometry crossing the antimeridian is hulled the long way round.
 // We could add a flag that checks if the input crosses it (>180°),
-// and then reproject them back.
+// and if so, reproject the input before the hull and back after.
 
 /// Finds the convex hull of every linestring through GEOS.
-/// Implements the Python `convex_hull` for linestrings, which documents its behaviour.
+/// Implements the Python `convex_hull` for linestrings
 pub fn line_string_convex_hulls(
     array: &LineStringArray,
     on_row_error: OnRowError,
     new_ring_orientation: NewRingOrientation,
     new_holes: NewHoles,
     early_coord_check: EarlyCoordCheck,
+    degenerate_hulls: DegenerateHulls,
 ) -> GeoComputeResult<PolygonArray> {
     hulls(
         &array.rows,
@@ -74,18 +86,22 @@ pub fn line_string_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
+        degenerate_hulls,
         std::iter::once,
     )
 }
 
-/// Like [`line_string_convex_hulls`], with one hull around all the points.
+/// Finds the convex hull of every multipoint through GEOS.
+/// Implements the Python `convex_hull` for multipoints
 pub fn multi_point_convex_hulls(
     array: &MultiPointArray,
     on_row_error: OnRowError,
     new_ring_orientation: NewRingOrientation,
     new_holes: NewHoles,
     early_coord_check: EarlyCoordCheck,
+    degenerate_hulls: DegenerateHulls,
 ) -> GeoComputeResult<PolygonArray> {
+    let (x, y, _, _) = axes(&array.coords);
     hulls(
         &array.rows,
         &array.coords,
@@ -93,17 +109,41 @@ pub fn multi_point_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
-        std::iter::once,
+        degenerate_hulls,
+        // Splitting at empty points keeps a row does not affect rows that have any,
+        // so it is still hulled in place.
+        |points| multi_point_convex_hulls_non_empty_runs(x, y, points),
     )
 }
 
-/// Like [`line_string_convex_hulls`], with one hull of all the parts as a whole.
+fn multi_point_convex_hulls_non_empty_runs<'a>(
+    x: &'a [f64],
+    y: &'a [f64],
+    points: Range<usize>,
+) -> impl Iterator<Item = Range<usize>> + 'a {
+    let (mut start, end) = (points.start, points.end);
+    let is_empty = move |i: usize| is_geoarrow_empty_point(x[i], y[i]);
+    std::iter::from_fn(move || {
+        while start < end && is_empty(start) {
+            start += 1;
+        }
+        let run_start = start;
+        while start < end && !is_empty(start) {
+            start += 1;
+        }
+        (run_start < start).then_some(run_start..start)
+    })
+}
+
+/// Finds the convex hull of every multilinestring through GEOS.
+/// Implements the Python `convex_hull` for multilinestrings
 pub fn multi_line_string_convex_hulls(
     array: &MultiLineStringArray,
     on_row_error: OnRowError,
     new_ring_orientation: NewRingOrientation,
     new_holes: NewHoles,
     early_coord_check: EarlyCoordCheck,
+    degenerate_hulls: DegenerateHulls,
 ) -> GeoComputeResult<PolygonArray> {
     hulls(
         &array.rows,
@@ -112,18 +152,21 @@ pub fn multi_line_string_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
+        degenerate_hulls,
         // The lines of a row sit back to back.
         |parts| std::iter::once(array.lines.span(parts)),
     )
 }
 
-/// Like [`line_string_convex_hulls`], hulling only the exterior.
+/// Finds the convex hull of every polygon through GEOS.
+/// Implements the Python `convex_hull` for polygons
 pub fn polygon_convex_hulls(
     array: &PolygonArray,
     on_row_error: OnRowError,
     new_ring_orientation: NewRingOrientation,
     new_holes: NewHoles,
     early_coord_check: EarlyCoordCheck,
+    degenerate_hulls: DegenerateHulls,
 ) -> GeoComputeResult<PolygonArray> {
     hulls(
         &array.rows,
@@ -132,6 +175,7 @@ pub fn polygon_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
+        degenerate_hulls,
         |parts| {
             (!parts.is_empty())
                 .then(|| array.rings.range(parts.start))
@@ -140,14 +184,15 @@ pub fn polygon_convex_hulls(
     )
 }
 
-/// Like [`line_string_convex_hulls`],
-/// with one hull of the exteriors of all the parts as a whole.
+/// Finds the convex hull of every multipolygon through GEOS.
+/// Implements the Python `convex_hull` for multipolygons
 pub fn multi_polygon_convex_hulls(
     array: &MultiPolygonArray,
     on_row_error: OnRowError,
     new_ring_orientation: NewRingOrientation,
     new_holes: NewHoles,
     early_coord_check: EarlyCoordCheck,
+    degenerate_hulls: DegenerateHulls,
 ) -> GeoComputeResult<PolygonArray> {
     hulls(
         &array.rows,
@@ -156,6 +201,7 @@ pub fn multi_polygon_convex_hulls(
         new_ring_orientation,
         new_holes,
         early_coord_check,
+        degenerate_hulls,
         |parts| {
             parts
                 .map(|p| array.polygons.range(p))
@@ -168,6 +214,7 @@ pub fn multi_polygon_convex_hulls(
 /// Builds the convex hull of every row as a polygon.
 /// A row's hull encloses the ranges of `coords`
 /// that `coord_ranges` returns for the row's parts.
+#[allow(clippy::too_many_arguments)]
 fn hulls<I: Iterator<Item = Range<usize>>>(
     rows: &List,
     coords: &ValidCoords,
@@ -175,6 +222,7 @@ fn hulls<I: Iterator<Item = Range<usize>>>(
     new_ring_orientation: NewRingOrientation,
     new_holes: NewHoles,
     early_coord_check: EarlyCoordCheck,
+    degenerate_hulls: DegenerateHulls,
     coord_ranges: impl Fn(Range<usize>) -> I,
 ) -> GeoComputeResult<PolygonArray> {
     let has_z = coords.dim().has_z();
@@ -186,6 +234,7 @@ fn hulls<I: Iterator<Item = Range<usize>>>(
             rows,
             coords,
             on_row_error,
+            degenerate_hulls,
             coord_ranges,
         )
     )?;
@@ -202,6 +251,7 @@ fn hulls_with<
     rows: &List,
     coords: &ValidCoords,
     on_row_error: OnRowError,
+    degenerate_hulls: DegenerateHulls,
     coord_ranges: impl Fn(Range<usize>) -> I,
 ) -> GeoComputeResult<GeosGeometries> {
     let (in_x, in_y, in_z, _) = axes(coords);
@@ -226,19 +276,28 @@ fn hulls_with<
         Ok(Some(hull))
     };
 
+    let degenerate = || -> GeoComputeResult<_> {
+        Ok(match degenerate_hulls {
+            DegenerateHulls::Empty => GeosRow::Empty,
+            DegenerateHulls::Error if on_row_error == OnRowError::Raise => {
+                return Err(GeoComputeError::HullEnclosesNothing)
+            }
+            DegenerateHulls::Null | DegenerateHulls::Error => GeosRow::Null,
+        })
+    };
+
     let row_hull = |row_x: &[f64], row_y: &[f64], row_z: &[f64]| -> GeoComputeResult<_> {
         Ok(match row_x.len() {
             0 => GeosRow::Empty,
             // A single coordinate encloses nothing, and GEOS can't build a linestring of it.
-            // The Python `convex_hull` documents a null polygon for this case, so it is not a failure.
-            1 => GeosRow::Null,
+            1 => degenerate()?,
             _ => match row_or_null(hull(row_x, row_y, row_z).map(Some), on_row_error)? {
                 Some(Some(hull)) => GeosRow::Geometry {
                     geometry: hull,
                     maybe_wrong_orientation: false,
                 },
-                // Like a single coordinate, a hull that encloses nothing is null.
-                _ => GeosRow::Null,
+                Some(None) => degenerate()?,
+                None => GeosRow::Null,
             },
         })
     };
@@ -262,13 +321,11 @@ fn hulls_with<
                 row_x.clear();
                 row_y.clear();
                 row_z.clear();
-                for range in [first, second].into_iter().chain(ranges) {
-                    row_x.extend_from_slice(&in_x[range.clone()]);
-                    row_y.extend_from_slice(&in_y[range.clone()]);
-                    if Z {
-                        row_z.extend_from_slice(&in_z[range]);
-                    }
-                }
+                extend_from_ranges::<Z, false>(
+                    coords,
+                    [first, second].into_iter().chain(ranges),
+                    (&mut row_x, &mut row_y, &mut row_z, &mut Vec::new()),
+                );
                 row_hull(&row_x, &row_y, &row_z)?
             }
         });

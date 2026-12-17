@@ -35,6 +35,7 @@ if TYPE_CHECKING:
     )
     from geopolars.centroid import CentroidAnchor, CentroidWeighing
     from geopolars.close_rings import CloseRings
+    from geopolars.convex_hull import DegenerateHulls
     from geopolars.crs import Accuracy
     from geopolars.datatypes import GeoArrowType
     from geopolars.filter_coordinates import NonFiniteAction
@@ -335,6 +336,7 @@ class ExprGeoNameSpace:
         new_ring_orientation: NewRingOrientation = "keep",
         new_holes: NewHoles = "opposite",
         early_coord_check: EarlyCoordCheck = "finite_and_empty",
+        degenerate_hulls: DegenerateHulls = "null",
     ) -> pl.Expr:
         from geopolars.convex_hull import convex_hull
 
@@ -344,6 +346,7 @@ class ExprGeoNameSpace:
             new_ring_orientation=new_ring_orientation,
             new_holes=new_holes,
             early_coord_check=early_coord_check,
+            degenerate_hulls=degenerate_hulls,
         )
 
     def buffer(

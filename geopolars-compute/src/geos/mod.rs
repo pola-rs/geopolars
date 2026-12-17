@@ -57,7 +57,7 @@ pub use buffer::{
 };
 pub use convex_hull::{
     line_string_convex_hulls, multi_line_string_convex_hulls, multi_point_convex_hulls,
-    multi_polygon_convex_hulls, polygon_convex_hulls,
+    multi_polygon_convex_hulls, polygon_convex_hulls, DegenerateHulls,
 };
 pub use interpolate::{interpolate_line_strings, interpolate_multi_line_strings, InterpolateMode};
 pub use is_simple::{
