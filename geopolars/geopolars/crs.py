@@ -32,7 +32,7 @@ def crs(
 
     - PROJJSON: a short label, such as its authority id or its name.
     - opaque SRID: ``SRID:<code>``.
-    - text: the CRS exactly as written.
+    - text: verbatim
 
     ``format="full"`` returns the CRS as it is stored in the metadata.
     A text CRS therefore looks the same in both formats.

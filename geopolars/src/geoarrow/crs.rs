@@ -174,7 +174,7 @@ impl ExtensionMetadata {
     }
 }
 
-/// The CRS a column declares, as it is written.
+/// The CRS a column declares, verbatim
 /// Two equivalent CRSs written differently, such as `EPSG:4326` and its PROJJSON, are therefore not equal.
 /// See [`ExtensionMetadata::declared_crs`].
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -188,7 +188,7 @@ pub enum DeclaredCrs<'a> {
 }
 
 impl<'a> DeclaredCrs<'a> {
-    /// The CRS as text, as it is written in the metadata.
+    /// The CRS as text from metadata.
     pub fn into_written(self) -> Cow<'a, str> {
         match self {
             Self::Text(crs) => Cow::Borrowed(crs),

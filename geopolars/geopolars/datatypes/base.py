@@ -74,7 +74,7 @@ class GeoArrowType(pl.datatypes.BaseExtension):
         return _rust.declares_crs(self.ext_metadata())
 
     def _declared_crs(self) -> str | None:
-        """The CRS as it is written in the metadata, including an opaque SRID."""
+        """The CRS verbatim as in metadata. includes an opaque SRID."""
         return _rust.declared_crs(self.ext_metadata())
 
     def _with_crs(self, crs: str) -> GeoArrowType:

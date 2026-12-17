@@ -167,7 +167,7 @@ pub(crate) struct DistanceKwargs {
     // It should be `false` by default, so that different CRSs raise an error at plan time.
 }
 
-/// Checks that two point columns declare the same CRS (or that neither does),
+/// Checks that two point columns declare the same CRS (or that neither have a CRS),
 /// and returns the metadata of the first. Type operation only.
 ///
 /// Distances between points in different CRSs would have to pick one of them,
@@ -192,8 +192,7 @@ fn shared_crs(fields: &[Field]) -> PolarsResult<Arc<ExtensionMetadata>> {
     Ok(Arc::clone(a))
 }
 
-/// Returns the CRS both point columns declare, to measure the distance along its ellipsoid.
-/// The CRS comes in a form PROJ accepts. Type operation only.
+/// Returns the CRS (PROJ compatible) both point columns declare, to measure the distance along its ellipsoid.
 fn geodesic_crs(fields: &[Field]) -> PolarsResult<String> {
     let metadata = shared_crs(fields)?;
     polars_ensure!(
