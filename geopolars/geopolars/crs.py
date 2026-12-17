@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Literal
 import polars as pl
 from polars.plugins import register_plugin_function
 
+from geopolars import geopolars as _rust
 from geopolars._dispatch import on_geometry
 from geopolars._docs import doc
 from geopolars._utils import LIB, validate_one_of
@@ -18,6 +19,37 @@ if TYPE_CHECKING:
     from geopolars.datatypes.encoded import EncodedGeometry
 
 Accuracy = Literal["best", "any"]
+
+
+def crs(
+    geometry: IntoExprColumn,
+    *,
+    format: Literal["short", "full"] = "short",
+) -> pl.Expr:
+    """The column's CRS in text form, or null if it has none.
+
+    With ``format="short"`` (the default), a PROJJSON CRS is returned as a short
+    label (such as its authority id or name). With ``format="full"``, the full
+    CRS string is returned as stored in the metadata. For non-PROJJSON CRSs, both
+    formats return the same text string.
+
+    .. code-block:: python
+
+        df.select(geo.crs("parcel"))
+    """
+    if format not in ("short", "full"):
+        msg = f"expected format to be 'short' or 'full', got {format!r}"
+        raise ValueError(msg)
+
+    def build(column: pl.Expr, geometry: GeoArrowType) -> pl.Expr:
+        value = (
+            _rust.crs_label(geometry.ext_metadata())
+            if format == "short"
+            else geometry._crs()
+        )
+        return pl.lit(value, dtype=pl.String)
+
+    return on_geometry(geometry, build)
 
 
 @doc()
