@@ -110,7 +110,7 @@ specifically say what the z represents by relabeling the column with
 Many more exist of course. Check your data source and [epsg.io](https://epsg.io/)!
 
 [^lat-first]: These CRSs put latitude first. That is not a problem, see
-    [axis order](concepts/crs.md#axis-order). GeoParquet does the same thing.
+[axis order](concepts/crs.md#axis-order). GeoParquet does the same thing.
 
 ### Bounding boxes
 

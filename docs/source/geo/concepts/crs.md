@@ -70,9 +70,10 @@ GeoPolars can't read the GeoTIFFs PROJ now publishes yet.
 ### Reprojecting heights
 
 `to_crs` reprojects `z` together with `x` and `y` when both CRSs [say what `z` means](#heights). The
-heights then move from one vertical datum to the other. For example, going from heights above NAP (`"EPSG:7415"`)
-to heights above the ellipsoid (`"EPSG:4979"`) needs the Dutch geoid model. When this cannot be done accurately,
-for example due to a [missing grid](#missing-grids), `to_crs` fails rather than giving you a wrong height.
+heights then move from one vertical datum to the other. For example, going from heights above NAP
+(`"EPSG:7415"`) to heights above the ellipsoid (`"EPSG:4979"`) needs the Dutch geoid model. When
+this cannot be done accurately, for example due to a [missing grid](#missing-grids), `to_crs` fails
+rather than giving you a wrong height.
 
 ## Geographic and projected
 
@@ -105,8 +106,8 @@ Amsterdam and Utrecht are 34 kilometres apart, or 0.35 degrees planar.
 
 So why would you use a planar method in a projected CRS at all? Why not just always use the geodesic
 method? You guessed it, the answer is speed. The geodesic method is significantly more expensive!
-That is why operations like `area`, `length`, and `distance` allow
-you to choose which distance metric to use.
+That is why operations like `area`, `length`, and `distance` allow you to choose which distance
+metric to use.
 
 Doing the same for these two cities that are very far north shows that this ratio changes. TODO:
 Give an example comparing the distance in degrees and km somewhere very far up north.
@@ -116,10 +117,10 @@ area-conserving though- that's a separate property!
 
 ### Axis order
 
-Conventionally, CRSes list longitude before latitude. Some do it the other way around,
-such as the ubiquitous `"EPSG:4326"`.
-The order of a CRS _does not matter_ for geopolars. Following [GeoArrow](https://geoarrow.org/extension-types.html),
-`x` is always the longitude (or easting), and `y` the latitude (or northing). You never have to swap your coordinates to match a CRS.
+Conventionally, CRSes list longitude before latitude. Some do it the other way around, such as the
+ubiquitous `"EPSG:4326"`. The order of a CRS _does not matter_ for geopolars. Following
+[GeoArrow](https://geoarrow.org/extension-types.html), `x` is always the longitude (or easting), and
+`y` the latitude (or northing). You never have to swap your coordinates to match a CRS.
 
 ## Combining columns
 
@@ -158,9 +159,9 @@ written in two ways:
 - with longitudes in range, such as a line from 178° to -178°. Many tools read this as a line that
   goes the long way round the globe.
 
-`wrap_longitude` brings longitudes that went past the edge back into range. Each vertex moves on
-its own, so a geometry that crosses the edge gets torn apart. With `skip_crossing=True`, such a
-geometry is left as it is, and only geometries that lie entirely past the edge are moved:
+`wrap_longitude` brings longitudes that went past the edge back into range. Each vertex moves on its
+own, so a geometry that crosses the edge gets torn apart. With `skip_crossing=True`, such a geometry
+is left as it is, and only geometries that lie entirely past the edge are moved:
 
 {{code_block('geo/concepts/crs','antimeridian',['geo.wrap_longitude'])}}
 
@@ -209,8 +210,8 @@ is.
 
 Data that has a vertical component, but uses a A plain 2D CRS like `"EPSG:4326"` is treated as being
 unknown. Instead of assuming anything, GeoPolars returns an error when an operation needs to know
-what `z` means. If you know what your heights
-are, declare a CRS that says so with `set_crs` (with `force=True` if needed).
+what `z` means. If you know what your heights are, declare a CRS that says so with `set_crs` (with
+`force=True` if needed).
 
 {{code_block('geo/concepts/crs','heights',['geo.set_crs','geo.distance'])}}
 
