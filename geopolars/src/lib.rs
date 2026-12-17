@@ -56,7 +56,8 @@ fn declared_crs(metadata: Option<&str>) -> PyResult<Option<String>> {
         .map_err(|e| PyValueError::new_err(e.to_string()))
 }
 
-/// See `ensure_same_crs`. Glue for comparing two [geoarrow::crs::DeclaredCrs].
+/// Whether two metadata strings declare the same [geoarrow::crs::DeclaredCrs].
+/// See `ensure_same_crs`.
 #[pyfunction]
 #[pyo3(signature = (a, b))]
 fn same_crs(a: Option<&str>, b: Option<&str>) -> PyResult<bool> {

@@ -115,6 +115,6 @@ def test_an_opaque_srid_cannot_be_reprojected() -> None:
 
     with pytest.raises(pl.exceptions.ComputeError, match="opaque SRID"):
         df.select(geo.to_crs("geom", "EPSG:3857"))
-    # Even to a CRS written like it.
+    # Reprojecting raises even to a CRS written the same as the SRID.
     with pytest.raises(pl.exceptions.ComputeError, match="opaque SRID"):
         df.select(geo.shortest_line_between("geom", "other", in_crs="4326"))

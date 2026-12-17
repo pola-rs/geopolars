@@ -56,8 +56,8 @@ impl ExtensionMetadata {
         (!self.map.is_empty()).then(|| serde_json::to_string(&self.map).unwrap())
     }
 
-    /// The CRS as written, to compare or show. `None` without one.
-    /// An opaque SRID is fine here; only malformed metadata errors.
+    /// The CRS as written, to compare or show.
+    /// It returns an opaque SRID too, and only errors on malformed metadata.
     pub fn declared_crs(&self) -> PolarsResult<Option<DeclaredCrs<'_>>> {
         let crs_type = match self.map.get("crs_type") {
             None | Some(Value::Null) => None,
@@ -81,7 +81,8 @@ impl ExtensionMetadata {
         }))
     }
 
-    /// The CRS in a form PROJ accepts: the only way to hand a CRS to PROJ.
+    /// Returns the CRS in a form PROJ accepts.
+    /// This is the only way to hand a CRS to PROJ.
     ///
     /// Errors if there is no CRS, or if it is an opaque SRID.
     pub fn proj_crs(&self) -> PolarsResult<Cow<'_, str>> {
@@ -89,22 +90,19 @@ impl ExtensionMetadata {
             None => polars_bail!(
                 ComputeError: "the column does not declare a CRS, so it cannot be reprojected"
             ),
-            // Only the producer knows what an SRID refers to.
             Some(DeclaredCrs::OpaqueSrid(srid)) => polars_bail!(
                 ComputeError: "the column's CRS is the opaque SRID {srid}, which PROJ cannot read"
             ),
-            // PROJJSON, WKT, `AUTH:CODE`, or a string of unstated kind: PROJ gets to try.
             Some(crs) => Ok(crs.into_written()),
         }
     }
 
-    /// A short name for the CRS, to display: see [`DeclaredCrs`]'s `Display`.
-    /// `None` if the metadata declares no CRS.
+    /// A short name for the CRS, to display (see [`DeclaredCrs`]'s `Display`).
     /// Malformed metadata still gets a label, so a dtype can always be shown.
     pub fn crs_label(&self) -> Option<String> {
-        // TODO: add a little marker so that a string CRS can be differentiated from a PROJJSON one.
-        // For PROJJSON, also make it so that in the debug view it also shows the rest of the json key,
-        // not just the name/id
+        // TODO: add a little marker, so that a string CRS can be told apart from a PROJJSON one.
+        // The debug view of a PROJJSON CRS should also show the rest of its JSON,
+        // not just its name or id.
         match self.declared_crs() {
             Ok(crs) => crs.map(|crs| crs.to_string()),
             Err(_) => self.map.get("crs").map(Value::to_string),
@@ -176,14 +174,16 @@ impl ExtensionMetadata {
     }
 }
 
-/// The CRS a column declares, which means it does not consider equivalent crses etc.
+/// The CRS a column declares, as it is written.
+/// Two equivalent CRSs written differently, such as `EPSG:4326` and its PROJJSON, are therefore not equal.
 /// See [`ExtensionMetadata::declared_crs`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum DeclaredCrs<'a> {
     /// `AUTH:CODE`, WKT, or another string for PROJ to try.
     Text(&'a str),
     Projjson(&'a Map<String, Value>),
-    /// A code only the producer can resolve, as text: `4326` and `"4326"` are the same SRID.
+    /// A code only the producer can resolve.
+    /// It is kept as text, so `4326` and `"4326"` are the same SRID.
     OpaqueSrid(Cow<'a, str>),
 }
 
@@ -198,7 +198,8 @@ impl<'a> DeclaredCrs<'a> {
     }
 }
 
-/// A short name to show: a PROJJSON CRS by its id or name, an opaque SRID as `SRID:<code>`.
+/// Shows the CRS by a short name.
+/// A PROJJSON CRS goes by its id or name, and an opaque SRID by `SRID:<code>`.
 impl fmt::Display for DeclaredCrs<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {

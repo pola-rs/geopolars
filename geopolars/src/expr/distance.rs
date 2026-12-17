@@ -109,7 +109,7 @@ pub(crate) fn with_z_scaled(geometries: &Series, z_scale: f64) -> PolarsResult<S
     })
 }
 
-/// Populates or gets the metric for `crs` from the cache.
+/// Gets the metric for `crs` from the cache, building it first if it is missing.
 ///
 /// `crs` is anything PROJ accepts, as [`ExtensionMetadata::proj_crs`](crate::geoarrow::crs::ExtensionMetadata::proj_crs) gives it.
 pub fn geodesic_metric(crs: &str) -> PolarsResult<Rc<GeodesicMetric>> {
@@ -163,12 +163,12 @@ pub(crate) struct DistanceKwargs {
     pub(crate) bounds: Option<Bounds>,
     #[serde(with = "OnOutOfBoundsDef")]
     pub(crate) on_out_of_bounds: OnOutOfBounds,
-    // TODO: flag which allows automatically re-projecting points if they are in a different CRS.
-    // Should be false by default (which raises plan-time error)
+    // TODO: add a flag to reproject the points automatically when they are in different CRSs.
+    // It should be `false` by default, so that different CRSs raise an error at plan time.
 }
 
-/// The metadata of the first of two point columns, once both declare the same CRS
-/// (or neither does). Type operation only.
+/// Checks that two point columns declare the same CRS (or that neither does),
+/// and returns the metadata of the first. Type operation only.
 ///
 /// Distances between points in different CRSs would have to pick one of them,
 /// so they are refused rather than silently reprojected.
@@ -192,7 +192,8 @@ fn shared_crs(fields: &[Field]) -> PolarsResult<Arc<ExtensionMetadata>> {
     Ok(Arc::clone(a))
 }
 
-/// The CRS to measure along the ellipsoid of, in a form PROJ accepts. Type operation only.
+/// Returns the CRS both point columns declare, to measure the distance along its ellipsoid.
+/// The CRS comes in a form PROJ accepts. Type operation only.
 fn geodesic_crs(fields: &[Field]) -> PolarsResult<String> {
     let metadata = shared_crs(fields)?;
     polars_ensure!(

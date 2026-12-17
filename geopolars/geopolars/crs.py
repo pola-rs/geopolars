@@ -28,13 +28,13 @@ def crs(
 ) -> pl.Expr:
     """The column's CRS in text form, or null if it has none.
 
-    ``format="short"`` gives something human friendly:
-        - PROJJSON: a short label (such as its authority id or name)
-        - opaque SRID ``SRID:<code>``.
-        - text: as normal
+    ``format="short"`` gives a label that is easier to read:
+        - PROJJSON: a short label, such as its authority id or its name.
+        - opaque SRID: ``SRID:<code>``.
+        - text: the CRS exactly as written.
 
-    With ``format="full"``, the full CRS string is returned as stored in the metadata.
-    For other CRSs, both formats return the same text string.
+    ``format="full"`` returns the CRS as it is stored in the metadata.
+    A text CRS therefore looks the same in both formats.
 
     .. code-block:: python
 
