@@ -40,7 +40,7 @@ def polygons_from_rings_in_single_column(
     {null_inside_row}
 
     A polygon is null unless every linestring in it is a ring (see :func:`~geopolars.is_ring`),
-    or it is the empty polygon (empty exterior, `n>=0` empty holes, see the guide).
+    or it is the empty polygon (empty exterior, `n>=0` empty holes, see `Empty geometries <https://docs.pola.rs/user-guide/geo/concepts/nulls-nan-and-empty/#empty-geometries>`__ in the user guide).
 
     See :ref:`close <arg-close>` on the Common arguments page for closing open rings first.
     A ring that is still too short after closing still makes its polygon null.

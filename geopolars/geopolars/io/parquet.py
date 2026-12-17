@@ -24,7 +24,7 @@ def with_covering(frame: FrameT) -> FrameT:
     or `bbox` for a column named `geometry` or `geography`.
     Polars writes a box column under that name as the GeoParquet covering of its geometry.
     This needs GeoParquet writing to be switched on,
-    as described under "GeoParquet" in `docs/source/geo/io.md`.
+    as described under `GeoParquet <https://docs.pola.rs/user-guide/geo/io/#geoparquet>`__ in the user guide.
 
     A covering whose name is already taken raises a `DuplicateError`,
     as does a frame with both a `geometry` and a `geography` geometry column.
