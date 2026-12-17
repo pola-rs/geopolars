@@ -87,6 +87,31 @@ with `set_crs(..., force=True)`:
 --8<-- "python/geo/io.py:crs"
 ```
 
+#### Heights
+
+A 3D or compound CRS [says what `z` means](concepts/crs.md#heights). GeoParquet stores it like any
+other CRS, so the vertical datum survives writing and reading the file.
+
+A file with `z` but no `crs` key is a different story. Its default CRS, `"OGC:CRS84"`, is 2D.
+GeoPolars therefore does not know what its heights mean, and refuses to measure with them. You can
+specifically say what the z represents by relabeling the column with
+`set_crs(..., "OGC:CRS84h", force=True)`.
+
+- Height above ellipsoid in metres (GPS): `"OGC:CRS84h"`, `"EPSG:4979"`[^lat-first]
+- Height above the EGM2008 geoid in metres: `"EPSG:9518"`[^lat-first] or `"OGC:CRS84+EPSG:3855"`
+- Height above the EGM96 geoid in metres: `"EPSG:9707"`[^lat-first] or `"OGC:CRS84+EPSG:5773"`
+- Height above mean sea level in metres: `"EPSG:9705"`[^lat-first] or `"OGC:CRS84+EPSG:5714"`
+- Height above sea level in feet: `"OGC:CRS84+EPSG:8050"`
+- Height above sea level in US survey feet: `OGC:CRS84+EPSG:8052`
+- Depth below sea level (MSL), metres `OGC:CRS84+EPSG:5715` (5861 for LAT or 5866 for MLLW)
+- Depth below sea level (MSL), feet `OGC:CRS84+EPSG:8051`
+- Depth below sea level (MSL), US survey feet `OGC:CRS84+EPSG:8053`
+
+Many more exist of course. Check your data source and [epsg.io](https://epsg.io/)!
+
+[^lat-first]: These CRSs put latitude first. That is not a problem, see
+[axis order](concepts/crs.md#axis-order). GeoParquet does the same thing.
+
 ### Bounding boxes
 
 A GeoParquet file can store two kinds of bounding boxes, which readers can use to skip parts of the
