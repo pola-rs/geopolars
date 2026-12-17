@@ -154,11 +154,11 @@ fn copy_ranges_with<const Z: bool, const M: bool>(
     ValidCoords::from_axes((x, y, Z.then_some(z), M.then_some(m)))
 }
 
-/// Appends the coordinates at `ranges` onto the buffers `(x, y, z, m)`, in order,
-/// appending z only if `Z=true`, and m only if `M=true`.
-/// `coords` must have every axis that is appended.
-///
+/// Appends the coordinates at `ranges` onto the buffers `(x, y, z, m)`, in order.
+/// It only appends z if `Z=true`, and m if `M=true`.
 /// Unlike [copy_ranges], the caller owns the buffers, so it can reuse them.
+///
+/// `coords` must have every axis that is appended.
 #[inline(always)]
 pub(crate) fn extend_from_ranges<const Z: bool, const M: bool>(
     coords: &ValidCoords,

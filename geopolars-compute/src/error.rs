@@ -47,7 +47,6 @@ pub enum GeoComputeError {
         z: Option<f64>,
         m: Option<f64>,
     },
-    /// A NaN or infinite distance.
     NotFiniteDistance { distance: f64 },
     /// A negative distance for a buffer of one side, whose side is not given by the sign.
     NegativeOneSidedDistance { distance: f64 },

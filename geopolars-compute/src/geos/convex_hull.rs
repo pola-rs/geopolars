@@ -8,9 +8,7 @@
 //!
 //! An empty row, or a row of one coordinate, never goes to GEOS,
 //! as its hull is known in advance.
-//! A row of one coordinate, like a hull GEOS collapses to a point or line,
-//! encloses nothing, so `degenerate_hulls` decides its result.
-//! Empty parts are skipped, as they add nothing to a hull.
+//! Empty parts are skipped, as the Python `convex_hull` documents.
 //! That includes the empty points of a multipoint,
 //! so the cases below are only about the coordinates of a line or ring.
 //!
@@ -30,16 +28,16 @@
 //!
 //! # Const generic flags
 //!
-//! See [super] for `EARLY_COORD_CHECK`, `ALL_VALID` and `Z`.
+//! See [super] for `EARLY_COORD_CHECK`, `ALL_VALID`, and `Z`.
 //! With [EarlyCoordCheck::Off], what happens to NaN coordinates depends on where they are placed.
 //! [EarlyCoordCheck::Finite] only lets empty points (x and y NaN) through,
 //! so the first three cases below apply to it too.
 //! - only empty points -> a `POINT (NaN NaN)`, so the row goes to `degenerate_hulls`
 //! - an empty point first, then real ones -> also a `POINT (NaN NaN)`,
-//!   so the row silently goes to `degenerate_hulls`, even with `on_row_error=`[OnRowError::Raise];
+//!   so the row silently goes to `degenerate_hulls`, even with `on_row_error=`[OnRowError::Raise]
 //! - an empty point after a real one -> it is left out, giving the hull of the others
 //! - a vertex with just one NaN axis -> an error ("orientationIndex encountered NaN/Inf numbers").
-//!   So the error is returned, or with `on_row_error=`[OnRowError::Null] the row is null.
+//!   The error is returned, unless `on_row_error=`[OnRowError::Null] makes the row null.
 //!
 //! With [EarlyCoordCheck::FiniteAndEmpty], each of these rows fails the same way a GEOS error does,
 //! which makes this consistent.
@@ -62,8 +60,7 @@ use crate::{
 };
 
 const_enum!(
-    /// What a hull that encloses nothing gives:
-    /// that of a single coordinate, or of coordinates all on one point or one line.
+    /// What a hull that encloses nothing gives.
     /// Implements `degenerate_hulls` of the Python `convex_hull`.
     pub enum DegenerateHulls {
         Null,
@@ -74,7 +71,7 @@ const_enum!(
 
 // TODO: a geometry crossing the antimeridian is hulled the long way round.
 // We could add a flag that checks if the input crosses it (>180°),
-// and then reproject them back.
+// and if so, reproject the input before the hull and back after.
 
 /// Finds the convex hull of every linestring through GEOS.
 /// Implements the Python `convex_hull` for linestrings, which documents its behaviour.
@@ -98,8 +95,8 @@ pub fn line_string_convex_hulls(
     )
 }
 
-/// Like [`line_string_convex_hulls`], with one hull around all the points.
-/// Empty points are parts, so they are skipped.
+/// Finds the convex hull of every multipoint through GEOS.
+/// Implements the Python `convex_hull` for multipoints, which documents its behaviour.
 pub fn multi_point_convex_hulls(
     array: &MultiPointArray,
     on_row_error: OnRowError,
@@ -117,13 +114,13 @@ pub fn multi_point_convex_hulls(
         new_holes,
         early_coord_check,
         degenerate_hulls,
-        |points| non_empty_runs(x, y, points),
+        // Splitting at empty points keeps a row does not affect rows that have any,
+        // so it is still hulled in place.
+        |points| multi_point_convex_hulls_non_empty_runs(x, y, points),
     )
 }
 
-/// The runs of `points` that hold no empty point.
-/// A row without empty points is one run, so it is still hulled in place.
-fn non_empty_runs<'a>(
+fn multi_point_convex_hulls_non_empty_runs<'a>(
     x: &'a [f64],
     y: &'a [f64],
     points: Range<usize>,
@@ -142,7 +139,8 @@ fn non_empty_runs<'a>(
     })
 }
 
-/// Like [`line_string_convex_hulls`], with one hull of all the parts as a whole.
+/// Finds the convex hull of every multilinestring through GEOS.
+/// Implements the Python `convex_hull` for multilinestrings, which documents its behaviour.
 pub fn multi_line_string_convex_hulls(
     array: &MultiLineStringArray,
     on_row_error: OnRowError,
@@ -164,7 +162,8 @@ pub fn multi_line_string_convex_hulls(
     )
 }
 
-/// Like [`line_string_convex_hulls`], hulling only the exterior.
+/// Finds the convex hull of every polygon through GEOS.
+/// Implements the Python `convex_hull` for polygons, which documents its behaviour.
 pub fn polygon_convex_hulls(
     array: &PolygonArray,
     on_row_error: OnRowError,
@@ -189,8 +188,8 @@ pub fn polygon_convex_hulls(
     )
 }
 
-/// Like [`line_string_convex_hulls`],
-/// with one hull of the exteriors of all the parts as a whole.
+/// Finds the convex hull of every multipolygon through GEOS.
+/// Implements the Python `convex_hull` for multipolygons, which documents its behaviour.
 pub fn multi_polygon_convex_hulls(
     array: &MultiPolygonArray,
     on_row_error: OnRowError,
@@ -296,8 +295,6 @@ fn hulls_with<
             0 => GeosRow::Empty,
             // A single coordinate encloses nothing, and GEOS can't build a linestring of it.
             1 => degenerate()?,
-            // Some: hull that encloses nothing
-            // None: nulled by on_row_error
             _ => match row_or_null(hull(row_x, row_y, row_z).map(Some), on_row_error)? {
                 Some(Some(hull)) => GeosRow::Geometry {
                     geometry: hull,

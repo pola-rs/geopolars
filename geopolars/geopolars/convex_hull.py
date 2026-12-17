@@ -53,13 +53,11 @@ def convex_hull(
     early_coord_check: EarlyCoordCheck = "finite_and_empty",
     degenerate_hulls: DegenerateHulls = "null",
 ) -> pl.Expr:
-    """The smallest convex polygon that contains every vertex of a linestring or polygon,
-    with its CRS.
-    A multipoint, multilinestring or multipolygon gives a single polygon:
-    the hull of the geometry as a whole, not one per part.
-    Only the exterior of a polygon counts, so its holes are ignored.
-    Empty parts, such as the empty points of a multipoint, are skipped.
-    An XY or XYM geometry gives a `PolygonXY`, an XYZ or XYZM one a `PolygonXYZ`:
+    """Computes the smallest convex polygon that contains every coordinate of the input geometry.
+
+    The output is always a single polygon, so multi* inputs get a hull spanning all the parts combined.
+    The output will not have holes.
+    Empty parts (such as the empty points of a multipoint) are skipped.
 
     =======================  ============
     in                       out
@@ -87,8 +85,7 @@ def convex_hull(
     - `degenerate_hulls="empty"` gives an empty polygon.
     - `degenerate_hulls="error"` raises, or with `on_row_error="null"` gives a null polygon.
 
-    CRS is ignored:
-    for longitude/latitude the hull's edges are straight in degrees, not along the globe.
+    This polygon keeps the CRS of the input.
     A geometry crossing the antimeridian is hulled the long way round.
 
     {geos_errors}
@@ -96,7 +93,7 @@ def convex_hull(
 
     {geos_non_finite}
     Depending on where such a vertex sits, it is left out of the hull,
-    the polygon is null, or GEOS raises.
+    the row goes to `degenerate_hulls`, or GEOS raises.
     {early_coord_check}
     A geometry with a single coordinate skips this check,
     and goes to `degenerate_hulls` even if that coordinate is not finite.
