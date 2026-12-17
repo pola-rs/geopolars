@@ -67,14 +67,6 @@ You can manually do some of this by putting the grid in a directory on `PROJ_DAT
 its older format under its old name, such as `rdtrans2018.gsb` for `nl_nsgi_rdtrans2018.tif`, as
 GeoPolars can't read the GeoTIFFs PROJ now publishes yet.
 
-### Reprojecting heights
-
-`to_crs` reprojects `z` together with `x` and `y` when both CRSs [say what `z` means](#heights). The
-heights then move from one vertical datum to the other. For example, going from heights above NAP
-(`"EPSG:7415"`) to heights above the ellipsoid (`"EPSG:4979"`) needs the Dutch geoid model. When
-this cannot be done accurately, for example due to a [missing grid](#missing-grids), `to_crs` fails
-rather than giving you a wrong height.
-
 ## Geographic and projected
 
 A CRS is either _geographic_ or _projected_.
@@ -236,3 +228,12 @@ Planar measurement with `z` also fails when `x` and `y` are longitude and latitu
 be added to degrees. Use `distance_method="geodesic"` instead, or pass `include_z=False`.
 
 Without a CRS, GeoPolars assumes that `z` is in the same unit as `x` and `y`.
+
+### Reprojecting heights
+
+`to_crs` can reproject `z` to another vertical datum. This requires both CRSes to be height-aware.
+When either one is _not_ height aware (2D CRS), it does not know what units and datum your data uses, so `to_crs` fails.
+You can either explicitly declare what your heights are, or keep z unchanged.
+
+- `allow_projection_with_unscaled_z=True` when the target CRS has no `z`.
+- `assume_z_in_target_crs=True` when only the target CRS has `z`, and your heights already match it.
