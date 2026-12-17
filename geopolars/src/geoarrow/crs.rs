@@ -118,7 +118,7 @@ impl ExtensionMetadata {
 
     /// Whether the CRS is an SRID, which only its producer can read.
     pub fn is_opaque_srid(&self) -> bool {
-        self.map.get("crs_type").and_then(Value::as_str) == Some("srid")
+        matches!(self.declared_crs(), Ok(Some(DeclaredCrs::OpaqueSrid(_))))
     }
 
     /// Consuming setter for CRS.
