@@ -4,6 +4,7 @@
 use crate::common_arguments::{
     EarlyCoordCheckDef, NewHolesDef, NewRingOrientationDef, OnRowErrorDef,
 };
+use geopolars_compute::geos::DegenerateHulls;
 use geopolars_compute::{EarlyCoordCheck, NewHoles, NewRingOrientation, OnRowError};
 use geopolars_core::{convex_hulls, NestedKind};
 use geopolars_views::{GeoDimension, Kind};
@@ -35,6 +36,14 @@ fn kernel_output_type_convex_hull(
     Ok(Field::new(input_fields[0].name().clone(), hull.dtype()))
 }
 
+#[derive(Deserialize)]
+#[serde(remote = "DegenerateHulls", rename_all = "snake_case")]
+enum DegenerateHullsDef {
+    Null,
+    Empty,
+    Error,
+}
+
 /// The keyword arguments of the Python `convex_hull`.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,6 +56,8 @@ pub struct ConvexHullKwargs {
     new_holes: NewHoles,
     #[serde(with = "EarlyCoordCheckDef")]
     early_coord_check: EarlyCoordCheck,
+    #[serde(with = "DegenerateHullsDef")]
+    degenerate_hulls: DegenerateHulls,
 }
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_convex_hull)]
@@ -60,6 +71,7 @@ fn convex_hull(inputs: &[Series], kwargs: ConvexHullKwargs) -> PolarsResult<Seri
             kwargs.new_ring_orientation,
             kwargs.new_holes,
             kwargs.early_coord_check,
+            kwargs.degenerate_hulls,
         )
     })
 }

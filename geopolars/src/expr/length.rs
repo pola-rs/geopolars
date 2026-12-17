@@ -8,7 +8,7 @@ use polars::prelude::*;
 use pyo3_polars::derive::polars_expr;
 use serde::Deserialize;
 
-use super::distance::{geodesic_metric_of, DistanceMethod};
+use super::distance::{geodesic_metric_of, included_z_scale, with_z_scaled, DistanceMethod};
 use crate::common_arguments::{OnOutOfBoundsDef, OnRowErrorDef};
 use crate::geoarrow::{describe, per_chunk};
 
@@ -39,6 +39,7 @@ fn kernel_output_type_length(input_fields: &[Field], kwargs: LengthKwargs) -> Po
         // So a CRS PROJ cannot measure in fails while the plan is built.
         geodesic_metric_of(&input_fields[0])?;
     }
+    included_z_scale(&input_fields[..1], kwargs.distance_method, kwargs.include_z)?;
     length_dtype(&input_fields[0])
 }
 
@@ -65,11 +66,14 @@ fn measure(
 
 #[polars_expr(output_type_func_with_kwargs=kernel_output_type_length)]
 fn length(inputs: &[Series], kwargs: LengthKwargs) -> PolarsResult<Series> {
+    let field = inputs[0].field().into_owned();
+    let z_scale = included_z_scale(&[field], kwargs.distance_method, kwargs.include_z)?;
+    let geometries = with_z_scaled(&inputs[0], z_scale)?;
     match kwargs.distance_method {
-        DistanceMethod::Planar => measure(&Planar, &inputs[0], &kwargs),
+        DistanceMethod::Planar => measure(&Planar, &geometries, &kwargs),
         DistanceMethod::Geodesic => {
             let metric = geodesic_metric_of(&inputs[0].field())?;
-            measure(&*metric, &inputs[0], &kwargs)
+            measure(&*metric, &geometries, &kwargs)
         }
     }
 }

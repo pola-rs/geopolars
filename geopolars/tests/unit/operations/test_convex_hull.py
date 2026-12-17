@@ -176,6 +176,40 @@ def test_one_or_two_points_give_a_null_hull() -> None:
     assert hulls == [None, None, [_HULL]]
 
 
+def _degenerate_hulls(**kwargs: str) -> list:
+    straight = _line((0, 0), (1, 0), (2, 0))
+    single = _line((1, 1))
+    bent = _line((0, 0), (4, 0), (4, 4), (0, 4))
+    df = _lines(straight, single, bent)
+    return (
+        df.select(geo.convex_hull("polygon", **kwargs))
+        .to_series()
+        .ext.storage()
+        .to_list()
+    )
+
+
+def test_degenerate_hulls_empty_gives_an_empty_polygon() -> None:
+    assert _degenerate_hulls(degenerate_hulls="empty") == [[], [], [_HULL]]
+
+
+@pytest.mark.parametrize("on_row_error", ["raise", "null"])
+def test_degenerate_hulls_error_hands_the_row_to_on_row_error(
+    on_row_error: str,
+) -> None:
+    if on_row_error == "raise":
+        with pytest.raises(ComputeError, match="the convex hull encloses nothing"):
+            _degenerate_hulls(degenerate_hulls="error")
+    else:
+        hulls = _degenerate_hulls(degenerate_hulls="error", on_row_error="null")
+        assert hulls == [None, None, [_HULL]]
+
+
+def test_degenerate_hulls_is_validated() -> None:
+    with pytest.raises(ValueError, match="degenerate_hulls"):
+        geo.convex_hull("polygon", degenerate_hulls="keep")  # type: ignore[arg-type]
+
+
 def test_a_bent_linestring_is_closed_around() -> None:
     bent = _line((0, 0), (4, 0), (4, 4), (0, 4))
 
@@ -265,11 +299,31 @@ def test_a_multipolygon_hull_carries_the_crs() -> None:
 _HALF_NAN = _line((0, 0), (4, 0), (2, float("nan")), (4, 4), (0, 4))
 
 
-_WITH_AN_EMPTY_POINT = _line((0, 0), (4, 0), (float("nan"), float("nan")), (0, 4))
+_EMPTY = (float("nan"), float("nan"))
+_WITH_AN_EMPTY_POINT = _line((0, 0), (4, 0), _EMPTY, (0, 4))
+
+
+@pytest.mark.parametrize("early_coord_check", ["finite_and_empty", "finite", "off"])
+def test_empty_points_of_a_multipoint_are_skipped(early_coord_check: str) -> None:
+    df = _multipoints(
+        _line(_EMPTY, (0, 0), (4, 0), (4, 4), (0, 4)),
+        _line((0, 0), (4, 0), _EMPTY, _EMPTY, (4, 4), (0, 4), _EMPTY),
+        _line(_EMPTY, _EMPTY),
+        _line(_EMPTY, (1, 1), _EMPTY),
+    )
+
+    hulls = (
+        df.select(geo.convex_hull("polygon", early_coord_check=early_coord_check))
+        .to_series()
+        .ext.storage()
+        .to_list()
+    )
+
+    assert hulls == [[_HULL], [_HULL], [], None]
 
 
 def test_finite_leaves_an_empty_point_to_geos() -> None:
-    df = _multipoints(_WITH_AN_EMPTY_POINT)
+    df = _lines(_WITH_AN_EMPTY_POINT)
 
     out = df.select(geo.convex_hull("polygon", early_coord_check="finite"))
 
@@ -278,7 +332,7 @@ def test_finite_leaves_an_empty_point_to_geos() -> None:
 
 
 def test_finite_and_empty_refuses_an_empty_point() -> None:
-    df = _multipoints(_WITH_AN_EMPTY_POINT)
+    df = _lines(_WITH_AN_EMPTY_POINT)
 
     with pytest.raises(ComputeError, match="GEOS expects finite x and y"):
         df.select(geo.convex_hull("polygon", early_coord_check="finite_and_empty"))
@@ -354,3 +408,11 @@ def test_the_namespace_forwards_on_row_error() -> None:
     assert df.select(pl.col("polygon").geo.convex_hull(on_row_error="null")).equals(
         df.select(geo.convex_hull("polygon", on_row_error="null"))
     )
+
+
+def test_the_namespace_forwards_degenerate_hulls() -> None:
+    df = _lines(_line((1, 1)))
+
+    assert df.select(
+        pl.col("polygon").geo.convex_hull(degenerate_hulls="empty")
+    ).equals(df.select(geo.convex_hull("polygon", degenerate_hulls="empty")))

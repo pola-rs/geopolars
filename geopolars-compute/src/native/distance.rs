@@ -308,7 +308,7 @@ mod tests {
     use polars_arrow::bitmap::Bitmap;
 
     use super::*;
-    use crate::proj::Transformation;
+    use crate::proj::{Accuracy, Transformation};
     use crate::GeodesicMetric;
 
     #[test]
@@ -319,7 +319,7 @@ mod tests {
             ValidCoords::from_axes(axes),
             Some(validity),
         ));
-        let to_lonlat = Transformation::new("EPSG:32631", "EPSG:4326").unwrap();
+        let to_lonlat = Transformation::new("EPSG:32631", "EPSG:4326", Accuracy::Best).unwrap();
         let metric = GeodesicMetric::new(to_lonlat, 6_378_137.0, 1.0 / 298.257_223_563);
 
         let distances = pairwise(

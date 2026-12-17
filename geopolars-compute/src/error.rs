@@ -12,6 +12,8 @@ pub enum GeoComputeError {
     /// A coordinate PROJ could not reproject.
     Reproject {
         position: (f64, f64),
+        /// Whether PROJ failed as the best operation of an [`Accuracy::Best`](crate::proj::Accuracy::Best) transformation could not be used.
+        best_unavailable: bool,
         source: ProjError,
     },
     /// A transformation PROJ could not create.
@@ -20,15 +22,35 @@ pub enum GeoComputeError {
         to: String,
         message: String,
     },
+    /// A transformation with [`Accuracy::Best`](crate::proj::Accuracy::Best), whose best operation needs grids PROJ cannot find.
+    MissingGrids {
+        from: String,
+        to: String,
+        /// The file name of each grid, as PROJ knows it.
+        grids: Vec<String>,
+    },
+    /// A transformation with [`Accuracy::Best`](crate::proj::Accuracy::Best), for which PROJ only has ballpark operations.
+    NoAccurateOperation {
+        from: String,
+        to: String,
+    },
     /// A linestring that has to be a ring, but is not one.
-    NotARing { vertices: usize },
+    NotARing {
+        vertices: usize,
+    },
     /// A ring that has to be closed or empty, but is neither.
-    NotClosed { vertices: usize },
+    NotClosed {
+        vertices: usize,
+    },
     /// A coordinate with a NaN or infinite x or y, which GEOS cannot take.
-    GeosNotFinite { position: (f64, f64) },
+    GeosNotFinite {
+        position: (f64, f64),
+    },
     /// A ring whose ends at `position` are the same in x and y only because a NaN equals a NaN.
     /// GEOS compares them with `==`, so it does not take the ring as closed.
-    GeosNanRingEnds { position: (f64, f64) },
+    GeosNanRingEnds {
+        position: (f64, f64),
+    },
     /// A coordinate with a NaN or infinite value where a native kernel needs a finite one.
     NotFiniteCoordinate {
         x: f64,
@@ -36,14 +58,21 @@ pub enum GeoComputeError {
         z: Option<f64>,
         m: Option<f64>,
     },
-    /// A NaN or infinite distance.
-    NotFiniteDistance { distance: f64 },
+    NotFiniteDistance {
+        distance: f64,
+    },
     /// A negative distance for a buffer of one side, whose side is not given by the sign.
-    NegativeOneSidedDistance { distance: f64 },
+    NegativeOneSidedDistance {
+        distance: f64,
+    },
     /// A result in several parts, where only one fits.
-    Split { parts: usize },
+    Split {
+        parts: usize,
+    },
     /// A hole with vertices for a polygon with an empty exterior.
     HoleInEmptyExterior,
+    /// A convex hull that encloses nothing.
+    HullEnclosesNothing,
     /// A coordinate at `position` outside `bounds`, the `[xmin, ymin, xmax, ymax]` of its CRS.
     OutOfBounds {
         position: (f64, f64),
@@ -99,11 +128,44 @@ impl fmt::Display for GeoComputeError {
         match self {
             Self::Reproject {
                 position: (x, y),
+                best_unavailable,
                 source,
-            } => write!(f, "failed to reproject ({x}, {y}): {source}"),
+            } => {
+                write!(f, "failed to reproject ({x}, {y}): {source}")?;
+                if *best_unavailable {
+                    // TODO: Name the grid, and say why it cannot be read.
+                    // PROJ only logs that, so it needs a log handler on the context.
+                    write!(
+                        f,
+                        "; with `accuracy=\"best\"`, this may be a grid PROJ found but cannot read, \
+                        such as a GeoTIFF one, which GeoPolars cannot read yet. \
+                        Pass `accuracy=\"any\"` to accept a less accurate operation"
+                    )?;
+                }
+                Ok(())
+            }
             Self::Transformation { from, to, message } => {
                 write!(f, "cannot reproject from {from} to {to}: {message}")
             }
+            // Once grids can be used (see the TODO in `check_best_usable` in `proj.rs`),
+            // this should point to how to get them, such as downloading them or putting them on `PROJ_DATA`.
+            Self::MissingGrids { from, to, grids } => write!(
+                f,
+                "cannot reproject from {from} to {to} as accurately as PROJ knows how: \
+                that needs the grids {}, which PROJ cannot find. \
+                GeoPolars cannot read GeoTIFF grids (.tif) yet; \
+                a grid in an older format (such as .gsb or .gtx) does work from a directory on `PROJ_DATA`, \
+                under its old name. \
+                Pass `accuracy=\"any\"` to accept a less accurate operation, \
+                which may ignore part of the datum shift, or a geoid in z",
+                grids.join(", ")
+            ),
+            Self::NoAccurateOperation { from, to } => write!(
+                f,
+                "cannot reproject from {from} to {to} accurately: \
+                PROJ only knows a ballpark operation, which ignores any datum shift. \
+                Pass `accuracy=\"any\"` to accept it"
+            ),
             Self::NotARing { vertices } => write!(
                 f,
                 "expects rings (at least {MIN_RING_VERTICES} vertices, the last at the first), \
@@ -148,6 +210,11 @@ impl fmt::Display for GeoComputeError {
                 f,
                 "a polygon with an empty exterior got a hole with vertices, which is not valid OGC; \
                 set `empty_polygon_exterior` to \"null\", \"empty\" or \"keep\" not to raise"
+            ),
+            Self::HullEnclosesNothing => write!(
+                f,
+                "the convex hull encloses nothing, as every vertex is on one point or one line! \
+                set `degenerate_hulls` to \"null\" or \"empty\" not to raise"
             ),
             Self::OutOfBounds {
                 position: (x, y),
@@ -197,6 +264,8 @@ impl std::error::Error for GeoComputeError {
         match self {
             Self::Reproject { source, .. } => Some(source),
             Self::Transformation { .. }
+            | Self::MissingGrids { .. }
+            | Self::NoAccurateOperation { .. }
             | Self::NotARing { .. }
             | Self::NotClosed { .. }
             | Self::GeosNotFinite { .. }
@@ -206,6 +275,7 @@ impl std::error::Error for GeoComputeError {
             | Self::NegativeOneSidedDistance { .. }
             | Self::Split { .. }
             | Self::HoleInEmptyExterior
+            | Self::HullEnclosesNothing
             | Self::OutOfBounds { .. }
             | Self::CentroidWithoutWeight { .. }
             | Self::HolesExceedExterior => None,

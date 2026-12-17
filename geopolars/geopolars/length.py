@@ -102,6 +102,7 @@ def length(
     A multilinestring gets the sum of the lengths of its parts.
     For a line with a `z`, every segment counts its difference in height too.
     With `include_z=False`, the height is left out.
+    {z_needs_a_vertical_unit}
     `m` is ignored.
 
     You'd typically only want to run this on geometries that are based on lines,

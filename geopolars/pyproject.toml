@@ -28,6 +28,7 @@ classifiers = [
 dependencies = ["polars>=2.0.0rc2"]
 
 [project.urls]
+Documentation = "https://docs.geo.pola.rs/api/python/stable/reference/index.html"
 Repository = "https://github.com/pola-rs/geopolars"
 Issues = "https://github.com/pola-rs/geopolars/issues"
 

@@ -5,7 +5,7 @@ Forwarded to GEOS (B-tier).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from polars.plugins import register_plugin_function
 
@@ -32,6 +32,8 @@ if TYPE_CHECKING:
     from geopolars._typing import IntoExprColumn
     from geopolars.datatypes import GeoArrowType
 
+DegenerateHulls = Literal["null", "empty", "error"]
+
 _ACCEPTED = (
     LineStringType,
     MultiPointType,
@@ -49,13 +51,13 @@ def convex_hull(
     new_ring_orientation: NewRingOrientation = "keep",
     new_holes: NewHoles = "opposite",
     early_coord_check: EarlyCoordCheck = "finite_and_empty",
+    degenerate_hulls: DegenerateHulls = "null",
 ) -> pl.Expr:
-    """The smallest convex polygon that contains every vertex of a linestring or polygon,
-    with its CRS.
-    A multipoint, multilinestring or multipolygon gives a single polygon:
-    the hull of the geometry as a whole, not one per part.
-    Only the exterior of a polygon counts, so its holes are ignored.
-    An XY or XYM geometry gives a `PolygonXY`, an XYZ or XYZM one a `PolygonXYZ`:
+    """Computes the smallest convex polygon that contains every coordinate of the input geometry.
+
+    The output is always a single polygon, so multi* inputs get a hull spanning all the parts combined.
+    The output will not have holes.
+    Empty parts (such as the empty points of a multipoint) are skipped.
 
     =======================  ============
     in                       out
@@ -77,11 +79,13 @@ def convex_hull(
     {empty_and_null}
     One that encloses nothing (all its vertices on one point or one line,
     such as a straight linestring, or a multipoint of one or two points)
-    has a point or a line for a hull,
-    so it gives a null polygon.
+    is handled by `degenerate_hulls`:
 
-    CRS is ignored:
-    for longitude/latitude the hull's edges are straight in degrees, not along the globe.
+    - `degenerate_hulls="null"` (the default) gives a null polygon.
+    - `degenerate_hulls="empty"` gives an empty polygon.
+    - `degenerate_hulls="error"` raises, or with `on_row_error="null"` gives a null polygon.
+
+    This polygon keeps the CRS of the input.
     A geometry crossing the antimeridian is hulled the long way round.
 
     {geos_errors}
@@ -89,10 +93,10 @@ def convex_hull(
 
     {geos_non_finite}
     Depending on where such a vertex sits, it is left out of the hull,
-    the polygon is null, or GEOS raises.
+    the row goes to `degenerate_hulls`, or GEOS raises.
     {early_coord_check}
     A geometry with a single coordinate skips this check,
-    and gives a null polygon even if that coordinate is not finite.
+    and goes to `degenerate_hulls` even if that coordinate is not finite.
 
     {new_ring_orientation}
     A hull has no holes, so `new_holes` changes nothing.
@@ -107,6 +111,7 @@ def convex_hull(
     validate_one_of("early_coord_check", early_coord_check, EarlyCoordCheck)
     validate_one_of("new_ring_orientation", new_ring_orientation, NewRingOrientation)
     validate_one_of("new_holes", new_holes, NewHoles)
+    validate_one_of("degenerate_hulls", degenerate_hulls, DegenerateHulls)
 
     def build(column: pl.Expr, dtype: GeoArrowType) -> pl.Expr:
         if not isinstance(dtype, _ACCEPTED):
@@ -124,6 +129,7 @@ def convex_hull(
                 "new_ring_orientation": new_ring_orientation,
                 "new_holes": new_holes,
                 "early_coord_check": early_coord_check,
+                "degenerate_hulls": degenerate_hulls,
             },
             is_elementwise=True,
         )

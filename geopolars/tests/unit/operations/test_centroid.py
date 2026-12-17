@@ -766,6 +766,55 @@ def test_the_crs_of_a_line_is_carried_over() -> None:
     assert out.schema["line"] == PointXY._with_metadata_of(df.schema["line"])
 
 
+# One US survey foot, in metres.
+_US_FOOT = 1200 / 3937
+
+
+def test_heights_in_metres_are_weighed_in_the_feet_of_x_and_y() -> None:
+    """NAVD88 heights in metres, on a plane in US survey feet:
+    1000 m straight up, then as many feet across."""
+    across = 1000 / _US_FOOT
+    line = [(0, 0, 0), (0, 0, 1000), (across, 0, 1000)]
+    df = _lines(line, dtype=LineStringXYZ, crs="EPSG:2263+5703")
+
+    (got,) = _line_centroids(df, "3d")
+
+    # The z of the centroid stays in metres.
+    assert got == pytest.approx((across / 4, 0.0, 750.0))
+
+
+@pytest.mark.parametrize("weighing_method", ["auto", "3d"])
+def test_z_in_a_crs_without_a_vertical_unit_is_refused_while_resolving_the_schema(
+    weighing_method: CentroidWeighing,
+) -> None:
+    lf = _lines(_RISING_HOOK, dtype=LineStringXYZ, crs="EPSG:2263").lazy()
+    centroid = geo.centroid("line", weighing_method=weighing_method)
+    rotated = geo.rotate_about_centroid("line", 90, weighing_method=weighing_method)
+
+    for expr in [centroid, rotated]:
+        with pytest.raises(
+            pl.exceptions.ComputeError,
+            match='declares no vertical unit.*`weighing_method="footprint"`',
+        ):
+            lf.select(expr).collect_schema()
+
+
+def test_the_footprint_needs_no_vertical_unit() -> None:
+    df = _lines(_RISING_HOOK, dtype=LineStringXYZ, crs="EPSG:2263")
+
+    assert _line_centroids(df) == [pytest.approx((0.5, 0.0, 2.0))]
+
+
+@pytest.mark.parametrize("crs", ["EPSG:4979", "EPSG:4326+3855"])
+def test_z_on_the_plane_of_degrees_is_refused_while_resolving_the_schema(
+    crs: str,
+) -> None:
+    lf = _lines(_RISING_HOOK, dtype=LineStringXYZ, crs=crs).lazy()
+
+    with pytest.raises(pl.exceptions.ComputeError, match="to x/y in degrees"):
+        lf.select(geo.centroid("line", weighing_method="3d")).collect_schema()
+
+
 def test_an_empty_line_has_the_empty_point_as_its_centroid() -> None:
     null, empty, hook = _line_centroids(_lines(None, [], _HOOK))
 

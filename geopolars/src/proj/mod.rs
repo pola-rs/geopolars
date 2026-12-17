@@ -22,7 +22,7 @@ use proj_sys::{
     proj_get_source_crs, proj_get_type, proj_normalize_for_visualization, proj_trans_bounds, PJ,
     PJ_CONTEXT, PJ_COORDINATE_SYSTEM_TYPE_PJ_CS_TYPE_ELLIPSOIDAL, PJ_DIRECTION_PJ_FWD,
     PJ_TYPE_PJ_TYPE_BOUND_CRS, PJ_TYPE_PJ_TYPE_COMPOUND_CRS, PJ_TYPE_PJ_TYPE_GEOGRAPHIC_2D_CRS,
-    PJ_TYPE_PJ_TYPE_GEOGRAPHIC_3D_CRS, PJ_TYPE_PJ_TYPE_PROJECTED_CRS,
+    PJ_TYPE_PJ_TYPE_GEOGRAPHIC_3D_CRS, PJ_TYPE_PJ_TYPE_PROJECTED_CRS, PJ_TYPE_PJ_TYPE_VERTICAL_CRS,
 };
 
 /// The geographic CRS a CRS is defined on: the CRS itself if it is one already,
@@ -54,7 +54,8 @@ impl GeodeticCrs {
         unsafe {
             let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
             let geodetic = ctx.object(proj_crs_get_geodetic_crs(ctx.0, parsed.0), crs)?;
-            let meters_per_unit = ctx.meters_per_horizontal_unit(&parsed, crs)?;
+            // Degrees measure along the ellipsoid in metres.
+            let meters_per_unit = ctx.meters_per_horizontal_unit(&parsed, crs)?.unwrap_or(1.0);
 
             let kind = proj_get_type(geodetic.0);
             polars_ensure!(
@@ -222,6 +223,44 @@ pub fn specifies_z(crs: &str) -> PolarsResult<bool> {
     }
 }
 
+/// How many units of `x` and `y` one unit of `z` is in a CRS,
+/// to measure `z` together with them. `None` where no factor makes sense.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ZScale {
+    /// Along the ellipsoid, which measures in metres when `x` and `y` are angles.
+    /// `None` if the CRS declares no vertical unit.
+    pub geodesic: Option<f64>,
+    /// On the plane of `x` and `y`.
+    /// Also `None` when `x` and `y` are angles, as no factor turns a height into degrees.
+    pub planar: Option<f64>,
+}
+
+/// The [`ZScale`] of `crs`, from its vertical unit:
+/// the unit of the vertical part of a compound CRS, or of the third axis of a 3D CRS.
+///
+/// `crs` is anything PROJ accepts.
+pub fn z_scale(crs: &str) -> PolarsResult<ZScale> {
+    let ctx = Context::new()?;
+    let c_crs = CString::new(crs)
+        .map_err(|_| polars_err!(ComputeError: "a CRS cannot contain a NUL byte: {crs:?}"))?;
+
+    // SAFETY: as in `GeodeticCrs::of`.
+    unsafe {
+        let parsed = ctx.object(proj_create(ctx.0, c_crs.as_ptr()), crs)?;
+        let Some(vertical) = ctx.meters_per_vertical_unit(&parsed, crs)? else {
+            return Ok(ZScale {
+                geodesic: None,
+                planar: None,
+            });
+        };
+        let horizontal = ctx.meters_per_horizontal_unit(&parsed, crs)?;
+        Ok(ZScale {
+            geodesic: Some(vertical / horizontal.unwrap_or(1.0)),
+            planar: horizontal.map(|horizontal| vertical / horizontal),
+        })
+    }
+}
+
 /// Equal-area projection methods whose name does not say "Equal Area".
 const EQUAL_AREA_METHODS: &[&str] = &[
     "Equal Earth",
@@ -306,20 +345,55 @@ impl Context {
         Ok(Object(pj, PhantomData))
     }
 
-    /// How many metres one unit of `crs`'s `x` and `y` is, `1.0` if they are angles.
+    /// How many metres one unit of `crs`'s `x` and `y` is, `None` if they are angles.
     ///
     /// # Safety
     /// `crs` must be a CRS created in this context.
-    unsafe fn meters_per_horizontal_unit(&self, crs: &Object<'_>, name: &str) -> PolarsResult<f64> {
+    unsafe fn meters_per_horizontal_unit(
+        &self,
+        crs: &Object<'_>,
+        name: &str,
+    ) -> PolarsResult<Option<f64>> {
         let horizontal = self.horizontal(crs, name)?;
         let cs = self.object(
             proj_crs_get_coordinate_system(self.0, horizontal.crs().0),
             name,
         )?;
         if proj_cs_get_type(self.0, cs.0) == PJ_COORDINATE_SYSTEM_TYPE_PJ_CS_TYPE_ELLIPSOIDAL {
-            return Ok(1.0);
+            return Ok(None);
         }
-        self.unit_factor(&cs, 0, name)
+        self.unit_factor(&cs, 0, name).map(Some)
+    }
+
+    /// How many metres one unit of `crs`'s `z` is: the unit of the vertical part of a compound CRS,
+    /// or of the third axis of a 3D CRS. `None` if `crs` declares neither.
+    ///
+    /// # Safety
+    /// `crs` must be a CRS created in this context.
+    unsafe fn meters_per_vertical_unit(
+        &self,
+        crs: &Object<'_>,
+        name: &str,
+    ) -> PolarsResult<Option<f64>> {
+        // As in `horizontal`, but into the second part of a compound CRS.
+        let mut part: Option<Object<'_>> = None;
+        loop {
+            let current = part.as_ref().unwrap_or(crs);
+            let inner = match proj_get_type(current.0) {
+                PJ_TYPE_PJ_TYPE_COMPOUND_CRS => proj_crs_get_sub_crs(self.0, current.0, 1),
+                PJ_TYPE_PJ_TYPE_BOUND_CRS => proj_get_source_crs(self.0, current.0),
+                _ => break,
+            };
+            part = Some(self.object(inner, name)?);
+        }
+        let crs = part.as_ref().unwrap_or(crs);
+        let cs = self.object(proj_crs_get_coordinate_system(self.0, crs.0), name)?;
+        let axis = match (proj_get_type(crs.0), proj_cs_get_axis_count(self.0, cs.0)) {
+            (PJ_TYPE_PJ_TYPE_VERTICAL_CRS, 1) => 0,
+            (_, 3) => 2,
+            _ => return Ok(None),
+        };
+        self.unit_factor(&cs, axis, name).map(Some)
     }
 
     /// The part of `crs` that holds `x` and `y`.
@@ -370,6 +444,11 @@ impl Context {
         )?;
         let from = self.object(proj_create(self.0, lonlat.as_ptr()), name)?;
         let from = self.object(proj_normalize_for_visualization(self.0, from.0), name)?;
+        // NOTE: Deliberately not as strict as `to_crs` with `accuracy="best"` (`ONLY_BEST=YES`).
+        // A datum shift without its grid is off by metres at most,
+        // while areas of use are only given to about 0.01° (about 1 km).
+        // Being strict would also fail the bounds checks of CRSs such as EPSG:27700 without OSTN15,
+        // even for users who never reproject.
         self.object(
             proj_create_crs_to_crs_from_pj(self.0, from.0, to.0, ptr::null_mut(), ptr::null()),
             name,

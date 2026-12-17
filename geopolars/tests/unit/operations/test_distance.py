@@ -17,6 +17,8 @@ from geopolars.datatypes import PointType, PointXY
 from tests.unit.conftest import XY, Dimension
 
 WGS84 = "EPSG:4326"
+# With heights above the ellipsoid in metres, so z can be measured.
+WGS84_HEIGHTS = "EPSG:4326+3855"
 
 # The example from the `geo` crate's `Geodesic` docs, in metres.
 NEW_YORK = (-74.006, 40.7128)
@@ -130,13 +132,15 @@ def test_without_a_crs_z_is_pythagoras_in_space() -> None:
 
 
 def test_with_a_crs_straight_up_is_the_difference_in_height() -> None:
-    df = _heights((*NEW_YORK, 10.0), (*NEW_YORK, 110.0), crs=WGS84)
+    df = _heights((*NEW_YORK, 10.0), (*NEW_YORK, 110.0), crs=WGS84_HEIGHTS)
 
     assert _distances(df) == pytest.approx([100.0])
 
 
 # New York Long Island, in US survey feet.
 NY_FEET = "EPSG:2263"
+# With NAVD88 heights in US survey feet too.
+NY_FEET_HEIGHTS = "EPSG:2263+6360"
 
 
 def test_with_a_crs_in_feet_the_distance_is_in_feet() -> None:
@@ -148,14 +152,16 @@ def test_with_a_crs_in_feet_the_distance_is_in_feet() -> None:
 
 
 def test_with_a_crs_in_feet_the_height_is_in_feet() -> None:
-    df = _heights((984_000.0, 200_000.0, 0.0), (984_000.0, 200_000.0, 1000.0), NY_FEET)
+    df = _heights(
+        (984_000.0, 200_000.0, 0.0), (984_000.0, 200_000.0, 1000.0), NY_FEET_HEIGHTS
+    )
 
     assert _distances(df, "geodesic") == pytest.approx([1000.0])
 
 
 @pytest.mark.parametrize(
     ("crs", "flat"),
-    [(None, 5.0), (WGS84, None)],
+    [(None, 5.0), (WGS84_HEIGHTS, None)],
     ids=["planar", "geodesic"],
 )
 def test_without_include_z_the_height_is_left_out(
@@ -191,7 +197,7 @@ def test_without_include_z_a_point_without_z_is_measured_the_same() -> None:
 
 def test_with_a_crs_in_feet_the_height_is_added_to_the_geodesic() -> None:
     a, b = (984_000.0, 200_000.0), (987_000.0, 204_000.0)
-    df = _heights((*a, 0.0), (*b, 12_000.0), NY_FEET)
+    df = _heights((*a, 0.0), (*b, 12_000.0), NY_FEET_HEIGHTS)
     (flat,) = _distances(_pairs([a], [b], crs=NY_FEET), "geodesic")
 
     (got,) = _distances(df, "geodesic")
@@ -201,12 +207,60 @@ def test_with_a_crs_in_feet_the_height_is_added_to_the_geodesic() -> None:
 
 def test_with_a_crs_the_height_is_added_to_the_geodesic() -> None:
     climb = 10_000.0
-    df = _heights((*NEW_YORK, 0.0), (*LONDON, climb), crs=WGS84)
+    df = _heights((*NEW_YORK, 0.0), (*LONDON, climb), crs=WGS84_HEIGHTS)
     (flat,) = _distances(_pairs([NEW_YORK], [LONDON], crs=WGS84))
 
     (got,) = _distances(df)
 
     assert got == pytest.approx(math.hypot(flat, climb))
+
+
+# One US survey foot, in metres.
+US_FOOT = 1200 / 3937
+
+
+@pytest.mark.parametrize("distance_method", ["geodesic", "planar"])
+def test_heights_in_metres_are_measured_in_the_feet_of_x_and_y(
+    distance_method: DistanceMethod,
+) -> None:
+    """NAVD88 heights in metres, on a plane in US survey feet."""
+    df = _heights(
+        (984_000.0, 200_000.0, 0.0), (984_000.0, 200_000.0, 1000.0), "EPSG:2263+5703"
+    )
+
+    assert _distances(df, distance_method) == pytest.approx([1000.0 / US_FOOT])
+
+
+@pytest.mark.parametrize("crs", [WGS84, NY_FEET])
+@pytest.mark.parametrize("distance_method", ["auto", "geodesic", "planar"])
+def test_z_in_a_crs_without_a_vertical_unit_is_refused_while_resolving_the_schema(
+    crs: str, distance_method: DistanceMethod
+) -> None:
+    lf = _heights((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), crs).lazy()
+
+    with pytest.raises(ComputeError, match="declares no vertical unit"):
+        lf.select(
+            geo.distance("a", "b", distance_method=distance_method)
+        ).collect_schema()
+
+
+def test_without_include_z_a_crs_without_a_vertical_unit_is_measured() -> None:
+    df = _heights((*NEW_YORK, 0.0), (*LONDON, 10_000.0), crs=WGS84)
+
+    got = df.select(geo.distance("a", "b", include_z=False)).to_series().to_list()
+
+    assert got == pytest.approx([NEW_YORK_TO_LONDON])
+
+
+@pytest.mark.parametrize("crs", ["EPSG:4979", WGS84_HEIGHTS])
+def test_z_on_the_plane_of_degrees_is_refused_while_resolving_the_schema(
+    crs: str,
+) -> None:
+    lf = _heights((0.0, 0.0, 0.0), (0.0, 0.0, 1.0), crs).lazy()
+    distance = geo.distance("a", "b", distance_method="planar")
+
+    with pytest.raises(ComputeError, match="to x/y in degrees"):
+        lf.select(distance).collect_schema()
 
 
 def test_the_order_of_the_points_does_not_matter() -> None:

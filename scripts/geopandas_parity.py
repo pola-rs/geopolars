@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "docs/geopandas-parity.toml"
 PAGE = ROOT / "docs/source/geo/migration/geopandas-parity.md"
 API_SOURCE = ROOT / "geopolars/docs/source"
-API_URL = "https://docs.pola.rs/api/geopolars/stable"
+API_URL = "https://docs.geo.pola.rs/api/python/stable"
 
 # Status key -> (label, meaning in the legend).
 STATUSES = {
