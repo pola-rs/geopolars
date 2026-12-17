@@ -29,9 +29,10 @@ def crs(
     """The column's CRS in text form, or null if it has none.
 
     ``format="short"`` gives a label that is easier to read:
-        - PROJJSON: a short label, such as its authority id or its name.
-        - opaque SRID: ``SRID:<code>``.
-        - text: the CRS exactly as written.
+
+    - PROJJSON: a short label, such as its authority id or its name.
+    - opaque SRID: ``SRID:<code>``.
+    - text: the CRS exactly as written.
 
     ``format="full"`` returns the CRS as it is stored in the metadata.
     A text CRS therefore looks the same in both formats.
