@@ -90,9 +90,7 @@ by default, along the ellipsoid of its CRS, which gives metres. A geometry in a 
 without one, is measured on the plane, in whatever unit its coordinates have. That is close for a
 CRS made for measuring, such as a UTM zone or a national grid, but not for Web Mercator (EPSG:3857),
 which stretches distances away from the equator. It's probably better to pass
-`distance_method="geodesic"` there! `area` decides differently. It measures on the plane only
-without a CRS, or in an equal-area CRS, whose plane keeps areas. In every other CRS, it measures
-along the ellipsoid.
+`distance_method="geodesic"` there!
 
 For example, these are the _planar_ (in degrees) and _geodesic_ (in metres, on the ellipsoid)
 distances between Amsterdam and Utrecht:
@@ -105,12 +103,16 @@ distances between Amsterdam and Utrecht:
 
 Amsterdam and Utrecht are 34 kilometres apart, or 0.35 degrees planar.
 
+So why would you use a planar method in a projected CRS at all? Why not just always use the geodesic
+method? You guessed it, the answer is speed. The geodesic method is significantly more expensive!
+That is why operations like `area`, `length`, and `distance` allow
+you to choose which distance metric to use.
+
 Doing the same for these two cities that are very far north shows that this ratio changes. TODO:
 Give an example comparing the distance in degrees and km somewhere very far up north.
 
-In some cases, the planar area is still useful. Measuring on the plane is also much cheaper than
-measuring along the ellipsoid. That is why operations like `area`, `length`, and `distance` allow
-you to choose which distance metric to use.
+Measuring an area works on a similar basis. Being length-conserving does not imply being
+area-conserving though- that's a separate property!
 
 ## Combining columns
 
@@ -149,10 +151,9 @@ written in two ways:
 - with longitudes in range, such as a line from 178° to -178°. Many tools read this as a line that
   goes the long way round the globe.
 
-`wrap_longitude` brings longitudes that went past the edge back into range. It needs a geographic
-CRS. Each vertex moves on its own, so a geometry that crosses the edge gets torn apart. With
-`skip_crossing=True`, such a geometry is left as it is, and only geometries that lie entirely past
-the edge are moved:
+`wrap_longitude` brings longitudes that went past the edge back into range. Each vertex moves on
+its own, so a geometry that crosses the edge gets torn apart. With `skip_crossing=True`, such a
+geometry is left as it is, and only geometries that lie entirely past the edge are moved:
 
 {{code_block('geo/concepts/crs','antimeridian',['geo.wrap_longitude'])}}
 
@@ -182,7 +183,6 @@ that does not exist.
 
 `is_valid_geoarrow` and `is_valid_ogc` check the bounds when you pass `out_of_bounds` (see
 [validity](validity.md)). `fix_out_of_bounds` drops or clamps the coordinates that lie outside them.
-`area` raises on them by default when it measures geodesic (see `on_out_of_bounds`).
 
 ## GeoParquet
 
