@@ -102,12 +102,12 @@ specifically say what the z represents by relabeling the column with
 
 For other common types you could use a compound CRS:
 
-- Height above sea level / geoid in metres: `"OGC:CRS84 + EPSG:3855"`.
-- Height above sea level in feet: `"OGC:CRS84 + EPSG8050"`
-- Height above sea level in US survey feet: `... + EPSG:8052`
-- Depth below sea level (MSL), metres `... + EPSG:5715` (5861 for LAT or 5866 for MLLW)
-- Depth below sea level (MSL), feet `... + EPSG:8051`
-- Depth below sea level (MSL), US survey feet `... + EPSG:8051`
+- Height above sea level / geoid in metres: `"OGC:CRS84+EPSG:3855"`.
+- Height above sea level in feet: `"OGC:CRS84+EPSG:8050"`
+- Height above sea level in US survey feet: `...+EPSG:8052`
+- Depth below sea level (MSL), metres `...+EPSG:5715` (5861 for LAT or 5866 for MLLW)
+- Depth below sea level (MSL), feet `...+EPSG:8051`
+- Depth below sea level (MSL), US survey feet `...+EPSG:8053`
 
 Many more exist of course. Check your data source and [epsg.io](https://epsg.io/)!
 
