@@ -356,10 +356,15 @@ METHODS = [
 
 
 def _caller_view(function: object, skip: int) -> list[tuple[object, ...]]:
-    """What a caller can pass: kind and default per parameter, plus keyword names."""
+    """What a caller can pass: kind and default per parameter, plus the names
+    a caller can pass by keyword. Required positional names may differ."""
     params = list(inspect.signature(function).parameters.values())[skip:]
     return [
-        (p.kind, p.default, p.name if p.kind is p.KEYWORD_ONLY else None)
+        (
+            p.kind,
+            p.default,
+            None if p.default is p.empty and p.kind is not p.KEYWORD_ONLY else p.name,
+        )
         for p in params
     ]
 
