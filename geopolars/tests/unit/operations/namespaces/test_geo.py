@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import sys
 
 import polars as pl
 import pytest
@@ -375,6 +376,35 @@ def test_namespace_method_matches_function(name: str) -> None:
     assert target is not None, f"`Expr.geo.{name}` has no `geo.{name}`"
     # skip `self` and the geometry argument
     assert _caller_view(getattr(ExprGeoNameSpace, name), 1) == _caller_view(target, 1)
+
+
+@pytest.mark.parametrize("name", METHODS)
+def test_namespace_method_forwards_to_function(
+    name: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Catches calling the wrong function, and dropped or swapped arguments."""
+    target = TARGETS.get(name, getattr(geo, name))
+    calls: list[tuple[tuple[object, ...], dict[str, object]]] = []
+    monkeypatch.setattr(
+        sys.modules[target.__module__],
+        target.__name__,
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+    params = list(
+        inspect.signature(getattr(ExprGeoNameSpace, name)).parameters.values()
+    )
+    sent = {p: object() for p in params[1:]}  # skip `self`
+    expr = pl.col("g")
+
+    getattr(expr.geo, name)(
+        *[v for p, v in sent.items() if p.kind is not p.KEYWORD_ONLY],
+        **{p.name: v for p, v in sent.items() if p.kind is p.KEYWORD_ONLY},
+    )
+
+    [(args, kwargs)] = calls
+    received = list(inspect.signature(target).bind(*args, **kwargs).arguments.values())
+    assert received[0] is expr
+    assert received[1:] == list(sent.values())
 
 
 def test_separate_rings_namespace_matches_the_functional_api(
