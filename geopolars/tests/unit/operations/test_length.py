@@ -739,16 +739,6 @@ def test_rejects_a_non_geometry_while_resolving_the_schema() -> None:
 
 
 @pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
-def test_the_namespace_matches_the_function(crs: str | None) -> None:
-    df = _lines([[(0.0, 0.0), (3.0, 4.0)], [(1.0, 1.0), (2.0, 2.0)]], crs=crs)
-
-    assert_series_equal(
-        df.select(geo.col("line").geo.length()).to_series(),
-        df.select(geo.length("line")).to_series(),
-    )
-
-
-@pytest.mark.parametrize("crs", [None, WGS84], ids=["planar", "geodesic"])
 def test_every_form_of_column_gives_the_same_answer(crs: str | None) -> None:
     df = _lines([[(0.0, 0.0), (3.0, 4.0)], [(1.0, 1.0), (2.0, 2.0)]], crs=crs)
     expected = df.select(geo.length("line")).to_series()

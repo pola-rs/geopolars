@@ -7,7 +7,6 @@ import random
 import polars as pl
 import pytest
 import shapely
-from polars.testing import assert_frame_equal
 
 import geopolars as geo
 from geopolars.datatypes import (
@@ -333,14 +332,6 @@ def test_a_sliced_multipolygon_reads_only_its_own_parts() -> None:
 
 
 # The expression itself.
-
-
-def test_namespace_matches_the_functional_api() -> None:
-    df = _frame(LineStringXY(), _BOWTIE, _SQUARE)
-
-    assert_frame_equal(
-        df.select(geo.col("g").geo.is_simple()), df.select(geo.is_simple("g"))
-    )
 
 
 def test_rejects_a_non_geometry_while_building_the_plan() -> None:

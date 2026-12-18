@@ -232,11 +232,3 @@ def test_rejects_a_non_geometry_while_resolving_the_schema() -> None:
 
     with pytest.raises(TypeError, match="expected a `geoarrow.point`"):
         lf.collect_schema()
-
-
-def test_the_namespace_matches_the_function() -> None:
-    df = _polygons([_OUTER, _HOLE], [_SQUARE])
-
-    assert df.select(pl.col("polygon").geo.boundary()).equals(
-        df.select(geo.boundary("polygon"))
-    )

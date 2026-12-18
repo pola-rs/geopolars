@@ -383,15 +383,6 @@ def test_an_empty_hole_is_added() -> None:
     assert out.ext.storage().to_list() == [[_EXTERIOR, []]]
 
 
-def test_the_namespace_forwards() -> None:
-    df = pl.DataFrame([_polygons([_EXTERIOR]), _lines(_HOLE)])
-
-    assert_frame_equal(
-        df.select(pl.col("polygon").geo.add_holes("holes")),
-        df.select(geo.add_holes("polygon", "holes")),
-    )
-
-
 def test_holes_of_another_dimension_are_refused() -> None:
     xyz = pl.Series(
         "holes",

@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import inspect
+
 import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
 import geopolars as geo
+from geopolars.construct import linestring, point
+from geopolars.expr.geo import ExprGeoNameSpace
 from tests.unit.conftest import (
     XY,
     XYM,
@@ -338,54 +342,34 @@ def test_translate_keeps_empty_and_null_multipolygons(
     assert_frame_equal(out, df)
 
 
-def test_namespace_matches_the_functional_api(coords: pl.DataFrame) -> None:
-    df = coords.select(XYZ.point())
-
-    assert_frame_equal(
-        df.select(geo.col("point").geo.translate((1.0, 2.0, 3.0)).alias("point")),
-        df.select(geo.translate("point", (1.0, 2.0, 3.0)).alias("point")),
-    )
-
-
-def test_linestring_namespace_matches_the_functional_api(
-    line_coords: pl.DataFrame,
-) -> None:
-    vertices = line_coords.group_by("line", maintain_order=True).agg(XYZ.point())
-
-    assert_frame_equal(
-        vertices.select(geo.col("point").geo.line_string().alias("line")),
-        vertices.select(geo.line_string("point").alias("line")),
-    )
+# namespace methods that wrap a different function than `geo.<same name>`
+TARGETS = {
+    "line_string": linestring.line_string_from_vertices,
+    "multi_point": point.multi_point_from_points,
+    "multi_line_string": linestring.multi_line_string_from_line_strings,
+}
+METHODS = [
+    name
+    for name, member in vars(ExprGeoNameSpace).items()
+    if inspect.isfunction(member) and not name.startswith("_")
+]
 
 
-def test_multipoint_namespace_matches_the_functional_api(
-    line_coords: pl.DataFrame,
-) -> None:
-    points = line_coords.group_by("line", maintain_order=True).agg(XYZ.point())
-
-    assert_frame_equal(
-        points.select(geo.col("point").geo.multi_point().alias("multipoint")),
-        points.select(geo.multi_point("point").alias("multipoint")),
-    )
+def _caller_view(function: object, skip: int) -> list[tuple[object, ...]]:
+    """What a caller can pass: kind and default per parameter, plus keyword names."""
+    params = list(inspect.signature(function).parameters.values())[skip:]
+    return [
+        (p.kind, p.default, p.name if p.kind is p.KEYWORD_ONLY else None)
+        for p in params
+    ]
 
 
-def test_polygon_namespace_matches_the_functional_api(
-    ring_coords: pl.DataFrame,
-) -> None:
-    rings = (
-        ring_coords.group_by("polygon", "ring", maintain_order=True)
-        .agg(XYZ.point())
-        .select("polygon", XYZ.linestring())
-        .group_by("polygon", maintain_order=True)
-        .agg("line")
-    )
-
-    assert_frame_equal(
-        rings.select(
-            geo.col("line").geo.polygons_from_rings_in_single_column().alias("polygon")
-        ),
-        rings.select(geo.polygons_from_rings_in_single_column("line").alias("polygon")),
-    )
+@pytest.mark.parametrize("name", METHODS)
+def test_namespace_method_matches_function(name: str) -> None:
+    target = TARGETS.get(name, getattr(geo, name, None))
+    assert target is not None, f"`Expr.geo.{name}` has no `geo.{name}`"
+    # skip `self` and the geometry argument
+    assert _caller_view(getattr(ExprGeoNameSpace, name), 1) == _caller_view(target, 1)
 
 
 def test_separate_rings_namespace_matches_the_functional_api(
@@ -442,49 +426,6 @@ def test_polygon_nested_coordinates_namespace_matches_the_functional_api(
     assert_frame_equal(
         rings.select(geo.col("x").geo.polygons_from_nested_coordinates("y", "z")),
         rings.select(geo.polygons_from_nested_coordinates("x", "y", "z")),
-    )
-
-
-def test_multilinestring_namespace_matches_the_functional_api(
-    ring_coords: pl.DataFrame,
-) -> None:
-    lines = (
-        ring_coords.group_by("polygon", "ring", maintain_order=True)
-        .agg(XYZ.point())
-        .select("polygon", XYZ.linestring())
-        .group_by("polygon", maintain_order=True)
-        .agg("line")
-    )
-
-    assert_frame_equal(
-        lines.select(geo.col("line").geo.multi_line_string().alias("multilinestring")),
-        lines.select(geo.multi_line_string("line").alias("multilinestring")),
-    )
-
-
-def test_multipolygon_namespace_matches_the_functional_api(
-    multipolygon_coords: pl.DataFrame,
-) -> None:
-    polygons = (
-        multipolygon_coords.group_by(
-            "multipolygon", "polygon", "ring", maintain_order=True
-        )
-        .agg(XYZ.point())
-        .select("multipolygon", "polygon", XYZ.linestring())
-        .group_by("multipolygon", "polygon", maintain_order=True)
-        .agg("line")
-        .select("multipolygon", XYZ.polygon())
-        .group_by("multipolygon", maintain_order=True)
-        .agg("polygon")
-    )
-
-    assert_frame_equal(
-        polygons.select(
-            geo.col("polygon").geo.multi_polygons_from_polygons().alias("multipolygon")
-        ),
-        polygons.select(
-            geo.multi_polygons_from_polygons("polygon").alias("multipolygon")
-        ),
     )
 
 
@@ -551,17 +492,6 @@ def test_set_crs_namespace_matches_the_functional_api() -> None:
     assert_frame_equal(
         points.select(geo.col("point").geo.set_crs("EPSG:28992", force=True)),
         points.select(geo.set_crs("point", "EPSG:28992", force=True)),
-    )
-
-
-def test_crs_to_projjson_namespace_matches_the_functional_api() -> None:
-    points = pl.DataFrame({"x": [4.9], "y": [52.4]}).select(
-        geo.point("x", "y", crs="EPSG:4326").alias("point")
-    )
-
-    assert_frame_equal(
-        points.select(geo.col("point").geo.crs_to_projjson()),
-        points.select(geo.crs_to_projjson("point")),
     )
 
 

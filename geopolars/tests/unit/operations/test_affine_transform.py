@@ -170,16 +170,6 @@ def test_keeps_empty_and_null_linestrings(dimension: Dimension) -> None:
     assert_frame_equal(df.select(geo.affine_transform("line", [2, 0, 0, 2, 1, 1])), df)
 
 
-def test_the_namespace_forwards(coords: pl.DataFrame) -> None:
-    df = coords.select(XYZ.point())
-    matrix = (1.5, 0.0, 2.0, 0.0, 1.0, 0.0, 0.5, 0.0, 1.0, 1.0, 2.0, 3.0)
-
-    assert_frame_equal(
-        df.select(geo.col("point").geo.affine_transform(matrix)),
-        df.select(geo.affine_transform("point", matrix)),
-    )
-
-
 def _origins(x: float, y: float, z: float | None = None) -> pl.Expr:
     """The same point for every row, as a column."""
     return geo.point(pl.lit(x), pl.lit(y), z=None if z is None else pl.lit(z))

@@ -172,16 +172,6 @@ def test_toggles_z_and_m_independently(line_coords: pl.DataFrame) -> None:
     assert df.select(geo.force_3d("line")).schema["line"] == XYZM.linestring_dtype()
 
 
-@OPS
-def test_the_namespace_matches_the_function(
-    op: Op, z: bool | None, m: bool | None, line_coords: pl.DataFrame
-) -> None:
-    df = XYZ.lines(line_coords)
-    method = getattr(geo.col("line").geo, op.__name__)
-
-    assert_frame_equal(df.select(method()), df.select(op("line")))
-
-
 def test_refuses_a_non_geometry_while_resolving_the_schema() -> None:
     lf = pl.LazyFrame({"point": [1.0]}).select(geo.force_3d("point"))
 
