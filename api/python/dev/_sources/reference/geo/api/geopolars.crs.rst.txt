@@ -1,0 +1,6 @@
+﻿geopolars.crs
+=============
+
+.. currentmodule:: geopolars
+
+.. autofunction:: crs

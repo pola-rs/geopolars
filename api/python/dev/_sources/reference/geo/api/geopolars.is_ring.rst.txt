@@ -1,0 +1,6 @@
+﻿geopolars.is\_ring
+==================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_ring

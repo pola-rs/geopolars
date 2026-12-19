@@ -1,0 +1,6 @@
+﻿geopolars.shortest\_line\_between
+=================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: shortest_line_between

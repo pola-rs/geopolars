@@ -1,0 +1,6 @@
+﻿geopolars.hausdorff\_line\_between
+==================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: hausdorff_line_between

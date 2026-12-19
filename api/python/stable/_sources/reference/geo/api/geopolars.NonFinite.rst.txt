@@ -1,0 +1,33 @@
+﻿geopolars.NonFinite
+===================
+
+.. currentmodule:: geopolars
+
+.. autoclass:: NonFinite
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~NonFinite.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~NonFinite.action
+      ~NonFinite.include_m
+      ~NonFinite.include_z
+      ~NonFinite.select_empty
+      ~NonFinite.select_non_finite
+      ~NonFinite.short_lines
+   
+   

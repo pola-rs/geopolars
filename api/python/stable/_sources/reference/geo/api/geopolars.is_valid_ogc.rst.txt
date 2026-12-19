@@ -1,0 +1,6 @@
+﻿geopolars.is\_valid\_ogc
+========================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_valid_ogc

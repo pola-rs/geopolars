@@ -1,0 +1,6 @@
+﻿geopolars.interior
+==================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: interior

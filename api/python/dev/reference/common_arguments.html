@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="../" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+    <title>Common arguments &#8212; GeoPolars  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="../_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="../_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/sphinx-design.min.css?v=6a604523" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="../_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="../_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=ccdb6887"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="../_static/design-tabs.js?v=fcb327ea"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'reference/common_arguments';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="../_static/js/posthog-init.js?v=84544c0f"></script>
+    <link rel="canonical" href="https://docs.geo.pola.rs/api/python/stable/reference/common_arguments.html" />
+    <link rel="index" title="Index" href="../genindex.html" />
+    <link rel="search" title="Search" href="../search.html" />
+    <link rel="prev" title="geopolars.with_covering" href="api/geopolars.with_covering.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="../_static/searchtools.js"></script>
+    <script src="../_static/language_data.js"></script>
+    <script src="../searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="../search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="../index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">GeoPolars  documentation</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Python API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/pola-rs/geopolars" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+    <button type="button" class="pst-navbar-icon sidebar-toggle secondary-toggle" aria-label="On this page" aria-expanded="false" aria-controls="pst-secondary-sidebar-modal">
+      <span class="fa-solid fa-outdent"></span>
+    </button>
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item current active">
+  <a class="nav-link nav-internal" href="index.html">
+    Python API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/pola-rs/geopolars" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+    <div class="sidebar-primary-items__start sidebar-primary__section">
+        <div class="sidebar-primary-item pst-sidebar-collapse"><button type="button" id="pst-collapse-sidebar-button" aria-expanded="true" aria-controls="pst-primary-sidebar">
+  <svg class="pst-icon" role="img" aria-hidden="true" focusable="false" viewBox="0 0 16 16" xmlns="http://www.w3.org/2000/svg">
+    <path fill="currentColor" d="M3 15.5C2.36232 15.5 1.74874 15.2564 1.28478 14.8189C0.820828 14.3815 0.541576 13.7832 0.504167 13.1467L0.5 13L0.5 3C0.499965 2.36232 0.743605 1.74874 1.18107 1.28478C1.61854 0.820828 2.21676 0.541576 2.85333 0.504167L3 0.5L13 0.5C13.6377 0.499965 14.2513 0.743605 14.7152 1.18107C15.1792 1.61854 15.4584 2.21676 15.4958 2.85333L15.5 3L15.5 13C15.5 13.6377 15.2564 14.2513 14.8189 14.7152C14.3815 15.1792 13.7832 15.4584 13.1467 15.4958L13 15.5L3 15.5ZM3 13.8333L10.5 13.8333L10.5 2.16667L3 2.16667C2.79589 2.16669 2.59889 2.24163 2.44636 2.37726C2.29383 2.5129 2.19638 2.69979 2.1725 2.9025L2.16667 3L2.16667 13C2.16669 13.2041 2.24163 13.4011 2.37726 13.5536C2.5129 13.7062 2.69979 13.8036 2.9025 13.8275L3 13.8333ZM6.65583 10.325L6.5775 10.2558L4.91083 8.58917C4.76735 8.44567 4.68116 8.25476 4.66843 8.05223C4.65569 7.84971 4.71729 7.6495 4.84167 7.48917L4.91083 7.41083L6.5775 5.74417C6.72747 5.59471 6.9287 5.50794 7.14032 5.50148C7.35194 5.49502 7.55809 5.56935 7.7169 5.70937C7.8757 5.8494 7.97525 6.04463 7.99533 6.25539C8.01541 6.46616 7.95451 6.67667 7.825 6.84417L7.75583 6.9225L6.67917 8L7.75583 9.0775C7.89931 9.22099 7.98551 9.41191 7.99824 9.61443C8.01097 9.81695 7.94938 10.0172 7.825 10.1775L7.75583 10.2558C7.61234 10.3993 7.42142 10.4855 7.2189 10.4982C7.01638 10.511 6.81617 10.4494 6.65583 10.325Z"/>
+  </svg>
+  <span class="pst-collapse-sidebar-label">Collapse Sidebar</span>
+  <span class="pst-expand-sidebar-label">Expand Sidebar</span>
+</button></div>
+        <div class="sidebar-primary-item">
+
+<nav class="bd-docs-nav bd-links"
+     aria-label="Section Navigation">
+  <p class="bd-links__title" role="heading" aria-level="1">Section Navigation</p>
+  <div class="bd-toc-item navbar-nav"><ul class="nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="geo/index.html">Geo</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/construction.html">Construction</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.point.html">geopolars.point</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_point.html">geopolars.multi_point</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_point_from_columns.html">geopolars.multi_point_from_columns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_point_from_points.html">geopolars.multi_point_from_points</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.line_string.html">geopolars.line_string</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.line_string_from_columns.html">geopolars.line_string_from_columns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.line_string_from_vertices.html">geopolars.line_string_from_vertices</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_line_string.html">geopolars.multi_line_string</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_line_string_from_columns.html">geopolars.multi_line_string_from_columns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_line_string_from_line_strings.html">geopolars.multi_line_string_from_line_strings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.polygons_from_coordinates.html">geopolars.polygons_from_coordinates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.polygons_from_nested_coordinates.html">geopolars.polygons_from_nested_coordinates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.polygons_from_rings_in_separate_columns.html">geopolars.polygons_from_rings_in_separate_columns</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.polygons_from_rings_in_single_column.html">geopolars.polygons_from_rings_in_single_column</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_polygons_from_coordinates.html">geopolars.multi_polygons_from_coordinates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_polygons_from_nested_coordinates.html">geopolars.multi_polygons_from_nested_coordinates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.multi_polygons_from_polygons.html">geopolars.multi_polygons_from_polygons</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.CloseRings.html">geopolars.CloseRings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.box.html">geopolars.box</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/encoding.html">WKB and WKT</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.from_wkb.html">geopolars.from_wkb</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.to_wkb.html">geopolars.to_wkb</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.from_wkt.html">geopolars.from_wkt</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.to_wkt.html">geopolars.to_wkt</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/components.html">Components</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.x.html">geopolars.x</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.y.html">geopolars.y</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.z.html">geopolars.z</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.m.html">geopolars.m</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.count_coordinates.html">geopolars.count_coordinates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.exterior.html">geopolars.exterior</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.interior.html">geopolars.interior</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.boundary.html">geopolars.boundary</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.parts.html">geopolars.parts</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/measurement.html">Measurement</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.area.html">geopolars.area</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.length.html">geopolars.length</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.distance.html">geopolars.distance</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.bounds.html">geopolars.bounds</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.total_bounds.html">geopolars.total_bounds</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.centroid.html">geopolars.centroid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.mean_coordinate.html">geopolars.mean_coordinate</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/predicates.html">Predicates</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_empty.html">geopolars.is_empty</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_ring.html">geopolars.is_ring</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_simple.html">geopolars.is_simple</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_ccw.html">geopolars.is_ccw</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.has_repeats_in_succession.html">geopolars.has_repeats_in_succession</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_equal.html">geopolars.is_equal</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_topologically_equal.html">geopolars.is_topologically_equal</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.relate.html">geopolars.relate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.rings_overlap.html">geopolars.rings_overlap</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/validity.html">Validity and repair</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_valid_geoarrow.html">geopolars.is_valid_geoarrow</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_valid_ogc.html">geopolars.is_valid_ogc</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.null_out_invalid_geoarrow.html">geopolars.null_out_invalid_geoarrow</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.null_out_invalid_ogc.html">geopolars.null_out_invalid_ogc</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.close_rings.html">geopolars.close_rings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.filter_coordinates.html">geopolars.filter_coordinates</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.NonFinite.html">geopolars.NonFinite</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.fix_out_of_bounds.html">geopolars.fix_out_of_bounds</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.OutOfBounds.html">geopolars.OutOfBounds</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.remove_repeats_in_succession.html">geopolars.remove_repeats_in_succession</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/transformation.html">Transformation</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.translate.html">geopolars.translate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.affine_transform.html">geopolars.affine_transform</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.rotate.html">geopolars.rotate</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.rotate_about_centroid.html">geopolars.rotate_about_centroid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.scale.html">geopolars.scale</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.scale_about_centroid.html">geopolars.scale_about_centroid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.skew.html">geopolars.skew</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.skew_about_centroid.html">geopolars.skew_about_centroid</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.snap_to_grid.html">geopolars.snap_to_grid</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/crs.html">Coordinate reference systems</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.crs.html">geopolars.crs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.set_crs.html">geopolars.set_crs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.crs_to_projjson.html">geopolars.crs_to_projjson</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.to_crs.html">geopolars.to_crs</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.is_geographic.html">geopolars.is_geographic</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.wrap_longitude.html">geopolars.wrap_longitude</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/modification.html">Modification</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.force_2d.html">geopolars.force_2d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.force_3d.html">geopolars.force_3d</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.force_m.html">geopolars.force_m</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.without_m.html">geopolars.without_m</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.reverse.html">geopolars.reverse</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.to_ccw.html">geopolars.to_ccw</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.to_cw.html">geopolars.to_cw</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.sort_parts.html">geopolars.sort_parts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.add_holes.html">geopolars.add_holes</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.add_parts.html">geopolars.add_parts</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.join_line_strings.html">geopolars.join_line_strings</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.to_polygon.html">geopolars.to_polygon</a></li>
+</ul>
+</details></li>
+<li class="toctree-l2 has-children"><a class="reference internal" href="geo/operations.html">Geometric operations</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.buffer.html">geopolars.buffer</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.offset_curve.html">geopolars.offset_curve</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.convex_hull.html">geopolars.convex_hull</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.simplify.html">geopolars.simplify</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.line_interpolate_point.html">geopolars.line_interpolate_point</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.intersection.html">geopolars.intersection</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.difference.html">geopolars.difference</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.shortest_line_between.html">geopolars.shortest_line_between</a></li>
+<li class="toctree-l3"><a class="reference internal" href="geo/api/geopolars.hausdorff_line_between.html">geopolars.hausdorff_line_between</a></li>
+</ul>
+</details></li>
+</ul>
+</details></li>
+</ul>
+<ul class="current nav bd-sidenav">
+<li class="toctree-l1 has-children"><a class="reference internal" href="datatypes.html">Data types</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.GeoArrowType.html">geopolars.datatypes.GeoArrowType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PointType.html">geopolars.datatypes.PointType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.LineStringType.html">geopolars.datatypes.LineStringType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PolygonType.html">geopolars.datatypes.PolygonType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPointType.html">geopolars.datatypes.MultiPointType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiLineStringType.html">geopolars.datatypes.MultiLineStringType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPolygonType.html">geopolars.datatypes.MultiPolygonType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PointXY.html">geopolars.datatypes.PointXY</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PointXYZ.html">geopolars.datatypes.PointXYZ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PointXYM.html">geopolars.datatypes.PointXYM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PointXYZM.html">geopolars.datatypes.PointXYZM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.LineStringXY.html">geopolars.datatypes.LineStringXY</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.LineStringXYZ.html">geopolars.datatypes.LineStringXYZ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.LineStringXYM.html">geopolars.datatypes.LineStringXYM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.LineStringXYZM.html">geopolars.datatypes.LineStringXYZM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PolygonXY.html">geopolars.datatypes.PolygonXY</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PolygonXYZ.html">geopolars.datatypes.PolygonXYZ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PolygonXYM.html">geopolars.datatypes.PolygonXYM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.PolygonXYZM.html">geopolars.datatypes.PolygonXYZM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPointXY.html">geopolars.datatypes.MultiPointXY</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPointXYZ.html">geopolars.datatypes.MultiPointXYZ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPointXYM.html">geopolars.datatypes.MultiPointXYM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPointXYZM.html">geopolars.datatypes.MultiPointXYZM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiLineStringXY.html">geopolars.datatypes.MultiLineStringXY</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiLineStringXYZ.html">geopolars.datatypes.MultiLineStringXYZ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiLineStringXYM.html">geopolars.datatypes.MultiLineStringXYM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiLineStringXYZM.html">geopolars.datatypes.MultiLineStringXYZM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPolygonXY.html">geopolars.datatypes.MultiPolygonXY</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPolygonXYZ.html">geopolars.datatypes.MultiPolygonXYZ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPolygonXYM.html">geopolars.datatypes.MultiPolygonXYM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.MultiPolygonXYZM.html">geopolars.datatypes.MultiPolygonXYZM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.BoxType.html">geopolars.datatypes.BoxType</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.BoxXY.html">geopolars.datatypes.BoxXY</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.BoxXYZ.html">geopolars.datatypes.BoxXYZ</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.BoxXYM.html">geopolars.datatypes.BoxXYM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.BoxXYZM.html">geopolars.datatypes.BoxXYZM</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.Wkb.html">geopolars.datatypes.Wkb</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.datatypes.Wkt.html">geopolars.datatypes.Wkt</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="functions.html">Functions</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.col.html">geopolars.col</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.as_plugin.html">geopolars.as_plugin</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.PluginExpr.html">geopolars.PluginExpr</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="io.html">Input/output</a><details><summary><span class="toctree-toggle" role="presentation"><i class="fa-solid fa-chevron-down"></i></span></summary><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/geopolars.with_covering.html">geopolars.with_covering</a></li>
+</ul>
+</details></li>
+<li class="toctree-l1 current active"><a aria-current="page" class="current reference internal" href="#">Common arguments</a></li>
+</ul>
+</div>
+</nav></div>
+    </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none">
+<div class="header-article-items header-article__inner">
+  
+    <div class="header-article-items__start">
+      
+        <div class="header-article-item">
+
+<nav aria-label="Breadcrumb" class="d-print-none">
+  <ul class="bd-breadcrumbs">
+    
+    <li class="breadcrumb-item breadcrumb-home">
+      <a href="../index.html" class="nav-link" aria-label="Home">
+        <i class="fa-solid fa-house"></i>
+      </a>
+    </li>
+    
+    <li class="breadcrumb-item"><a href="index.html" class="nav-link">Python API reference</a></li>
+    
+    <li class="breadcrumb-item active" aria-current="page"><span class="ellipsis">Common arguments</span></li>
+  </ul>
+</nav>
+</div>
+      
+    </div>
+  
+  
+</div>
+</div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+  <section id="common-arguments">
+<h1>Common arguments<a class="headerlink" href="#common-arguments" title="Link to this heading">#</a></h1>
+<p>There are a few arguments that show up in many expressions.
+Rather than repeating them everywhere (and risking doc drift), they are all described here.
+An expression uses these where they fit,
+rather than defining a new argument for the same thing in slightly different words.</p>
+<p>The sections describe the target API.
+The table at the end lists arguments that only a few expressions share, as they are now.</p>
+<section id="errors">
+<h2>Errors<a class="headerlink" href="#errors" title="Link to this heading">#</a></h2>
+<section id="on-row-error-literal-null-raise-raise">
+<span id="arg-on-row-error"></span><h3><code class="code docutils literal notranslate"><span class="pre">on_row_error:</span> <span class="pre">Literal[&quot;null&quot;,</span> <span class="pre">&quot;raise&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;raise&quot;</span></code><a class="headerlink" href="#on-row-error-literal-null-raise-raise" title="Link to this heading">#</a></h3>
+<p>Some kernels can error depending on the data in a row.
+Something could be out of bounds, or a line might cross itself where an expression requires it not to.
+With the <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> variable, you can set what to do if that happens.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">on_row_error=&quot;raise&quot;</span></code> stops processing, and returns the error that was raised.
+This is useful if you want to inspect the exact error that was raised.
+This is the (strict) default to agree with Polars.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">on_row_error=&quot;null&quot;</span></code> instructs the kernel to simply mark the resulting row as null.
+The total rows coming out of the expression then does not change.</p></li>
+</ul>
+<p>This parameter does not affect how error handling outside the per-row part is done.
+If there is an error in the setup, it can still fail the entire query even if <code class="code docutils literal notranslate"><span class="pre">on_row_error=&quot;null&quot;</span></code> is set.</p>
+</section>
+<section id="early-coord-check-literal-finite-off-finite-and-empty">
+<span id="arg-early-coord-check"></span><h3><code class="code docutils literal notranslate"><span class="pre">early_coord_check:</span> <span class="pre">Literal[&quot;finite&quot;,</span> <span class="pre">&quot;off&quot;,</span> <span class="pre">&quot;finite_and_empty&quot;]</span></code><a class="headerlink" href="#early-coord-check-literal-finite-off-finite-and-empty" title="Link to this heading">#</a></h3>
+<p>This argument controls a shortcut path to allow faster execution in some cases.
+It controls a pass over the coordinates of a row to find non-finite and/or empty values
+in operations that do a lot of work that would be thrown away if there is a NaN.
+This allows it to save needing to do that work in the first place.
+It costs a little to check it for every row, so that some rows do not have to be worked on at all.
+Turn it off when you know your data holds (almost) no invalid data.
+Leave it on when it holds many, as skipping their work is then the bigger saving.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">early_coord_check=&quot;off&quot;</span></code> skips this extra pass.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">early_coord_check=&quot;finite&quot;</span></code> (default for native kernels) checks for a NaN or infinite <code class="code docutils literal notranslate"><span class="pre">x</span></code> or <code class="code docutils literal notranslate"><span class="pre">y</span></code>.
+The empty point (which is represented as an all-NaN) is allowed.
+It then either marks the row as NaN for single-value returns, or errors if the row result is not a float.
+For example, a GEOS kernel marks the row as an error instead.
+<code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> handles the error case.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">early_coord_check=&quot;finite_and_empty&quot;</span></code> (default for GEOS kernels) does the same as the above,
+but also for an empty point inside a geometry.
+It will try to honour the ‘empty’ where possible.</p></li>
+</ul>
+<p>This argument is very useful for kernels that forward to GEOS.
+GEOS cannot handle an empty point inside a geometry, nor any other NaN or infinite x or y
+(see <a class="reference external" href="https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#non-finite-and-inner-empties-in-geos-backed-kernels">Non-finite and inner empties in GEOS-backed kernels</a> in the user guide).
+These kernels run the check while they convert a row into a GEOS geometry.</p>
+<p>With the check on, a NaN or infinite coordinate never comes out as a plausible finite number
+(see <a class="reference external" href="https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#non-finite">Non-finite</a> in the user guide).
+Turning it off gives the same result for most rows,
+but it is not guaranteed to always give the same values.
+A native kernel may give a different non-finite outcome,
+such as infinity instead of NaN, or an error that the check would have caught first.</p>
+<div class="admonition note">
+<p class="admonition-title">Note</p>
+<p>With <code class="code docutils literal notranslate"><span class="pre">early_coord_check=&quot;off&quot;</span></code>, a GEOS kernel cannot guarantee that the result stays non-finite,
+as GEOS sometimes handles these internally inconsistently.
+For example, it silently returns (4, 0) for a distance of 0.5 along a line with a NaN vertex.</p>
+</div>
+<p>With <code class="code docutils literal notranslate"><span class="pre">early_coord_check=&quot;finite&quot;</span></code>, an empty point inside a geometry goes to GEOS.
+What GEOS does with it depends on the operation, and often on where the point is:</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>Operation</p></th>
+<th class="head"><p>An empty point inside a geometry</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">buffer</span></code>, <code class="code docutils literal notranslate"><span class="pre">offset_curve</span></code></p></td>
+<td><p>is left out</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">simplify</span></code></p></td>
+<td><p>is left out, but kept as the first vertex</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">simplify</span></code> with <code class="code docutils literal notranslate"><span class="pre">preserve_topology=True</span></code></p></td>
+<td><p>fails the row</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">intersection</span></code>, <code class="code docutils literal notranslate"><span class="pre">difference</span></code>, <code class="code docutils literal notranslate"><span class="pre">shortest_line_between</span></code></p></td>
+<td><p>fails the row</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">relate</span></code></p></td>
+<td><p>fails the row, unless it is the first vertex</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">convex_hull</span></code></p></td>
+<td><p>is left out, but as the first vertex of a line or ring gives a hull that <code class="code docutils literal notranslate"><span class="pre">degenerate_hulls</span></code> decides on</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">line_interpolate_point</span></code></p></td>
+<td><p>gives a wrong point</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">is_topologically_equal</span></code></p></td>
+<td><p>gives a wrong answer</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>If this is a function that also takes <code class="code docutils literal notranslate"><span class="pre">include_m</span></code>/<code class="code docutils literal notranslate"><span class="pre">include_z</span></code>,
+the check only includes the coordinates that these flags specify.</p>
+</section>
+</section>
+<section id="crs">
+<h2>CRS<a class="headerlink" href="#crs" title="Link to this heading">#</a></h2>
+<section id="crs-str-none-none">
+<span id="arg-crs"></span><h3><code class="code docutils literal notranslate"><span class="pre">crs:</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code><a class="headerlink" href="#crs-str-none-none" title="Link to this heading">#</a></h3>
+<p>The CRS to label the output with,
+in any form described under “Declaring a CRS” in <code class="code docutils literal notranslate"><span class="pre">docs/source/geo/concepts/crs.md</span></code>.</p>
+<p>For a constructor built from parts, it sets the CRS of parts that declare none,
+and refuses parts that already declare another (<code class="code docutils literal notranslate"><span class="pre">MetadataKwargs::apply</span></code> in <code class="code docutils literal notranslate"><span class="pre">src/geoarrow/crs.rs</span></code>).
+It only labels, and never reprojects (except for the kernel that actually projects, of course).</p>
+<p>Related: <code class="code docutils literal notranslate"><span class="pre">shortest_line_between(in_crs=None)</span></code> reprojects both sides to <code class="code docutils literal notranslate"><span class="pre">in_crs</span></code> before measuring.
+It is marked experimental.</p>
+</section>
+<section id="distance-method-literal-auto-planar-geodesic-auto">
+<span id="arg-distance-method"></span><h3><code class="code docutils literal notranslate"><span class="pre">distance_method:</span> <span class="pre">Literal[&quot;auto&quot;,</span> <span class="pre">&quot;planar&quot;,</span> <span class="pre">&quot;geodesic&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;auto&quot;</span></code><a class="headerlink" href="#distance-method-literal-auto-planar-geodesic-auto" title="Link to this heading">#</a></h3>
+<p>This chooses whether distances or areas are measured on the plane or along the ellipsoid.
+For more information on the difference between the options,
+see <code class="code docutils literal notranslate"><span class="pre">docs/source/geo/concepts/crs.md</span></code>.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">distance_method=&quot;planar&quot;</span></code> looks at the coordinate data as-is.
+This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
+but in longitude/latitude you end up with distances in degrees.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">distance_method=&quot;geodesic&quot;</span></code> gets the distances on the CRS-defined ellipsoid.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">distance_method=&quot;auto&quot;</span></code> (default) looks at the CRS to switch between the other two modes,
+depending on whether the expression measures something length-like or area-like.
+Both use <code class="code docutils literal notranslate"><span class="pre">&quot;planar&quot;</span></code> without a CRS.
+A CRS that is not defined on longitude/latitude, such as a geocentric one,
+has no ellipsoid to measure along, so it is refused at plan time unless <code class="code docutils literal notranslate"><span class="pre">&quot;planar&quot;</span></code> is asked for.</p>
+<ul>
+<li><p>A length-like measurement uses <code class="code docutils literal notranslate"><span class="pre">&quot;planar&quot;</span></code> in a projected CRS, and <code class="code docutils literal notranslate"><span class="pre">&quot;geodesic&quot;</span></code> in any other.
+A projected CRS made for measuring such as a UTM zone or a national grid like EPSG:28992
+are specifically designed to make a planar approximation accurate,
+keeping distances to within about 0.1% inside its area of use,
+Others do not: for example, Web Mercator (EPSG:3857) stretches distances by 1/cos(latitude),
+about 1.6 times at 52°N.
+TODO: better choosing
+Pass <code class="code docutils literal notranslate"><span class="pre">distance_method=&quot;geodesic&quot;</span></code> for such a CRS.</p></li>
+<li><p>An area-like measurement only uses <code class="code docutils literal notranslate"><span class="pre">&quot;planar&quot;</span></code> in an equal-area CRS,
+and <code class="code docutils literal notranslate"><span class="pre">&quot;geodesic&quot;</span></code> in any other, projected ones included,
+as a projection that keeps distances close need not keep areas close.</p></li>
+</ul>
+</li>
+</ul>
+</section>
+<section id="allow-geographic-bool-false">
+<span id="arg-allow-geographic"></span><h3><code class="code docutils literal notranslate"><span class="pre">allow_geographic:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">False</span></code><a class="headerlink" href="#allow-geographic-bool-false" title="Link to this heading">#</a></h3>
+<p>Passed to functions that take a distance as an <em>input</em>, such as <code class="code docutils literal notranslate"><span class="pre">buffer</span></code>, <code class="code docutils literal notranslate"><span class="pre">simplify</span></code> and <code class="code docutils literal notranslate"><span class="pre">offset_curve</span></code>.
+This functions as a little guard rail so you don’t accidentally run such a function on longitude/latitude data,
+as the result is probably not what you’re looking for.
+Such a distance only really makes sense on data in a projected CRS,
+where it is in the unit of the plane, while in longitude/latitude, it would be in degrees.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">allow_geographic</span> <span class="pre">=</span> <span class="pre">False</span></code> raises an error at plan time if you try to run
+a function with data in a geographic CRS.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">allow_geographic</span> <span class="pre">=</span> <span class="pre">True</span></code> shows that you know what you are doing,
+and intentionally want to express distances in degrees.</p></li>
+</ul>
+</section>
+<section id="on-out-of-bounds-literal-auto-ignore-error-null-auto">
+<span id="arg-on-out-of-bounds"></span><h3><code class="code docutils literal notranslate"><span class="pre">on_out_of_bounds:</span> <span class="pre">Literal[&quot;auto&quot;,</span> <span class="pre">&quot;ignore&quot;,</span> <span class="pre">&quot;error&quot;,</span> <span class="pre">&quot;null&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;auto&quot;</span></code><a class="headerlink" href="#on-out-of-bounds-literal-auto-ignore-error-null-auto" title="Link to this heading">#</a></h3>
+<p>A coordinate outside the bounds of its CRS (a latitude of 91°, say) is not a place,
+so measuring it gives NaN, <code class="code docutils literal notranslate"><span class="pre">0.0</span></code>, or a wrong number without warning.
+This argument checks for such coordinates.
+<code class="code docutils literal notranslate"><span class="pre">crs_bounds</span></code> picks the bounds to check against, with the same values as in <code class="code docutils literal notranslate"><span class="pre">fix_out_of_bounds</span></code>.
+Its default here is <code class="code docutils literal notranslate"><span class="pre">&quot;crs_wrapped_longitude&quot;</span></code>, which lets longitudes from 180 to 360 pass.
+Data stored from 0 to 360 then measures as it would from -180 to 180,
+as does a box across the antimeridian (see <code class="code docutils literal notranslate"><span class="pre">to_polygon</span></code>).</p>
+<p>A non-finite <code class="code docutils literal notranslate"><span class="pre">x</span></code> or <code class="code docutils literal notranslate"><span class="pre">y</span></code> never lies outside the bounds, so neither does an empty point inside a geometry
+(see <a class="reference external" href="https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#bounds">Bounds</a> in the user guide).
+When <code class="code docutils literal notranslate"><span class="pre">area</span></code> measures geodesically, <code class="code docutils literal notranslate"><span class="pre">early_coord_check</span></code> runs first.
+A row that fails it gets NaN, without its coordinates being checked against the bounds.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">on_out_of_bounds=&quot;auto&quot;</span></code> (default) is <code class="code docutils literal notranslate"><span class="pre">&quot;error&quot;</span></code> when measuring geodesic,
+and <code class="code docutils literal notranslate"><span class="pre">&quot;ignore&quot;</span></code> when measuring planar, which then does not ask PROJ for any bounds.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">on_out_of_bounds=&quot;error&quot;</span></code> fails the row, and <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> handles it.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">on_out_of_bounds=&quot;null&quot;</span></code> makes the row null, whatever <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> says.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">on_out_of_bounds=&quot;ignore&quot;</span></code> skips the check, and its extra pass over the coordinates.</p></li>
+</ul>
+<p>A column without a CRS, or with a projected CRS and bounds not taken from its area of use,
+has no bounds, so it is not checked.</p>
+</section>
+</section>
+<section id="comparing-coordinates">
+<h2>Comparing coordinates<a class="headerlink" href="#comparing-coordinates" title="Link to this heading">#</a></h2>
+<section id="abs-tol-float-none-none-rel-tol-float-none-none">
+<span id="arg-abs-tol"></span><h3><code class="code docutils literal notranslate"><span class="pre">abs_tol:</span> <span class="pre">float</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code>, <code class="code docutils literal notranslate"><span class="pre">rel_tol:</span> <span class="pre">float</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code><a class="headerlink" href="#abs-tol-float-none-none-rel-tol-float-none-none" title="Link to this heading">#</a></h3>
+<p>These are used to denote tolerances for equality/coincidence checks.
+These are modelled after Polars’ arguments of the same name.
+Setting either only requires them to be close, as in <code class="code docutils literal notranslate"><span class="pre">pl.Expr.is_close</span></code>.
+By default (both <code class="code docutils literal notranslate"><span class="pre">None</span></code>), they have to be <em>exactly</em> equal (<code class="code docutils literal notranslate"><span class="pre">0.0</span></code>).
+Values are compared <em>on every axis</em>, not as a vector magnitude.
+Neither value can be negative or NaN. This will return an error at plan time.</p>
+</section>
+<section id="include-z-bool-true-include-m-bool-true">
+<span id="arg-include-z"></span><h3><code class="code docutils literal notranslate"><span class="pre">include_z:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">True</span></code>, <code class="code docutils literal notranslate"><span class="pre">include_m:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">True</span></code><a class="headerlink" href="#include-z-bool-true-include-m-bool-true" title="Link to this heading">#</a></h3>
+<p>These flags control whether a certain axis is included in a comparison
+(e.g. equality, distance).
+The x and y axes are always included, but sometimes it is better to leave the z and m values out.</p>
+<p>Both are included by default.
+Either flag is ignored for a geometry without that axis.</p>
+</section>
+</section>
+<section id="building-and-repairing-geometries">
+<h2>Building and repairing geometries<a class="headerlink" href="#building-and-repairing-geometries" title="Link to this heading">#</a></h2>
+<section id="close-closerings-none-none">
+<span id="arg-close"></span><h3><code class="code docutils literal notranslate"><span class="pre">close:</span> <span class="pre">CloseRings</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code><a class="headerlink" href="#close-closerings-none-none" title="Link to this heading">#</a></h3>
+<p>This argument determines how rings are checked to be closed,
+and therefore what is done if they are not,
+as being closed is required to be valid GeoArrow.
+The default (<code class="code docutils literal notranslate"><span class="pre">close=None</span></code>) acknowledges that open rings are invalid, and marks polygons null.
+<code class="code docutils literal notranslate"><span class="pre">CloseRings(snap_z=False,</span> <span class="pre">snap_m=False)</span></code> instead closes open rings before they are checked.</p>
+</section>
+<section id="null-parts-literal-drop-null-null">
+<span id="arg-null-parts"></span><h3><code class="code docutils literal notranslate"><span class="pre">null_parts:</span> <span class="pre">Literal[&quot;drop&quot;,</span> <span class="pre">&quot;null&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;null&quot;</span></code><a class="headerlink" href="#null-parts-literal-drop-null-null" title="Link to this heading">#</a></h3>
+<p>This argument says what happens to (new) null parts in constructors
+and functions that add to a geometry like <code class="code docutils literal notranslate"><span class="pre">add_parts</span></code>.
+This acts independently of <a class="reference internal" href="#arg-empty-parts"><span class="std std-ref">empty_parts</span></a>.
+Existing parts are not affected.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">null_parts=&quot;drop&quot;</span></code> leaves out the null parts. The other parts of the row are still added.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">null_parts=&quot;null&quot;</span></code> makes the resulting row null.</p></li>
+</ul>
+</section>
+<section id="empty-parts-literal-keep-drop-keep">
+<span id="arg-empty-parts"></span><h3><code class="code docutils literal notranslate"><span class="pre">empty_parts:</span> <span class="pre">Literal[&quot;keep&quot;,</span> <span class="pre">&quot;drop&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;keep&quot;</span></code><a class="headerlink" href="#empty-parts-literal-keep-drop-keep" title="Link to this heading">#</a></h3>
+<p>This argument says what happens to (new) empty parts in constructors
+and functions that add to a geometry like <code class="code docutils literal notranslate"><span class="pre">add_parts</span></code>.
+It is independent of <code class="code docutils literal notranslate"><span class="pre">null_parts</span></code>.
+Existing parts are not affected.</p>
+<p>Empty parts are found as <a class="reference external" href="https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#empty-geometries">Empty geometries</a> in the user guide.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">empty_parts=&quot;keep&quot;</span></code> adds an empty part like any other.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">empty_parts=&quot;drop&quot;</span></code> leaves out the empty parts.</p></li>
+</ul>
+</section>
+<section id="short-lines-literal-null-keep-empty-null">
+<span id="arg-short-lines"></span><h3><code class="code docutils literal notranslate"><span class="pre">short_lines:</span> <span class="pre">Literal[&quot;null&quot;,</span> <span class="pre">&quot;keep&quot;,</span> <span class="pre">&quot;empty&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;null&quot;</span></code><a class="headerlink" href="#short-lines-literal-null-keep-empty-null" title="Link to this heading">#</a></h3>
+<p>Some operations remove coordinates. This can leave a linestring too short (single vertex),
+or a ring that does not enclose any area (&lt;4 vertices, due to needing to repeat the last vertex).
+This argument says what should happen to such a thing.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">short_lines=&quot;null&quot;</span></code> makes this entire geometry (row) null.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">short_lines=&quot;keep&quot;</span></code> keeps the line as it is. This can cause invalid OGC geometries.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">short_lines=&quot;empty&quot;</span></code> turns the line into an empty line.
+For a single linestring, this makes the outer geometry an empty geometry.
+For a multilinestring, this makes that one line an empty line.
+For a (multi)polygon, this means the polygon will now have an empty ring.
+If there are still non-empty holes,
+what is done to an empty outer ring depends on the <code class="code docutils literal notranslate"><span class="pre">empty_polygon_exterior</span></code> value.</p></li>
+</ul>
+</section>
+<section id="empty-polygon-exterior-literal-keep-null-error-empty-null">
+<span id="arg-empty-polygon-exterior"></span><h3><code class="code docutils literal notranslate"><span class="pre">empty_polygon_exterior:</span> <span class="pre">Literal[&quot;keep&quot;,</span> <span class="pre">&quot;null&quot;,</span> <span class="pre">&quot;error&quot;,</span> <span class="pre">&quot;empty&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;null&quot;</span></code><a class="headerlink" href="#empty-polygon-exterior-literal-keep-null-error-empty-null" title="Link to this heading">#</a></h3>
+<p>GeoArrow allows you to have an empty polygon exterior but a non-empty hole.
+Most of the time this is not a meaningful polygon though.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p><code class="code docutils literal notranslate"><span class="pre">empty_polygon_exterior</span></code></p></th>
+<th class="head"><p>a polygon a kernel would give an empty exterior and a hole with vertices</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">&quot;null&quot;</span></code> (the default)</p></td>
+<td><p>is null</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">&quot;error&quot;</span></code></p></td>
+<td><p>goes to <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">&quot;empty&quot;</span></code></p></td>
+<td><p>loses its holes, so it is the empty polygon</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">&quot;keep&quot;</span></code></p></td>
+<td><p>keeps its holes: valid GeoArrow, but not valid OGC</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>With <code class="code docutils literal notranslate"><span class="pre">&quot;keep&quot;</span></code>, running such a polygon through other expressions might give unexpected results.</p>
+</section>
+</section>
+<section id="output-geometry">
+<h2>Output geometry<a class="headerlink" href="#output-geometry" title="Link to this heading">#</a></h2>
+<section id="new-ring-orientation-literal-keep-ccw-cw-keep">
+<span id="arg-new-ring-orientation"></span><h3><code class="code docutils literal notranslate"><span class="pre">new_ring_orientation:</span> <span class="pre">Literal[&quot;keep&quot;,</span> <span class="pre">&quot;ccw&quot;,</span> <span class="pre">&quot;cw&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;keep&quot;</span></code><a class="headerlink" href="#new-ring-orientation-literal-keep-ccw-cw-keep" title="Link to this heading">#</a></h3>
+<p>Some functions add new rings,
+which might run another way than the rest of your geometry
+(see “New rings” in <code class="code docutils literal notranslate"><span class="pre">docs/source/geo/concepts/winding-order.md</span></code>).
+In these cases, you can ask what should be done with the newly added rings:</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">new_ring_orientation=&quot;keep&quot;</span></code> keeps the rings as-is. This is the cheapest option.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">new_ring_orientation=&quot;ccw&quot;</span></code> forces the rings to be oriented counter-clockwise.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">new_ring_orientation=&quot;cw&quot;</span></code> forces the rings to be oriented clockwise.</p></li>
+</ul>
+<p>What counts as a new ring:</p>
+<ul class="simple">
+<li><p>GEOS output: all rings.</p></li>
+<li><p>add_holes: only the added holes.</p></li>
+</ul>
+</section>
+<section id="new-holes-literal-opposite-same-opposite">
+<span id="arg-new-holes"></span><h3><code class="code docutils literal notranslate"><span class="pre">new_holes:</span> <span class="pre">Literal[&quot;opposite&quot;,</span> <span class="pre">&quot;same&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;opposite&quot;</span></code><a class="headerlink" href="#new-holes-literal-opposite-same-opposite" title="Link to this heading">#</a></h3>
+<p>This complements the <code class="code docutils literal notranslate"><span class="pre">new_ring_orientation</span></code> argument,
+so it only affects newly transformed/built/converted rings.
+<code class="code docutils literal notranslate"><span class="pre">new_holes=&quot;opposite&quot;</span></code> makes the holes go against the direction <code class="code docutils literal notranslate"><span class="pre">new_ring_orientation</span></code> asks for.
+<code class="code docutils literal notranslate"><span class="pre">new_holes=&quot;same&quot;</span></code> makes them follow the same direction.</p>
+<p>This option does nothing if <code class="code docutils literal notranslate"><span class="pre">new_ring_orientation=&quot;keep&quot;</span></code></p>
+</section>
+<section id="promote-to-multi-literal-never-auto-always-auto">
+<span id="arg-promote-to-multi"></span><h3><code class="code docutils literal notranslate"><span class="pre">promote_to_multi:</span> <span class="pre">Literal[&quot;never&quot;,</span> <span class="pre">&quot;auto&quot;,</span> <span class="pre">&quot;always&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;auto&quot;</span></code><a class="headerlink" href="#promote-to-multi-literal-never-auto-always-auto" title="Link to this heading">#</a></h3>
+<p>Some operations can result in a shape falling into several parts.
+For example, taking the difference between two polygons can cause the polygon to be cut into two.
+A column holds a single kind of geometry
+(see “One kind per column” in <code class="code docutils literal notranslate"><span class="pre">docs/source/geo/concepts/geometry-types.md</span></code>),
+so this argument decides what happens in such a case.
+This is mostly a concern when using GEOS kernels.</p>
+<ul class="simple">
+<li><p><code class="code docutils literal notranslate"><span class="pre">promote_to_multi=&quot;never&quot;</span></code> expects every output to be a single geometry.
+Anything that results in multiple geometries is considered an error.
+How this error is then handled depends on the setting of the <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> argument.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">promote_to_multi=&quot;auto&quot;</span></code> (default) outputs a <code class="code docutils literal notranslate"><span class="pre">Multi*</span></code> where the result can fall into several parts.
+This is decided while the plan is built, from the input kinds and the other arguments, not row by row.
+<code class="code docutils literal notranslate"><span class="pre">buffer</span></code>, for example, only looks at <code class="code docutils literal notranslate"><span class="pre">distance</span></code>.
+A <code class="code docutils literal notranslate"><span class="pre">distance</span></code> column, or one of at most 0, gives a <code class="code docutils literal notranslate"><span class="pre">MultiPolygon</span></code> for every input.
+That includes a point, which never splits.
+Each expression documents what <code class="code docutils literal notranslate"><span class="pre">&quot;auto&quot;</span></code> means for it.</p></li>
+<li><p><code class="code docutils literal notranslate"><span class="pre">promote_to_multi=&quot;always&quot;</span></code> always outputs a <code class="code docutils literal notranslate"><span class="pre">Multi*</span></code> (e.g. a <code class="code docutils literal notranslate"><span class="pre">MultiPolygon</span></code> instead of a <code class="code docutils literal notranslate"><span class="pre">Polygon</span></code>,
+even if the input types are only polygons). This is more flexible,
+but in many cases might make your data harder to work with.</p></li>
+</ul>
+<p>An input that is already a <code class="code docutils literal notranslate"><span class="pre">Multi*</span></code> (e.g. <code class="code docutils literal notranslate"><span class="pre">MultiPolygon</span></code>) always gives a <code class="code docutils literal notranslate"><span class="pre">Multi*</span></code>, whatever this argument says.
+<code class="code docutils literal notranslate"><span class="pre">intersection</span></code> is the exception, as its output kind depends on both inputs.
+Its docstring gives the output kind for every pair of inputs.</p>
+</section>
+</section>
+<section id="affine-transformations">
+<h2>Affine transformations<a class="headerlink" href="#affine-transformations" title="Link to this heading">#</a></h2>
+<section id="origin-origin-intoexprcolumn-0-0-0-0-0-0">
+<span id="arg-origin"></span><h3><code class="code docutils literal notranslate"><span class="pre">origin:</span> <span class="pre">Origin</span> <span class="pre">|</span> <span class="pre">IntoExprColumn</span> <span class="pre">=</span> <span class="pre">(0.0,</span> <span class="pre">0.0,</span> <span class="pre">0.0)</span></code><a class="headerlink" href="#origin-origin-intoexprcolumn-0-0-0-0-0-0" title="Link to this heading">#</a></h3>
+<p>The point an affine transformation is done about:
+one point for the whole column, as <code class="code docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y)</span></code> or <code class="code docutils literal notranslate"><span class="pre">(x,</span> <span class="pre">y,</span> <span class="pre">z)</span></code> (a <code class="code docutils literal notranslate"><span class="pre">z</span></code> left out being 0),
+or a <code class="code docutils literal notranslate"><span class="pre">geoarrow.point</span></code> column with a point for every geometry.</p>
+</section>
+<section id="unit-literal-deg-rad-deg">
+<span id="arg-unit"></span><h3><code class="code docutils literal notranslate"><span class="pre">unit:</span> <span class="pre">Literal[&quot;deg&quot;,</span> <span class="pre">&quot;rad&quot;]</span> <span class="pre">=</span> <span class="pre">&quot;deg&quot;</span></code><a class="headerlink" href="#unit-literal-deg-rad-deg" title="Link to this heading">#</a></h3>
+<p>The unit of an angle: degrees or radians.</p>
+</section>
+</section>
+<section id="arguments-that-come-together">
+<h2>Arguments that come together<a class="headerlink" href="#arguments-that-come-together" title="Link to this heading">#</a></h2>
+<p>Some arguments make another one necessary.</p>
+<ul class="simple">
+<li><p>An expression that can make linestrings or rings too short (see <a class="reference internal" href="#arg-short-lines"><span class="std std-ref">short_lines</span></a>) takes <code class="code docutils literal notranslate"><span class="pre">short_lines</span></code>.
+One that takes <code class="code docutils literal notranslate"><span class="pre">null_parts</span></code> does not need it, as <code class="code docutils literal notranslate"><span class="pre">null_parts=&quot;drop&quot;</span></code> leaves out whole parts.</p></li>
+<li><p>An expression that takes polygons (or multipolygons) and <code class="code docutils literal notranslate"><span class="pre">short_lines</span></code>
+takes <code class="code docutils literal notranslate"><span class="pre">empty_polygon_exterior</span></code> too,
+as removing points from a ring can otherwise invalidate a polygon.</p></li>
+<li><p>An expression that takes <code class="code docutils literal notranslate"><span class="pre">new_ring_orientation</span></code> and can give polygons takes <code class="code docutils literal notranslate"><span class="pre">new_holes</span></code> too
+( unless it only adds holes, like <code class="code docutils literal notranslate"><span class="pre">add_holes</span></code>).</p></li>
+<li><p>An expression that takes <code class="code docutils literal notranslate"><span class="pre">promote_to_multi</span></code> takes <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> too,
+as <code class="code docutils literal notranslate"><span class="pre">promote_to_multi=&quot;never&quot;</span></code> makes a result in several parts an error.</p></li>
+<li><p>An expression that takes <code class="code docutils literal notranslate"><span class="pre">early_coord_check</span></code> takes <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> too,
+as a GEOS kernel hands a row that fails the check to it.</p></li>
+<li><p>An expression that takes <code class="code docutils literal notranslate"><span class="pre">empty_polygon_exterior</span></code> takes <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> too,
+as <code class="code docutils literal notranslate"><span class="pre">empty_polygon_exterior=&quot;error&quot;</span></code> hands the error to it.</p></li>
+<li><p>An expression that takes <code class="code docutils literal notranslate"><span class="pre">on_out_of_bounds</span></code> takes <code class="code docutils literal notranslate"><span class="pre">on_row_error</span></code> too,
+as <code class="code docutils literal notranslate"><span class="pre">on_out_of_bounds=&quot;error&quot;</span></code> hands the error to it.
+It also takes <code class="code docutils literal notranslate"><span class="pre">crs_bounds</span></code>, to pick the bounds.</p></li>
+</ul>
+</section>
+<section id="shared-by-two-or-three-expressions">
+<h2>Shared by two or three expressions<a class="headerlink" href="#shared-by-two-or-three-expressions" title="Link to this heading">#</a></h2>
+<p>These are not (yet) common, but already share a name and meaning across expressions.
+They are described as they are now.</p>
+<div class="pst-scrollable-table-container"><table class="table">
+<thead>
+<tr class="row-odd"><th class="head"><p>argument</p></th>
+<th class="head"><p>default</p></th>
+<th class="head"><p>taken by</p></th>
+<th class="head"><p>meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">allow_non_polygons</span></code>, <code class="code docutils literal notranslate"><span class="pre">allow_non_lines</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">area</span></code>, <code class="code docutils literal notranslate"><span class="pre">length</span></code></p></td>
+<td><p>give a non-polygon (or a non-line) <code class="code docutils literal notranslate"><span class="pre">0.0</span></code> rather than refusing it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">action</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">&quot;drop&quot;</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">filter_coordinates</span></code>, <code class="code docutils literal notranslate"><span class="pre">fix_out_of_bounds</span></code> (inside <code class="code docutils literal notranslate"><span class="pre">OutOfBounds</span></code>)</p></td>
+<td><p>what happens to a selected coordinate: <code class="code docutils literal notranslate"><span class="pre">&quot;drop&quot;</span></code>, <code class="code docutils literal notranslate"><span class="pre">&quot;set_empty&quot;</span></code>, <code class="code docutils literal notranslate"><span class="pre">&quot;set_null&quot;</span></code>,
+and <code class="code docutils literal notranslate"><span class="pre">&quot;clamp&quot;</span></code> for <code class="code docutils literal notranslate"><span class="pre">fix_out_of_bounds</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">out_of_bounds</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">is_valid_geoarrow</span></code>, <code class="code docutils literal notranslate"><span class="pre">is_valid_ogc</span></code>, and their <code class="code docutils literal notranslate"><span class="pre">null_out_invalid_*</span></code></p></td>
+<td><p>check coordinates against the bounds <code class="code docutils literal notranslate"><span class="pre">fix_out_of_bounds</span></code> would fix</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">check_null_coordinates</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">is_valid_geoarrow</span></code>, <code class="code docutils literal notranslate"><span class="pre">is_valid_ogc</span></code>, and their <code class="code docutils literal notranslate"><span class="pre">null_out_invalid_*</span></code></p></td>
+<td><p>look for null values below the row</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="code docutils literal notranslate"><span class="pre">quadrant_segments</span></code>, <code class="code docutils literal notranslate"><span class="pre">join_style</span></code>, <code class="code docutils literal notranslate"><span class="pre">mitre_limit</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">8</span></code>, <code class="code docutils literal notranslate"><span class="pre">&quot;round&quot;</span></code>, <code class="code docutils literal notranslate"><span class="pre">None</span></code></p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">buffer</span></code>, <code class="code docutils literal notranslate"><span class="pre">offset_curve</span></code></p></td>
+<td><p>the shape of the curve GEOS draws</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="code docutils literal notranslate"><span class="pre">dtype</span></code></p></td>
+<td><p>required</p></td>
+<td><p><code class="code docutils literal notranslate"><span class="pre">from_wkb</span></code>, <code class="code docutils literal notranslate"><span class="pre">from_wkt</span></code></p></td>
+<td><p>the concrete geometry type to decode into</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</section>
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+    <a class="left-prev"
+       href="api/geopolars.with_covering.html"
+       title="previous page">
+      <i class="fa-solid fa-angle-left"></i>
+      <div class="prev-next-info">
+        <p class="prev-next-subtitle">previous</p>
+        <p class="prev-next-title">geopolars.with_covering</p>
+      </div>
+    </a>
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+                <dialog id="pst-secondary-sidebar-modal" tabindex="-1"></dialog>
+                <div id="pst-secondary-sidebar" class="bd-sidebar-secondary bd-toc"><div class="sidebar-secondary-items sidebar-secondary__inner">
+
+
+  <div class="sidebar-secondary-item">
+<div
+    id="pst-page-navigation-heading-2"
+    class="page-toc tocsection onthispage">
+    <i class="fa-solid fa-list"></i> On this page
+  </div>
+  <nav id="pst-page-toc-nav" class="page-toc" aria-labelledby="pst-page-navigation-heading-2">
+    <ul class="pst-show_toc_level nav section-nav flex-column">
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#errors">Errors</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#on-row-error-literal-null-raise-raise"><code class="code docutils literal notranslate"><span class="pre">on_row_error:</span> <span class="pre">Literal["null",</span> <span class="pre">"raise"]</span> <span class="pre">=</span> <span class="pre">"raise"</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#early-coord-check-literal-finite-off-finite-and-empty"><code class="code docutils literal notranslate"><span class="pre">early_coord_check:</span> <span class="pre">Literal["finite",</span> <span class="pre">"off",</span> <span class="pre">"finite_and_empty"]</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#crs">CRS</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#crs-str-none-none"><code class="code docutils literal notranslate"><span class="pre">crs:</span> <span class="pre">str</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#distance-method-literal-auto-planar-geodesic-auto"><code class="code docutils literal notranslate"><span class="pre">distance_method:</span> <span class="pre">Literal["auto",</span> <span class="pre">"planar",</span> <span class="pre">"geodesic"]</span> <span class="pre">=</span> <span class="pre">"auto"</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#allow-geographic-bool-false"><code class="code docutils literal notranslate"><span class="pre">allow_geographic:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">False</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#on-out-of-bounds-literal-auto-ignore-error-null-auto"><code class="code docutils literal notranslate"><span class="pre">on_out_of_bounds:</span> <span class="pre">Literal["auto",</span> <span class="pre">"ignore",</span> <span class="pre">"error",</span> <span class="pre">"null"]</span> <span class="pre">=</span> <span class="pre">"auto"</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#comparing-coordinates">Comparing coordinates</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#abs-tol-float-none-none-rel-tol-float-none-none"><code class="code docutils literal notranslate"><span class="pre">abs_tol:</span> <span class="pre">float</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code>, <code class="code docutils literal notranslate"><span class="pre">rel_tol:</span> <span class="pre">float</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#include-z-bool-true-include-m-bool-true"><code class="code docutils literal notranslate"><span class="pre">include_z:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">True</span></code>, <code class="code docutils literal notranslate"><span class="pre">include_m:</span> <span class="pre">bool</span> <span class="pre">=</span> <span class="pre">True</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#building-and-repairing-geometries">Building and repairing geometries</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#close-closerings-none-none"><code class="code docutils literal notranslate"><span class="pre">close:</span> <span class="pre">CloseRings</span> <span class="pre">|</span> <span class="pre">None</span> <span class="pre">=</span> <span class="pre">None</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#null-parts-literal-drop-null-null"><code class="code docutils literal notranslate"><span class="pre">null_parts:</span> <span class="pre">Literal["drop",</span> <span class="pre">"null"]</span> <span class="pre">=</span> <span class="pre">"null"</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#empty-parts-literal-keep-drop-keep"><code class="code docutils literal notranslate"><span class="pre">empty_parts:</span> <span class="pre">Literal["keep",</span> <span class="pre">"drop"]</span> <span class="pre">=</span> <span class="pre">"keep"</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#short-lines-literal-null-keep-empty-null"><code class="code docutils literal notranslate"><span class="pre">short_lines:</span> <span class="pre">Literal["null",</span> <span class="pre">"keep",</span> <span class="pre">"empty"]</span> <span class="pre">=</span> <span class="pre">"null"</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#empty-polygon-exterior-literal-keep-null-error-empty-null"><code class="code docutils literal notranslate"><span class="pre">empty_polygon_exterior:</span> <span class="pre">Literal["keep",</span> <span class="pre">"null",</span> <span class="pre">"error",</span> <span class="pre">"empty"]</span> <span class="pre">=</span> <span class="pre">"null"</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#output-geometry">Output geometry</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#new-ring-orientation-literal-keep-ccw-cw-keep"><code class="code docutils literal notranslate"><span class="pre">new_ring_orientation:</span> <span class="pre">Literal["keep",</span> <span class="pre">"ccw",</span> <span class="pre">"cw"]</span> <span class="pre">=</span> <span class="pre">"keep"</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#new-holes-literal-opposite-same-opposite"><code class="code docutils literal notranslate"><span class="pre">new_holes:</span> <span class="pre">Literal["opposite",</span> <span class="pre">"same"]</span> <span class="pre">=</span> <span class="pre">"opposite"</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#promote-to-multi-literal-never-auto-always-auto"><code class="code docutils literal notranslate"><span class="pre">promote_to_multi:</span> <span class="pre">Literal["never",</span> <span class="pre">"auto",</span> <span class="pre">"always"]</span> <span class="pre">=</span> <span class="pre">"auto"</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#affine-transformations">Affine transformations</a><ul class="nav section-nav flex-column">
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#origin-origin-intoexprcolumn-0-0-0-0-0-0"><code class="code docutils literal notranslate"><span class="pre">origin:</span> <span class="pre">Origin</span> <span class="pre">|</span> <span class="pre">IntoExprColumn</span> <span class="pre">=</span> <span class="pre">(0.0,</span> <span class="pre">0.0,</span> <span class="pre">0.0)</span></code></a></li>
+<li class="toc-h3 nav-item toc-entry"><a class="reference internal nav-link" href="#unit-literal-deg-rad-deg"><code class="code docutils literal notranslate"><span class="pre">unit:</span> <span class="pre">Literal["deg",</span> <span class="pre">"rad"]</span> <span class="pre">=</span> <span class="pre">"deg"</span></code></a></li>
+</ul>
+</li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#arguments-that-come-together">Arguments that come together</a></li>
+<li class="toc-h2 nav-item toc-entry"><a class="reference internal nav-link" href="#shared-by-two-or-three-expressions">Shared by two or three expressions</a></li>
+</ul>
+  </nav></div>
+
+</div></div>
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="../_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="../_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, GeoPolars contributors.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

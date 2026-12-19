@@ -1,0 +1,6 @@
+﻿geopolars.col
+=============
+
+.. currentmodule:: geopolars
+
+.. autofunction:: col

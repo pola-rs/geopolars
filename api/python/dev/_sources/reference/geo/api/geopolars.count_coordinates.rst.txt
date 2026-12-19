@@ -1,0 +1,6 @@
+﻿geopolars.count\_coordinates
+============================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: count_coordinates

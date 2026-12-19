@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.MultiPointXYZM
+==================================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: MultiPointXYZM
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MultiPointXYZM.__init__
+      ~MultiPointXYZM.base_type
+      ~MultiPointXYZM.dimensions
+      ~MultiPointXYZM.ext_from_params
+      ~MultiPointXYZM.ext_metadata
+      ~MultiPointXYZM.ext_name
+      ~MultiPointXYZM.ext_storage
+      ~MultiPointXYZM.from_python
+      ~MultiPointXYZM.is_
+      ~MultiPointXYZM.is_decimal
+      ~MultiPointXYZM.is_extension
+      ~MultiPointXYZM.is_float
+      ~MultiPointXYZM.is_integer
+      ~MultiPointXYZM.is_nested
+      ~MultiPointXYZM.is_numeric
+      ~MultiPointXYZM.is_object
+      ~MultiPointXYZM.is_signed_integer
+      ~MultiPointXYZM.is_temporal
+      ~MultiPointXYZM.is_unsigned_integer
+      ~MultiPointXYZM.of_dimension
+      ~MultiPointXYZM.to_dtype_expr
+      ~MultiPointXYZM.to_python
+   
+   
+
+   
+   
+   

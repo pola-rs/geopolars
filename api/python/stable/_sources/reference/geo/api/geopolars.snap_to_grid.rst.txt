@@ -1,0 +1,6 @@
+﻿geopolars.snap\_to\_grid
+========================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: snap_to_grid

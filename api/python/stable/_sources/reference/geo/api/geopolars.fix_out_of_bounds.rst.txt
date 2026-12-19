@@ -1,0 +1,6 @@
+﻿geopolars.fix\_out\_of\_bounds
+==============================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: fix_out_of_bounds

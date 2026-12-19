@@ -1,0 +1,6 @@
+﻿geopolars.to\_wkb
+=================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: to_wkb

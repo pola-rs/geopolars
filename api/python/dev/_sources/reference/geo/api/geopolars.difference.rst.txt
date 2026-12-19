@@ -1,0 +1,6 @@
+﻿geopolars.difference
+====================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: difference

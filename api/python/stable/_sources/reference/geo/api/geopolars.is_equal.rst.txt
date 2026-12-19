@@ -1,0 +1,6 @@
+﻿geopolars.is\_equal
+===================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_equal

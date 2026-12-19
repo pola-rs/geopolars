@@ -1,0 +1,6 @@
+﻿geopolars.multi\_point\_from\_columns
+=====================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: multi_point_from_columns

@@ -1,0 +1,6 @@
+﻿geopolars.box
+=============
+
+.. currentmodule:: geopolars
+
+.. autofunction:: box

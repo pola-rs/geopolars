@@ -1,0 +1,6 @@
+﻿geopolars.bounds
+================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: bounds

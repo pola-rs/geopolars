@@ -1,0 +1,6 @@
+﻿geopolars.as\_plugin
+====================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: as_plugin

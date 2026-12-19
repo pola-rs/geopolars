@@ -1,0 +1,6 @@
+﻿geopolars.without\_m
+====================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: without_m

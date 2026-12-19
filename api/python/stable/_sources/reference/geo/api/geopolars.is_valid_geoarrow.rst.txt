@@ -1,0 +1,6 @@
+﻿geopolars.is\_valid\_geoarrow
+=============================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_valid_geoarrow

@@ -1,0 +1,6 @@
+﻿geopolars.polygons\_from\_nested\_coordinates
+=============================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: polygons_from_nested_coordinates

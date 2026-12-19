@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.LineStringXYZM
+==================================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: LineStringXYZM
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~LineStringXYZM.__init__
+      ~LineStringXYZM.base_type
+      ~LineStringXYZM.dimensions
+      ~LineStringXYZM.ext_from_params
+      ~LineStringXYZM.ext_metadata
+      ~LineStringXYZM.ext_name
+      ~LineStringXYZM.ext_storage
+      ~LineStringXYZM.from_python
+      ~LineStringXYZM.is_
+      ~LineStringXYZM.is_decimal
+      ~LineStringXYZM.is_extension
+      ~LineStringXYZM.is_float
+      ~LineStringXYZM.is_integer
+      ~LineStringXYZM.is_nested
+      ~LineStringXYZM.is_numeric
+      ~LineStringXYZM.is_object
+      ~LineStringXYZM.is_signed_integer
+      ~LineStringXYZM.is_temporal
+      ~LineStringXYZM.is_unsigned_integer
+      ~LineStringXYZM.of_dimension
+      ~LineStringXYZM.to_dtype_expr
+      ~LineStringXYZM.to_python
+   
+   
+
+   
+   
+   

@@ -1,0 +1,6 @@
+﻿geopolars.relate
+================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: relate

@@ -1,0 +1,6 @@
+﻿geopolars.with\_covering
+========================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: with_covering

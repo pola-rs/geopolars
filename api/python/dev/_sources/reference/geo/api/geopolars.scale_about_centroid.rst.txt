@@ -1,0 +1,6 @@
+﻿geopolars.scale\_about\_centroid
+================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: scale_about_centroid

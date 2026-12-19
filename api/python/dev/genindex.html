@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+
+
+<html lang="en" data-content_root="./" >
+
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Index &#8212; GeoPolars  documentation</title>
+  
+  
+  
+  <script data-cfasync="false">
+    document.documentElement.dataset.mode = localStorage.getItem("mode") || "";
+    document.documentElement.dataset.theme = localStorage.getItem("theme") || "";
+  </script>
+  <!--
+    this give us a css class that will be invisible only if js is disabled
+  -->
+  <noscript>
+    <style>
+      .pst-js-only { display: none !important; }
+
+    </style>
+  </noscript>
+  
+  <!-- Loaded before other Sphinx assets -->
+  <link href="_static/styles/theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+<link href="_static/styles/pydata-sphinx-theme.css?digest=635c5482e65e7b04ff08" rel="stylesheet" />
+
+    <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=8f2a1f02" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/sphinx-design.min.css?v=6a604523" />
+  
+  <!-- So that users can add custom icons -->
+  <script defer src="_static/scripts/fontawesome.js?digest=635c5482e65e7b04ff08"></script>
+  <!-- Pre-loaded scripts that we'll load fully later -->
+  <link rel="preload" as="script" href="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08" />
+<link rel="preload" as="script" href="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08" />
+
+    <script src="_static/documentation_options.js?v=5929fcd5"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=ccdb6887"></script>
+    <script data-sd-tabs-storage-prefix="sphinx-design-tab-id-" src="_static/design-tabs.js?v=fcb327ea"></script>
+    <script>DOCUMENTATION_OPTIONS.pagename = 'genindex';</script>
+    <script>DOCUMENTATION_OPTIONS.search_as_you_type = false;</script>
+    <script src="_static/js/posthog-init.js?v=84544c0f"></script>
+    <link rel="canonical" href="https://docs.geo.pola.rs/api/python/stable/genindex.html" />
+    <link rel="index" title="Index" href="#" />
+    <link rel="search" title="Search" href="search.html" />
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="color-scheme" content="light dark"/>
+  <meta name="docsearch:language" content="en"/>
+  <meta name="docsearch:version" content="" />
+  
+    
+    <script src="_static/searchtools.js"></script>
+    <script src="_static/language_data.js"></script>
+    <script src="searchindex.js"></script>
+  
+  </head>
+  <body data-default-mode="">
+  
+  
+  <div id="pst-skip-link" class="skip-link d-print-none"><a href="#main-content">Skip to main content</a></div>
+
+  
+  <div id="pst-scroll-pixel-helper"></div>
+  
+  <button type="button" class="btn rounded-pill" id="pst-back-to-top">
+    <i class="fa-solid fa-arrow-up"></i>Back to top</button>
+  
+  
+  
+  
+  <dialog id="pst-search-dialog">
+    
+<form class="bd-search d-flex align-items-center"
+      action="search.html"
+      method="get">
+  <i class="fa-solid fa-magnifying-glass"></i>
+  <input type="search"
+         class="form-control"
+         name="q"
+         placeholder="Search the docs ..."
+         aria-label="Search the docs ..."
+         autocomplete="off"
+         autocorrect="off"
+         autocapitalize="off"
+         spellcheck="false"/>
+  <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd>K</kbd></span>
+</form>
+  </dialog>
+
+  <div class="pst-async-banner-revealer d-none">
+  <aside id="bd-header-version-warning" class="d-none d-print-none" aria-label="Version warning"></aside>
+</div>
+
+  
+    <header id="pst-header" class="bd-header navbar navbar-expand-lg bd-navbar d-print-none">
+<div class="bd-header__inner bd-page-width">
+  <button type="button" class="pst-navbar-icon sidebar-toggle primary-toggle" aria-label="Site navigation" aria-expanded="false" aria-controls="pst-primary-sidebar-modal">
+    <span class="fa-solid fa-bars"></span>
+  </button>
+  
+  
+  <div class="col-lg-3 navbar-header-items__start">
+    
+      <div class="navbar-item">
+
+  
+    
+  
+
+<a class="navbar-brand logo" href="index.html">
+  
+  
+  
+  
+  
+  
+    <p class="title logo__title">GeoPolars  documentation</p>
+  
+</a></div>
+    
+  </div>
+  
+  <div class="col-lg-9 navbar-header-items">
+    
+    <div class="me-auto navbar-header-items__center">
+      
+        <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="reference/index.html">
+    Python API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+      
+    </div>
+    
+    
+    <div class="navbar-header-items__end">
+      
+        <div class="navbar-item navbar-persistent--container">
+          
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+        </div>
+      
+      
+        <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+      
+        <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/pola-rs/geopolars" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+      
+    </div>
+    
+  </div>
+  
+  
+    <div class="navbar-persistent--mobile">
+
+<button type="button" class="btn search-button-field search-button__button pst-js-only" title="Search" aria-label="Search" data-bs-placement="bottom" data-bs-toggle="tooltip">
+ <i class="fa-solid fa-magnifying-glass"></i>
+ <span class="search-button__default-text">Search</span>
+ <span class="search-button__kbd-shortcut"><kbd class="kbd-shortcut__modifier">Ctrl</kbd>+<kbd class="kbd-shortcut__modifier">K</kbd></span>
+</button>
+    </div>
+  
+
+  
+</div>
+
+    </header>
+  
+
+  <div class="bd-container">
+    <div class="bd-container__inner bd-page-width">
+      
+      
+      
+        
+      
+      <dialog id="pst-primary-sidebar-modal" tabindex="-1"></dialog>
+      <div id="pst-primary-sidebar" class="bd-sidebar-primary bd-sidebar hide-on-wide">
+        
+
+  
+  <div class="sidebar-header-items sidebar-primary__section">
+    
+    
+      <div class="sidebar-header-items__center">
+        
+          
+          
+            <div class="navbar-item">
+<nav>
+  <ul class="bd-navbar-elements navbar-nav">
+    
+<li class="nav-item ">
+  <a class="nav-link nav-internal" href="reference/index.html">
+    Python API reference
+  </a>
+</li>
+
+  </ul>
+</nav></div>
+          
+        
+      </div>
+    
+    
+    
+      <div class="sidebar-header-items__end">
+        
+          <div class="navbar-item">
+
+<div class="theme-switch-container dropdown pst-js-only" data-bs-toggle="tooltip" data-bs-placement="bottom" title="Color mode">
+  <button type="button" class="btn btn-sm nav-link pst-navbar-icon theme-switch-button dropdown-toggle" aria-label="Color mode" data-bs-toggle="dropdown">
+    <i class="theme-switch fa-solid fa-sun fa-lg" data-mode="light" title="Light"></i>
+    <i class="theme-switch fa-solid fa-moon fa-lg" data-mode="dark" title="Dark"></i>
+    <i class="theme-switch fa-solid fa-circle-half-stroke fa-lg" data-mode="auto" title="System Settings"></i>
+  </button>
+  <ul class="dropdown-menu dropdown-menu-end">
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="auto"><i class="fa-solid fa-circle-half-stroke fa-lg me-1"></i>System Settings</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="light"><i class="fa-solid fa-sun fa-lg me-1"></i>Light</button></li>
+    <li><button type="button" class="dropdown-item d-flex align-items-center theme-change-button" data-mode="dark"><i class="fa-solid fa-moon fa-lg me-1"></i>Dark</button></li>
+  </ul>
+</div></div>
+        
+          <div class="navbar-item"><ul class="navbar-icon-links"
+    aria-label="Icon Links">
+        <li class="nav-item">
+          
+          
+          
+          
+          
+          
+          
+          
+          <a href="https://github.com/pola-rs/geopolars" title="GitHub" class="nav-link pst-navbar-icon" rel="noopener" target="_blank" data-bs-toggle="tooltip" data-bs-placement="bottom"><i class="fa-brands fa-github fa-lg" aria-hidden="true"></i><span class="visually-hidden">GitHub</span></a>
+        </li>
+</ul></div>
+        
+      </div>
+    
+  </div>
+  
+  
+  <div class="sidebar-primary-items__end sidebar-primary__section">
+      <div class="sidebar-primary-item">
+<div id="ethical-ad-placement"
+      class="flat"
+      data-ea-publisher="readthedocs"
+      data-ea-type="readthedocs-sidebar"
+      data-ea-manual="true">
+</div></div>
+  </div>
+
+
+      </div>
+      
+      <main id="main-content" class="bd-main" role="main">
+        
+        
+          <div class="bd-content">
+            <div class="bd-article-container">
+              
+              <div class="bd-header-article d-print-none"></div>
+              
+              
+              
+                
+<div id="searchbox"></div>
+                <article class="bd-article">
+                  
+
+<h1 id="index">Index</h1>
+
+<div class="genindex-jumpbox">
+ <a href="#_"><strong>_</strong></a>
+ | <a href="#A"><strong>A</strong></a>
+ | <a href="#B"><strong>B</strong></a>
+ | <a href="#C"><strong>C</strong></a>
+ | <a href="#D"><strong>D</strong></a>
+ | <a href="#E"><strong>E</strong></a>
+ | <a href="#F"><strong>F</strong></a>
+ | <a href="#G"><strong>G</strong></a>
+ | <a href="#H"><strong>H</strong></a>
+ | <a href="#I"><strong>I</strong></a>
+ | <a href="#J"><strong>J</strong></a>
+ | <a href="#L"><strong>L</strong></a>
+ | <a href="#M"><strong>M</strong></a>
+ | <a href="#N"><strong>N</strong></a>
+ | <a href="#O"><strong>O</strong></a>
+ | <a href="#P"><strong>P</strong></a>
+ | <a href="#R"><strong>R</strong></a>
+ | <a href="#S"><strong>S</strong></a>
+ | <a href="#T"><strong>T</strong></a>
+ | <a href="#W"><strong>W</strong></a>
+ | <a href="#X"><strong>X</strong></a>
+ | <a href="#Y"><strong>Y</strong></a>
+ | <a href="#Z"><strong>Z</strong></a>
+ 
+</div>
+<h2 id="_">_</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.CloseRings.html#geopolars.CloseRings.__init__">__init__() (geopolars.CloseRings method)</a>
+
+      <ul>
+        <li><a href="reference/api/geopolars.datatypes.BoxType.html#geopolars.datatypes.BoxType.__init__">(geopolars.datatypes.BoxType method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.BoxXY.html#geopolars.datatypes.BoxXY.__init__">(geopolars.datatypes.BoxXY method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.BoxXYM.html#geopolars.datatypes.BoxXYM.__init__">(geopolars.datatypes.BoxXYM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.BoxXYZ.html#geopolars.datatypes.BoxXYZ.__init__">(geopolars.datatypes.BoxXYZ method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.BoxXYZM.html#geopolars.datatypes.BoxXYZM.__init__">(geopolars.datatypes.BoxXYZM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.GeoArrowType.html#geopolars.datatypes.GeoArrowType.__init__">(geopolars.datatypes.GeoArrowType method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.LineStringType.html#geopolars.datatypes.LineStringType.__init__">(geopolars.datatypes.LineStringType method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.LineStringXY.html#geopolars.datatypes.LineStringXY.__init__">(geopolars.datatypes.LineStringXY method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.LineStringXYM.html#geopolars.datatypes.LineStringXYM.__init__">(geopolars.datatypes.LineStringXYM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.LineStringXYZ.html#geopolars.datatypes.LineStringXYZ.__init__">(geopolars.datatypes.LineStringXYZ method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.LineStringXYZM.html#geopolars.datatypes.LineStringXYZM.__init__">(geopolars.datatypes.LineStringXYZM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiLineStringType.html#geopolars.datatypes.MultiLineStringType.__init__">(geopolars.datatypes.MultiLineStringType method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiLineStringXY.html#geopolars.datatypes.MultiLineStringXY.__init__">(geopolars.datatypes.MultiLineStringXY method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiLineStringXYM.html#geopolars.datatypes.MultiLineStringXYM.__init__">(geopolars.datatypes.MultiLineStringXYM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiLineStringXYZ.html#geopolars.datatypes.MultiLineStringXYZ.__init__">(geopolars.datatypes.MultiLineStringXYZ method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiLineStringXYZM.html#geopolars.datatypes.MultiLineStringXYZM.__init__">(geopolars.datatypes.MultiLineStringXYZM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPointType.html#geopolars.datatypes.MultiPointType.__init__">(geopolars.datatypes.MultiPointType method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPointXY.html#geopolars.datatypes.MultiPointXY.__init__">(geopolars.datatypes.MultiPointXY method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPointXYM.html#geopolars.datatypes.MultiPointXYM.__init__">(geopolars.datatypes.MultiPointXYM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPointXYZ.html#geopolars.datatypes.MultiPointXYZ.__init__">(geopolars.datatypes.MultiPointXYZ method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPointXYZM.html#geopolars.datatypes.MultiPointXYZM.__init__">(geopolars.datatypes.MultiPointXYZM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPolygonType.html#geopolars.datatypes.MultiPolygonType.__init__">(geopolars.datatypes.MultiPolygonType method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPolygonXY.html#geopolars.datatypes.MultiPolygonXY.__init__">(geopolars.datatypes.MultiPolygonXY method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPolygonXYM.html#geopolars.datatypes.MultiPolygonXYM.__init__">(geopolars.datatypes.MultiPolygonXYM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPolygonXYZ.html#geopolars.datatypes.MultiPolygonXYZ.__init__">(geopolars.datatypes.MultiPolygonXYZ method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.MultiPolygonXYZM.html#geopolars.datatypes.MultiPolygonXYZM.__init__">(geopolars.datatypes.MultiPolygonXYZM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PointType.html#geopolars.datatypes.PointType.__init__">(geopolars.datatypes.PointType method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PointXY.html#geopolars.datatypes.PointXY.__init__">(geopolars.datatypes.PointXY method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PointXYM.html#geopolars.datatypes.PointXYM.__init__">(geopolars.datatypes.PointXYM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PointXYZ.html#geopolars.datatypes.PointXYZ.__init__">(geopolars.datatypes.PointXYZ method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PointXYZM.html#geopolars.datatypes.PointXYZM.__init__">(geopolars.datatypes.PointXYZM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PolygonType.html#geopolars.datatypes.PolygonType.__init__">(geopolars.datatypes.PolygonType method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PolygonXY.html#geopolars.datatypes.PolygonXY.__init__">(geopolars.datatypes.PolygonXY method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PolygonXYM.html#geopolars.datatypes.PolygonXYM.__init__">(geopolars.datatypes.PolygonXYM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PolygonXYZ.html#geopolars.datatypes.PolygonXYZ.__init__">(geopolars.datatypes.PolygonXYZ method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.PolygonXYZM.html#geopolars.datatypes.PolygonXYZM.__init__">(geopolars.datatypes.PolygonXYZM method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.Wkb.html#geopolars.datatypes.Wkb.__init__">(geopolars.datatypes.Wkb method)</a>
+</li>
+        <li><a href="reference/api/geopolars.datatypes.Wkt.html#geopolars.datatypes.Wkt.__init__">(geopolars.datatypes.Wkt method)</a>
+</li>
+        <li><a href="reference/geo/api/geopolars.NonFinite.html#geopolars.NonFinite.__init__">(geopolars.NonFinite method)</a>
+</li>
+        <li><a href="reference/geo/api/geopolars.OutOfBounds.html#geopolars.OutOfBounds.__init__">(geopolars.OutOfBounds method)</a>
+</li>
+        <li><a href="reference/api/geopolars.PluginExpr.html#geopolars.PluginExpr.__init__">(geopolars.PluginExpr method)</a>
+</li>
+      </ul></li>
+  </ul></td>
+</tr></table>
+
+<h2 id="A">A</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.add_holes.html#geopolars.add_holes">add_holes() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.add_parts.html#geopolars.add_parts">add_parts() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.affine_transform.html#geopolars.affine_transform">affine_transform() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.area.html#geopolars.area">area() (in module geopolars)</a>
+</li>
+      <li><a href="reference/api/geopolars.as_plugin.html#geopolars.as_plugin">as_plugin() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="B">B</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.boundary.html#geopolars.boundary">boundary() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.bounds.html#geopolars.bounds">bounds() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.box.html#geopolars.box">box() (in module geopolars)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.BoxType.html#geopolars.datatypes.BoxType">BoxType (class in geopolars.datatypes)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/api/geopolars.datatypes.BoxXY.html#geopolars.datatypes.BoxXY">BoxXY (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.BoxXYM.html#geopolars.datatypes.BoxXYM">BoxXYM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.BoxXYZ.html#geopolars.datatypes.BoxXYZ">BoxXYZ (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.BoxXYZM.html#geopolars.datatypes.BoxXYZM">BoxXYZM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.buffer.html#geopolars.buffer">buffer() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="C">C</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.centroid.html#geopolars.centroid">centroid() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.close_rings.html#geopolars.close_rings">close_rings() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.CloseRings.html#geopolars.CloseRings">CloseRings (class in geopolars)</a>
+</li>
+      <li><a href="reference/api/geopolars.col.html#geopolars.col">col() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.convex_hull.html#geopolars.convex_hull">convex_hull() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.count_coordinates.html#geopolars.count_coordinates">count_coordinates() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.crs.html#geopolars.crs">crs() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.crs_to_projjson.html#geopolars.crs_to_projjson">crs_to_projjson() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="D">D</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.difference.html#geopolars.difference">difference() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.distance.html#geopolars.distance">distance() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="E">E</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.exterior.html#geopolars.exterior">exterior() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="F">F</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.filter_coordinates.html#geopolars.filter_coordinates">filter_coordinates() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.fix_out_of_bounds.html#geopolars.fix_out_of_bounds">fix_out_of_bounds() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.force_2d.html#geopolars.force_2d">force_2d() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.force_3d.html#geopolars.force_3d">force_3d() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.force_m.html#geopolars.force_m">force_m() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.from_wkb.html#geopolars.from_wkb">from_wkb() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.from_wkt.html#geopolars.from_wkt">from_wkt() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="G">G</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/api/geopolars.datatypes.GeoArrowType.html#geopolars.datatypes.GeoArrowType">GeoArrowType (class in geopolars.datatypes)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="H">H</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.has_repeats_in_succession.html#geopolars.has_repeats_in_succession">has_repeats_in_succession() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.hausdorff_line_between.html#geopolars.hausdorff_line_between">hausdorff_line_between() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="I">I</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.interior.html#geopolars.interior">interior() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.intersection.html#geopolars.intersection">intersection() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.is_ccw.html#geopolars.is_ccw">is_ccw() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.is_empty.html#geopolars.is_empty">is_empty() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.is_equal.html#geopolars.is_equal">is_equal() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.is_geographic.html#geopolars.is_geographic">is_geographic() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.is_ring.html#geopolars.is_ring">is_ring() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.is_simple.html#geopolars.is_simple">is_simple() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.is_topologically_equal.html#geopolars.is_topologically_equal">is_topologically_equal() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.is_valid_geoarrow.html#geopolars.is_valid_geoarrow">is_valid_geoarrow() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.is_valid_ogc.html#geopolars.is_valid_ogc">is_valid_ogc() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="J">J</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.join_line_strings.html#geopolars.join_line_strings">join_line_strings() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="L">L</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.length.html#geopolars.length">length() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.line_interpolate_point.html#geopolars.line_interpolate_point">line_interpolate_point() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.line_string.html#geopolars.line_string">line_string() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.line_string_from_columns.html#geopolars.line_string_from_columns">line_string_from_columns() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.line_string_from_vertices.html#geopolars.line_string_from_vertices">line_string_from_vertices() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/api/geopolars.datatypes.LineStringType.html#geopolars.datatypes.LineStringType">LineStringType (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.LineStringXY.html#geopolars.datatypes.LineStringXY">LineStringXY (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.LineStringXYM.html#geopolars.datatypes.LineStringXYM">LineStringXYM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.LineStringXYZ.html#geopolars.datatypes.LineStringXYZ">LineStringXYZ (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.LineStringXYZM.html#geopolars.datatypes.LineStringXYZM">LineStringXYZM (class in geopolars.datatypes)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="M">M</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.m.html#geopolars.m">m() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.mean_coordinate.html#geopolars.mean_coordinate">mean_coordinate() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_line_string.html#geopolars.multi_line_string">multi_line_string() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_line_string_from_columns.html#geopolars.multi_line_string_from_columns">multi_line_string_from_columns() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_line_string_from_line_strings.html#geopolars.multi_line_string_from_line_strings">multi_line_string_from_line_strings() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_point.html#geopolars.multi_point">multi_point() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_point_from_columns.html#geopolars.multi_point_from_columns">multi_point_from_columns() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_point_from_points.html#geopolars.multi_point_from_points">multi_point_from_points() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_polygons_from_coordinates.html#geopolars.multi_polygons_from_coordinates">multi_polygons_from_coordinates() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_polygons_from_nested_coordinates.html#geopolars.multi_polygons_from_nested_coordinates">multi_polygons_from_nested_coordinates() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.multi_polygons_from_polygons.html#geopolars.multi_polygons_from_polygons">multi_polygons_from_polygons() (in module geopolars)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiLineStringType.html#geopolars.datatypes.MultiLineStringType">MultiLineStringType (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiLineStringXY.html#geopolars.datatypes.MultiLineStringXY">MultiLineStringXY (class in geopolars.datatypes)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/api/geopolars.datatypes.MultiLineStringXYM.html#geopolars.datatypes.MultiLineStringXYM">MultiLineStringXYM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiLineStringXYZ.html#geopolars.datatypes.MultiLineStringXYZ">MultiLineStringXYZ (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiLineStringXYZM.html#geopolars.datatypes.MultiLineStringXYZM">MultiLineStringXYZM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPointType.html#geopolars.datatypes.MultiPointType">MultiPointType (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPointXY.html#geopolars.datatypes.MultiPointXY">MultiPointXY (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPointXYM.html#geopolars.datatypes.MultiPointXYM">MultiPointXYM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPointXYZ.html#geopolars.datatypes.MultiPointXYZ">MultiPointXYZ (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPointXYZM.html#geopolars.datatypes.MultiPointXYZM">MultiPointXYZM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPolygonType.html#geopolars.datatypes.MultiPolygonType">MultiPolygonType (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPolygonXY.html#geopolars.datatypes.MultiPolygonXY">MultiPolygonXY (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPolygonXYM.html#geopolars.datatypes.MultiPolygonXYM">MultiPolygonXYM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPolygonXYZ.html#geopolars.datatypes.MultiPolygonXYZ">MultiPolygonXYZ (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.MultiPolygonXYZM.html#geopolars.datatypes.MultiPolygonXYZM">MultiPolygonXYZM (class in geopolars.datatypes)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="N">N</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.NonFinite.html#geopolars.NonFinite">NonFinite (class in geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.null_out_invalid_geoarrow.html#geopolars.null_out_invalid_geoarrow">null_out_invalid_geoarrow() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.null_out_invalid_ogc.html#geopolars.null_out_invalid_ogc">null_out_invalid_ogc() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="O">O</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.offset_curve.html#geopolars.offset_curve">offset_curve() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.OutOfBounds.html#geopolars.OutOfBounds">OutOfBounds (class in geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="P">P</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.parts.html#geopolars.parts">parts() (in module geopolars)</a>
+</li>
+      <li><a href="reference/api/geopolars.PluginExpr.html#geopolars.PluginExpr">PluginExpr (class in geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.point.html#geopolars.point">point() (in module geopolars)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PointType.html#geopolars.datatypes.PointType">PointType (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PointXY.html#geopolars.datatypes.PointXY">PointXY (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PointXYM.html#geopolars.datatypes.PointXYM">PointXYM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PointXYZ.html#geopolars.datatypes.PointXYZ">PointXYZ (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PointXYZM.html#geopolars.datatypes.PointXYZM">PointXYZM (class in geopolars.datatypes)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.polygons_from_coordinates.html#geopolars.polygons_from_coordinates">polygons_from_coordinates() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.polygons_from_nested_coordinates.html#geopolars.polygons_from_nested_coordinates">polygons_from_nested_coordinates() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.polygons_from_rings_in_separate_columns.html#geopolars.polygons_from_rings_in_separate_columns">polygons_from_rings_in_separate_columns() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.polygons_from_rings_in_single_column.html#geopolars.polygons_from_rings_in_single_column">polygons_from_rings_in_single_column() (in module geopolars)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PolygonType.html#geopolars.datatypes.PolygonType">PolygonType (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PolygonXY.html#geopolars.datatypes.PolygonXY">PolygonXY (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PolygonXYM.html#geopolars.datatypes.PolygonXYM">PolygonXYM (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PolygonXYZ.html#geopolars.datatypes.PolygonXYZ">PolygonXYZ (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.PolygonXYZM.html#geopolars.datatypes.PolygonXYZM">PolygonXYZM (class in geopolars.datatypes)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="R">R</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.relate.html#geopolars.relate">relate() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.remove_repeats_in_succession.html#geopolars.remove_repeats_in_succession">remove_repeats_in_succession() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.reverse.html#geopolars.reverse">reverse() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.rings_overlap.html#geopolars.rings_overlap">rings_overlap() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.rotate.html#geopolars.rotate">rotate() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.rotate_about_centroid.html#geopolars.rotate_about_centroid">rotate_about_centroid() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="S">S</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.scale.html#geopolars.scale">scale() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.scale_about_centroid.html#geopolars.scale_about_centroid">scale_about_centroid() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.set_crs.html#geopolars.set_crs">set_crs() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.shortest_line_between.html#geopolars.shortest_line_between">shortest_line_between() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.simplify.html#geopolars.simplify">simplify() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.skew.html#geopolars.skew">skew() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.skew_about_centroid.html#geopolars.skew_about_centroid">skew_about_centroid() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.snap_to_grid.html#geopolars.snap_to_grid">snap_to_grid() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.sort_parts.html#geopolars.sort_parts">sort_parts() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="T">T</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.to_ccw.html#geopolars.to_ccw">to_ccw() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.to_crs.html#geopolars.to_crs">to_crs() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.to_cw.html#geopolars.to_cw">to_cw() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.to_polygon.html#geopolars.to_polygon">to_polygon() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.to_wkb.html#geopolars.to_wkb">to_wkb() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.to_wkt.html#geopolars.to_wkt">to_wkt() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.total_bounds.html#geopolars.total_bounds">total_bounds() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.translate.html#geopolars.translate">translate() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="W">W</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/api/geopolars.with_covering.html#geopolars.with_covering">with_covering() (in module geopolars)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.without_m.html#geopolars.without_m">without_m() (in module geopolars)</a>
+</li>
+  </ul></td>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/api/geopolars.datatypes.Wkb.html#geopolars.datatypes.Wkb">Wkb (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/api/geopolars.datatypes.Wkt.html#geopolars.datatypes.Wkt">Wkt (class in geopolars.datatypes)</a>
+</li>
+      <li><a href="reference/geo/api/geopolars.wrap_longitude.html#geopolars.wrap_longitude">wrap_longitude() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="X">X</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.x.html#geopolars.x">x() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="Y">Y</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.y.html#geopolars.y">y() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+<h2 id="Z">Z</h2>
+<table style="width: 100%" class="indextable genindextable"><tr>
+  <td style="width: 33%; vertical-align: top;"><ul>
+      <li><a href="reference/geo/api/geopolars.z.html#geopolars.z">z() (in module geopolars)</a>
+</li>
+  </ul></td>
+</tr></table>
+
+
+
+                </article>
+              
+              
+              
+              
+              
+                <footer class="prev-next-footer d-print-none">
+                  
+<div class="prev-next-area">
+</div>
+                </footer>
+              
+            </div>
+            
+            
+              
+            
+          </div>
+          <footer class="bd-footer-content">
+            
+          </footer>
+        
+      </main>
+    </div>
+  </div>
+  
+  <!-- Scripts loaded after <body> so the DOM is not blocked -->
+  <script defer src="_static/scripts/bootstrap.js?digest=635c5482e65e7b04ff08"></script>
+<script defer src="_static/scripts/pydata-sphinx-theme.js?digest=635c5482e65e7b04ff08"></script>
+
+  <footer class="bd-footer">
+<div class="bd-footer__inner bd-page-width">
+  
+    <div class="footer-items__start">
+      
+        <div class="footer-item">
+
+  <p class="copyright">
+    
+      © Copyright 2026, GeoPolars contributors.
+      <br/>
+    
+  </p>
+</div>
+      
+        <div class="footer-item">
+
+  <p class="sphinx-version">
+    Created using <a href="https://www.sphinx-doc.org/">Sphinx</a> 9.2.0.
+  </p>
+</div>
+      
+    </div>
+  
+  
+  
+    <div class="footer-items__end">
+      
+        <div class="footer-item">
+<p class="theme-version">
+  <!-- # L10n: Setting the PST URL as an argument as this does not need to be localized -->
+  Built with the <a href="https://pydata-sphinx-theme.readthedocs.io/en/stable/index.html">PyData Sphinx Theme</a> 0.25.0.
+</p></div>
+      
+    </div>
+  
+</div>
+
+  </footer>
+  </body>
+</html>

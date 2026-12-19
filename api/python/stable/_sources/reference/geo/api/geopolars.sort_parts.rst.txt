@@ -1,0 +1,6 @@
+﻿geopolars.sort\_parts
+=====================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: sort_parts

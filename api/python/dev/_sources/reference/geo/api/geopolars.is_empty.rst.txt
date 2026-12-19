@@ -1,0 +1,6 @@
+﻿geopolars.is\_empty
+===================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_empty

@@ -1,0 +1,6 @@
+﻿geopolars.mean\_coordinate
+==========================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: mean_coordinate

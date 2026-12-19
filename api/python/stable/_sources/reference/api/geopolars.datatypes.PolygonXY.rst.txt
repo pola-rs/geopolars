@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.PolygonXY
+=============================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: PolygonXY
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~PolygonXY.__init__
+      ~PolygonXY.base_type
+      ~PolygonXY.dimensions
+      ~PolygonXY.ext_from_params
+      ~PolygonXY.ext_metadata
+      ~PolygonXY.ext_name
+      ~PolygonXY.ext_storage
+      ~PolygonXY.from_python
+      ~PolygonXY.is_
+      ~PolygonXY.is_decimal
+      ~PolygonXY.is_extension
+      ~PolygonXY.is_float
+      ~PolygonXY.is_integer
+      ~PolygonXY.is_nested
+      ~PolygonXY.is_numeric
+      ~PolygonXY.is_object
+      ~PolygonXY.is_signed_integer
+      ~PolygonXY.is_temporal
+      ~PolygonXY.is_unsigned_integer
+      ~PolygonXY.of_dimension
+      ~PolygonXY.to_dtype_expr
+      ~PolygonXY.to_python
+   
+   
+
+   
+   
+   

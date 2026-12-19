@@ -1,0 +1,6 @@
+﻿geopolars.line\_string
+======================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: line_string

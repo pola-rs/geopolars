@@ -1,0 +1,6 @@
+﻿geopolars.multi\_polygons\_from\_polygons
+=========================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: multi_polygons_from_polygons

@@ -1,0 +1,6 @@
+﻿geopolars.close\_rings
+======================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: close_rings

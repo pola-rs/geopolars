@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.GeoArrowType
+================================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: GeoArrowType
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~GeoArrowType.__init__
+      ~GeoArrowType.base_type
+      ~GeoArrowType.dimensions
+      ~GeoArrowType.ext_from_params
+      ~GeoArrowType.ext_metadata
+      ~GeoArrowType.ext_name
+      ~GeoArrowType.ext_storage
+      ~GeoArrowType.from_python
+      ~GeoArrowType.is_
+      ~GeoArrowType.is_decimal
+      ~GeoArrowType.is_extension
+      ~GeoArrowType.is_float
+      ~GeoArrowType.is_integer
+      ~GeoArrowType.is_nested
+      ~GeoArrowType.is_numeric
+      ~GeoArrowType.is_object
+      ~GeoArrowType.is_signed_integer
+      ~GeoArrowType.is_temporal
+      ~GeoArrowType.is_unsigned_integer
+      ~GeoArrowType.of_dimension
+      ~GeoArrowType.to_dtype_expr
+      ~GeoArrowType.to_python
+   
+   
+
+   
+   
+   

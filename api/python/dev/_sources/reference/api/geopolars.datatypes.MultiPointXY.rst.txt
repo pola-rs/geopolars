@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.MultiPointXY
+================================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: MultiPointXY
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MultiPointXY.__init__
+      ~MultiPointXY.base_type
+      ~MultiPointXY.dimensions
+      ~MultiPointXY.ext_from_params
+      ~MultiPointXY.ext_metadata
+      ~MultiPointXY.ext_name
+      ~MultiPointXY.ext_storage
+      ~MultiPointXY.from_python
+      ~MultiPointXY.is_
+      ~MultiPointXY.is_decimal
+      ~MultiPointXY.is_extension
+      ~MultiPointXY.is_float
+      ~MultiPointXY.is_integer
+      ~MultiPointXY.is_nested
+      ~MultiPointXY.is_numeric
+      ~MultiPointXY.is_object
+      ~MultiPointXY.is_signed_integer
+      ~MultiPointXY.is_temporal
+      ~MultiPointXY.is_unsigned_integer
+      ~MultiPointXY.of_dimension
+      ~MultiPointXY.to_dtype_expr
+      ~MultiPointXY.to_python
+   
+   
+
+   
+   
+   

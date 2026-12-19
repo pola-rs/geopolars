@@ -1,0 +1,6 @@
+﻿geopolars.is\_ccw
+=================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_ccw

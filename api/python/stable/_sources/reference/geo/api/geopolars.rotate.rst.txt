@@ -1,0 +1,6 @@
+﻿geopolars.rotate
+================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: rotate

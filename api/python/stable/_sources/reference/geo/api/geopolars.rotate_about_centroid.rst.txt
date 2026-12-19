@@ -1,0 +1,6 @@
+﻿geopolars.rotate\_about\_centroid
+=================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: rotate_about_centroid

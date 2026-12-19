@@ -1,0 +1,6 @@
+﻿geopolars.has\_repeats\_in\_succession
+======================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: has_repeats_in_succession

@@ -1,0 +1,6 @@
+﻿geopolars.translate
+===================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: translate

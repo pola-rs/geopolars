@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.PointXY
+===========================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: PointXY
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~PointXY.__init__
+      ~PointXY.base_type
+      ~PointXY.dimensions
+      ~PointXY.ext_from_params
+      ~PointXY.ext_metadata
+      ~PointXY.ext_name
+      ~PointXY.ext_storage
+      ~PointXY.from_python
+      ~PointXY.is_
+      ~PointXY.is_decimal
+      ~PointXY.is_extension
+      ~PointXY.is_float
+      ~PointXY.is_integer
+      ~PointXY.is_nested
+      ~PointXY.is_numeric
+      ~PointXY.is_object
+      ~PointXY.is_signed_integer
+      ~PointXY.is_temporal
+      ~PointXY.is_unsigned_integer
+      ~PointXY.of_dimension
+      ~PointXY.to_dtype_expr
+      ~PointXY.to_python
+   
+   
+
+   
+   
+   

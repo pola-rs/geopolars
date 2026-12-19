@@ -1,0 +1,6 @@
+﻿geopolars.line\_interpolate\_point
+==================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: line_interpolate_point

@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.LineStringType
+==================================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: LineStringType
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~LineStringType.__init__
+      ~LineStringType.base_type
+      ~LineStringType.dimensions
+      ~LineStringType.ext_from_params
+      ~LineStringType.ext_metadata
+      ~LineStringType.ext_name
+      ~LineStringType.ext_storage
+      ~LineStringType.from_python
+      ~LineStringType.is_
+      ~LineStringType.is_decimal
+      ~LineStringType.is_extension
+      ~LineStringType.is_float
+      ~LineStringType.is_integer
+      ~LineStringType.is_nested
+      ~LineStringType.is_numeric
+      ~LineStringType.is_object
+      ~LineStringType.is_signed_integer
+      ~LineStringType.is_temporal
+      ~LineStringType.is_unsigned_integer
+      ~LineStringType.of_dimension
+      ~LineStringType.to_dtype_expr
+      ~LineStringType.to_python
+   
+   
+
+   
+   
+   
