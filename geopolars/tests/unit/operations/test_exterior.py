@@ -114,14 +114,6 @@ def test_rejects_a_non_geometry_while_resolving_the_schema() -> None:
         lf.collect_schema()
 
 
-def test_the_namespace_matches_the_function() -> None:
-    df = _polygons([_OUTER, _HOLE], [_SQUARE])
-
-    assert df.select(pl.col("polygon").geo.exterior()).equals(
-        df.select(geo.exterior("polygon"))
-    )
-
-
 def test_a_null_multipolygon_leaves_no_null_inside_the_exteriors() -> None:
     """GeoArrow allows nulls only at the outermost level.
     See https://geoarrow.org/format.html#missing-values-nulls"""

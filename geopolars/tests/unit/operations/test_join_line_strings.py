@@ -259,14 +259,6 @@ def test_several_chunks_are_joined() -> None:
     ]
 
 
-def test_the_namespace_method_forwards() -> None:
-    df = _multilines([_AB, _BC])
-
-    assert _storage(df.select(pl.col("g").geo.join_line_strings())) == _storage(
-        df.select(geo.join_line_strings("g"))
-    )
-
-
 @pytest.mark.parametrize("dtype", [PointXY(), LineStringXY(), pl.List(PointXY())])
 def test_other_dtypes_are_refused(dtype: pl.DataType) -> None:
     df = pl.DataFrame({"g": pl.Series([], dtype=dtype)})

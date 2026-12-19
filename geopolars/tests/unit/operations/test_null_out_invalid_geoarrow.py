@@ -210,17 +210,6 @@ def test_it_is_idempotent() -> None:
     assert_frame_equal(once.select(geo.null_out_invalid_geoarrow("line")), once)
 
 
-def test_namespace_matches_the_functional_api() -> None:
-    df = pl.DataFrame(
-        {"line": [[{"x": 0.0, "y": 0.0}, None]]}, schema={"line": _XY_VERTICES}
-    ).select(pl.col("line").ext.to(LineStringXY()))
-
-    assert_frame_equal(
-        df.select(geo.col("line").geo.null_out_invalid_geoarrow()),
-        df.select(geo.null_out_invalid_geoarrow("line")),
-    )
-
-
 def test_it_runs_on_the_streaming_engine() -> None:
     lf = (
         pl.LazyFrame(

@@ -365,14 +365,6 @@ def test_on_row_error_null_gives_a_null_hull() -> None:
     assert hulls == [None, [_HULL]]
 
 
-def test_the_namespace_matches_the_function() -> None:
-    df = _polygons([_NOTCHED], None)
-
-    assert df.select(pl.col("polygon").geo.convex_hull()).equals(
-        df.select(geo.convex_hull("polygon"))
-    )
-
-
 def _is_ccw(df: pl.DataFrame) -> list[bool | None]:
     return df.select(geo.is_ccw("polygon")).to_series().to_list()
 

@@ -1203,14 +1203,6 @@ def test_multi_rows_line_up_across_chunks_and_slices() -> None:
     assert got == [pytest.approx((0.75, 0.75)), None, pytest.approx((11.0, 11.0))]
 
 
-def test_the_namespace_matches_the_function_for_multi_geometries() -> None:
-    df = _multilines([[(0, 0), (2, 4)], _HOOK])
-
-    assert df.select(pl.col("multi").geo.centroid()).equals(
-        df.select(geo.centroid("multi"))
-    )
-
-
 # Points: no length or area, so every point weighs the same
 
 

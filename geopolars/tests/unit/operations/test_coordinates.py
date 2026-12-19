@@ -10,7 +10,7 @@ from polars.testing import assert_series_equal
 
 import geopolars as geo
 from geopolars.datatypes import LineStringXY, PolygonXY
-from tests.unit.conftest import XY, XYZM, Dimension
+from tests.unit.conftest import XY, Dimension
 
 Getter = Callable[[str], pl.Expr]
 
@@ -161,19 +161,6 @@ def test_refuses_a_non_geometry_while_resolving_the_schema(
         lf.collect_schema()
 
 
-@XY_AXES
-def test_the_namespace_matches_the_function(
-    axis: str, getter: Getter, line_coords: pl.DataFrame
-) -> None:
-    df = XY.lines(line_coords)
-    method = getattr(geo.col("line").geo, axis)
-
-    assert_series_equal(
-        df.select(method()).to_series(),
-        df.select(getter("line")).to_series(),
-    )
-
-
 @OPTIONAL_AXES
 @pytest.mark.parametrize("geometry", ["point", "line", "polygon"])
 def test_refuses_a_geometry_without_the_axis_while_resolving_the_schema(
@@ -197,16 +184,3 @@ def test_refuses_a_geometry_without_the_axis_while_resolving_the_schema(
 
     with pytest.raises(TypeError, match=f"has no `{axis}` coordinate"):
         lf.collect_schema()
-
-
-@OPTIONAL_AXES
-def test_the_namespace_matches_the_function_for_optional_axes(
-    axis: str, getter: Getter, line_coords: pl.DataFrame
-) -> None:
-    df = XYZM.lines(line_coords)
-    method = getattr(geo.col("line").geo, axis)
-
-    assert_series_equal(
-        df.select(method()).to_series(),
-        df.select(getter("line")).to_series(),
-    )
