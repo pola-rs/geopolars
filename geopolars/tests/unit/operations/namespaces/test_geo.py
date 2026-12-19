@@ -356,10 +356,11 @@ METHODS = [
 ]
 
 
-def _caller_view(function: object, skip: int) -> list[tuple[object, ...]]:
+def _caller_view(function: object) -> list[tuple[object, ...]]:
     """What a caller can pass: kind and default per parameter, plus the names
     a caller can pass by keyword. Required positional names may differ."""
-    params = list(inspect.signature(function).parameters.values())[skip:]
+    # skip `self` or the geometry argument
+    params = list(inspect.signature(function).parameters.values())[1:]
     return [
         (
             p.kind,
@@ -374,8 +375,7 @@ def _caller_view(function: object, skip: int) -> list[tuple[object, ...]]:
 def test_namespace_method_matches_function(name: str) -> None:
     target = TARGETS.get(name, getattr(geo, name, None))
     assert target is not None, f"`Expr.geo.{name}` has no `geo.{name}`"
-    # skip `self` and the geometry argument
-    assert _caller_view(getattr(ExprGeoNameSpace, name), 1) == _caller_view(target, 1)
+    assert _caller_view(getattr(ExprGeoNameSpace, name)) == _caller_view(target)
 
 
 @pytest.mark.parametrize("name", METHODS)
