@@ -44,8 +44,8 @@ def point(
     `z` and `m`  `PointXYZM`
     ===========  ===========
 
-    What `z` and `m` hold is described under "Dimensions"
-    in `docs/source/geo/concepts/geometry-types.md`.
+    What `z` and `m` hold is described under `Dimensions <https://docs.pola.rs/user-guide/geo/concepts/geometry-types/#dimensions>`__
+    in the user guide.
 
     .. code-block:: python
 

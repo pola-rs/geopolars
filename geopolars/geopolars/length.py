@@ -1,7 +1,7 @@
 """How long a linestring is, on the plane or along the ellipsoid of its CRS.
 
 Which of the two is picked by default
-is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+is described under `Geographic and projected <https://docs.pola.rs/user-guide/geo/concepts/crs/#geographic-and-projected>`__ in the user guide.
 """
 
 from __future__ import annotations
@@ -113,7 +113,7 @@ def length(
     as you can't have empty points in a nested type), the resulting length will be NaN.
     To instead skip over that vertex, you can set `ignore_nan=True`.
     Note that this is only for NaNs, and not for ± inf, which can have a special meaning depending on the CRS,
-    as described under "Non-finite" in `docs/source/geo/concepts/nulls-nan-and-empty.md`.
+    as described under `Non-finite <https://docs.pola.rs/user-guide/geo/concepts/nulls-nan-and-empty/#non-finite>`__ in the user guide.
 
     Each segment is measured the same way as in `distance`,
     so a line needs at least two coordinates to have a length.

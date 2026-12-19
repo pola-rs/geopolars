@@ -1,6 +1,6 @@
 <!--
 
-Please see the contribution guidelines: https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/development/contributing/index.md.
+Please see the contribution guidelines: https://docs.pola.rs/user-guide/geo/development/contributing/.
 
 First-time contributors must adhere to the following rules, or your PR(s) will be closed:
 

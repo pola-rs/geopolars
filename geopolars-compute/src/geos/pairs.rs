@@ -1,5 +1,5 @@
 //! Pairing up the rows of two geometry arrays for a binary GEOS operation
-//! (see "Binary" in `docs/GEOS kernel implementation guide.md`).
+//! (see "Binary" in `docs/source/geo/development/geos-kernel-implementation-guide.md`).
 //!
 //! A row that fails to convert (with `on_row_error="null"`) makes null only the pairs that need its geometry.
 //! Its pair with an empty row therefore still gives what [`WhenEmpty::Gives`] gives.
