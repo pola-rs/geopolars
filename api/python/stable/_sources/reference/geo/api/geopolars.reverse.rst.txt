@@ -1,0 +1,6 @@
+﻿geopolars.reverse
+=================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: reverse

@@ -1,0 +1,6 @@
+﻿geopolars.is\_geographic
+========================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_geographic

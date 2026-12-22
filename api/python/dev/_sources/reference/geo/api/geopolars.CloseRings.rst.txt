@@ -1,0 +1,29 @@
+﻿geopolars.CloseRings
+====================
+
+.. currentmodule:: geopolars
+
+.. autoclass:: CloseRings
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~CloseRings.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~CloseRings.snap_m
+      ~CloseRings.snap_z
+   
+   

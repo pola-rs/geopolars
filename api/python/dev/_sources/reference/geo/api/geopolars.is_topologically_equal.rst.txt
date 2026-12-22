@@ -1,0 +1,6 @@
+﻿geopolars.is\_topologically\_equal
+==================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_topologically_equal

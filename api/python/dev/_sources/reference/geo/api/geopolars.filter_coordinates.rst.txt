@@ -1,0 +1,6 @@
+﻿geopolars.filter\_coordinates
+=============================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: filter_coordinates

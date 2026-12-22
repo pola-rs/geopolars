@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.PolygonXYZM
+===============================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: PolygonXYZM
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~PolygonXYZM.__init__
+      ~PolygonXYZM.base_type
+      ~PolygonXYZM.dimensions
+      ~PolygonXYZM.ext_from_params
+      ~PolygonXYZM.ext_metadata
+      ~PolygonXYZM.ext_name
+      ~PolygonXYZM.ext_storage
+      ~PolygonXYZM.from_python
+      ~PolygonXYZM.is_
+      ~PolygonXYZM.is_decimal
+      ~PolygonXYZM.is_extension
+      ~PolygonXYZM.is_float
+      ~PolygonXYZM.is_integer
+      ~PolygonXYZM.is_nested
+      ~PolygonXYZM.is_numeric
+      ~PolygonXYZM.is_object
+      ~PolygonXYZM.is_signed_integer
+      ~PolygonXYZM.is_temporal
+      ~PolygonXYZM.is_unsigned_integer
+      ~PolygonXYZM.of_dimension
+      ~PolygonXYZM.to_dtype_expr
+      ~PolygonXYZM.to_python
+   
+   
+
+   
+   
+   

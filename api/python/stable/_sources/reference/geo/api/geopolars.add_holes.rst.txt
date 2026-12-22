@@ -1,0 +1,6 @@
+﻿geopolars.add\_holes
+====================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: add_holes

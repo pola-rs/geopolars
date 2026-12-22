@@ -1,0 +1,6 @@
+﻿geopolars.skew\_about\_centroid
+===============================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: skew_about_centroid

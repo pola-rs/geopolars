@@ -1,0 +1,6 @@
+﻿geopolars.force\_m
+==================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: force_m

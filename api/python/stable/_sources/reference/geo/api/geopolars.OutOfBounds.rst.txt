@@ -1,0 +1,30 @@
+﻿geopolars.OutOfBounds
+=====================
+
+.. currentmodule:: geopolars
+
+.. autoclass:: OutOfBounds
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~OutOfBounds.__init__
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~OutOfBounds.action
+      ~OutOfBounds.crs_bounds
+      ~OutOfBounds.short_lines
+   
+   

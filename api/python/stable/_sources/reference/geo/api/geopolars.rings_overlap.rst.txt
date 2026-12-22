@@ -1,0 +1,6 @@
+﻿geopolars.rings\_overlap
+========================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: rings_overlap

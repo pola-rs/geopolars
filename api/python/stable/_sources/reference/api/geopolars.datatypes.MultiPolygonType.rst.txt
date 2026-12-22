@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.MultiPolygonType
+====================================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: MultiPolygonType
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MultiPolygonType.__init__
+      ~MultiPolygonType.base_type
+      ~MultiPolygonType.dimensions
+      ~MultiPolygonType.ext_from_params
+      ~MultiPolygonType.ext_metadata
+      ~MultiPolygonType.ext_name
+      ~MultiPolygonType.ext_storage
+      ~MultiPolygonType.from_python
+      ~MultiPolygonType.is_
+      ~MultiPolygonType.is_decimal
+      ~MultiPolygonType.is_extension
+      ~MultiPolygonType.is_float
+      ~MultiPolygonType.is_integer
+      ~MultiPolygonType.is_nested
+      ~MultiPolygonType.is_numeric
+      ~MultiPolygonType.is_object
+      ~MultiPolygonType.is_signed_integer
+      ~MultiPolygonType.is_temporal
+      ~MultiPolygonType.is_unsigned_integer
+      ~MultiPolygonType.of_dimension
+      ~MultiPolygonType.to_dtype_expr
+      ~MultiPolygonType.to_python
+   
+   
+
+   
+   
+   

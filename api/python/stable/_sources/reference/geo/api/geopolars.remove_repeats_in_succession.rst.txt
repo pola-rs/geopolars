@@ -1,0 +1,6 @@
+﻿geopolars.remove\_repeats\_in\_succession
+=========================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: remove_repeats_in_succession

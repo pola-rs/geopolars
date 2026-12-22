@@ -1,0 +1,6 @@
+﻿geopolars.offset\_curve
+=======================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: offset_curve

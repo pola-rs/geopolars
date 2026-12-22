@@ -1,0 +1,6 @@
+﻿geopolars.parts
+===============
+
+.. currentmodule:: geopolars
+
+.. autofunction:: parts

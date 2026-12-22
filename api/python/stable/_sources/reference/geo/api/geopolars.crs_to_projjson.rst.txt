@@ -1,0 +1,6 @@
+﻿geopolars.crs\_to\_projjson
+===========================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: crs_to_projjson

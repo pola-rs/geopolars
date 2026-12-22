@@ -1,0 +1,6 @@
+﻿geopolars.buffer
+================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: buffer

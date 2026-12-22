@@ -1,0 +1,6 @@
+﻿geopolars.is\_simple
+====================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: is_simple

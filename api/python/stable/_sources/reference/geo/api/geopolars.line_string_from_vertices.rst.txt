@@ -1,0 +1,6 @@
+﻿geopolars.line\_string\_from\_vertices
+======================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: line_string_from_vertices

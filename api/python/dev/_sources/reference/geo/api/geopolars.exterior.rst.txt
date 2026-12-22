@@ -1,0 +1,6 @@
+﻿geopolars.exterior
+==================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: exterior

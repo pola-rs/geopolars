@@ -1,0 +1,6 @@
+﻿geopolars.boundary
+==================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: boundary

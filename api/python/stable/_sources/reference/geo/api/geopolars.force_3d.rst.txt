@@ -1,0 +1,6 @@
+﻿geopolars.force\_3d
+===================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: force_3d

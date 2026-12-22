@@ -1,0 +1,6 @@
+﻿geopolars.join\_line\_strings
+=============================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: join_line_strings

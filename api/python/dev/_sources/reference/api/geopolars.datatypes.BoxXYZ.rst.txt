@@ -1,0 +1,42 @@
+﻿geopolars.datatypes.BoxXYZ
+==========================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: BoxXYZ
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~BoxXYZ.__init__
+      ~BoxXYZ.base_type
+      ~BoxXYZ.ext_from_params
+      ~BoxXYZ.ext_metadata
+      ~BoxXYZ.ext_name
+      ~BoxXYZ.ext_storage
+      ~BoxXYZ.from_python
+      ~BoxXYZ.is_
+      ~BoxXYZ.is_decimal
+      ~BoxXYZ.is_extension
+      ~BoxXYZ.is_float
+      ~BoxXYZ.is_integer
+      ~BoxXYZ.is_nested
+      ~BoxXYZ.is_numeric
+      ~BoxXYZ.is_object
+      ~BoxXYZ.is_signed_integer
+      ~BoxXYZ.is_temporal
+      ~BoxXYZ.is_unsigned_integer
+      ~BoxXYZ.of_dimension
+      ~BoxXYZ.to_dtype_expr
+      ~BoxXYZ.to_python
+   
+   
+
+   
+   
+   

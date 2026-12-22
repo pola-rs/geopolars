@@ -1,0 +1,252 @@
+﻿geopolars.PluginExpr
+====================
+
+.. currentmodule:: geopolars
+
+.. autoclass:: PluginExpr
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~PluginExpr.__init__
+      ~PluginExpr.abs
+      ~PluginExpr.add
+      ~PluginExpr.alias
+      ~PluginExpr.all
+      ~PluginExpr.and_
+      ~PluginExpr.any
+      ~PluginExpr.append
+      ~PluginExpr.approx_n_unique
+      ~PluginExpr.approx_quantile
+      ~PluginExpr.arccos
+      ~PluginExpr.arccosh
+      ~PluginExpr.arcsin
+      ~PluginExpr.arcsinh
+      ~PluginExpr.arctan
+      ~PluginExpr.arctanh
+      ~PluginExpr.arg_max
+      ~PluginExpr.arg_min
+      ~PluginExpr.arg_sort
+      ~PluginExpr.arg_true
+      ~PluginExpr.arg_unique
+      ~PluginExpr.backward_fill
+      ~PluginExpr.bin_intervals
+      ~PluginExpr.bin_quantiles
+      ~PluginExpr.bin_ranks
+      ~PluginExpr.bitwise_and
+      ~PluginExpr.bitwise_count_ones
+      ~PluginExpr.bitwise_count_zeros
+      ~PluginExpr.bitwise_leading_ones
+      ~PluginExpr.bitwise_leading_zeros
+      ~PluginExpr.bitwise_or
+      ~PluginExpr.bitwise_trailing_ones
+      ~PluginExpr.bitwise_trailing_zeros
+      ~PluginExpr.bitwise_xor
+      ~PluginExpr.bottom_k
+      ~PluginExpr.bottom_k_by
+      ~PluginExpr.cast
+      ~PluginExpr.cbrt
+      ~PluginExpr.ceil
+      ~PluginExpr.clip
+      ~PluginExpr.cos
+      ~PluginExpr.cosh
+      ~PluginExpr.cot
+      ~PluginExpr.count
+      ~PluginExpr.cum_count
+      ~PluginExpr.cum_max
+      ~PluginExpr.cum_min
+      ~PluginExpr.cum_prod
+      ~PluginExpr.cum_sum
+      ~PluginExpr.cumulative_eval
+      ~PluginExpr.cut
+      ~PluginExpr.degrees
+      ~PluginExpr.deserialize
+      ~PluginExpr.diff
+      ~PluginExpr.dot
+      ~PluginExpr.drop_nans
+      ~PluginExpr.drop_nulls
+      ~PluginExpr.entropy
+      ~PluginExpr.eq
+      ~PluginExpr.eq_missing
+      ~PluginExpr.erf
+      ~PluginExpr.erfc
+      ~PluginExpr.ewm_mean
+      ~PluginExpr.ewm_mean_by
+      ~PluginExpr.ewm_std
+      ~PluginExpr.ewm_sum
+      ~PluginExpr.ewm_sum_by
+      ~PluginExpr.ewm_var
+      ~PluginExpr.exclude
+      ~PluginExpr.exp
+      ~PluginExpr.explode
+      ~PluginExpr.extend_constant
+      ~PluginExpr.fill_nan
+      ~PluginExpr.fill_null
+      ~PluginExpr.filter
+      ~PluginExpr.first
+      ~PluginExpr.floor
+      ~PluginExpr.floordiv
+      ~PluginExpr.forward_fill
+      ~PluginExpr.gather
+      ~PluginExpr.gather_every
+      ~PluginExpr.ge
+      ~PluginExpr.get
+      ~PluginExpr.gt
+      ~PluginExpr.has_nulls
+      ~PluginExpr.hash
+      ~PluginExpr.head
+      ~PluginExpr.hist
+      ~PluginExpr.implode
+      ~PluginExpr.index_of
+      ~PluginExpr.inspect
+      ~PluginExpr.interpolate
+      ~PluginExpr.interpolate_by
+      ~PluginExpr.is_between
+      ~PluginExpr.is_close
+      ~PluginExpr.is_duplicated
+      ~PluginExpr.is_empty
+      ~PluginExpr.is_finite
+      ~PluginExpr.is_first_distinct
+      ~PluginExpr.is_in
+      ~PluginExpr.is_infinite
+      ~PluginExpr.is_last_distinct
+      ~PluginExpr.is_nan
+      ~PluginExpr.is_not_nan
+      ~PluginExpr.is_not_null
+      ~PluginExpr.is_null
+      ~PluginExpr.is_sorted
+      ~PluginExpr.is_unique
+      ~PluginExpr.item
+      ~PluginExpr.kurtosis
+      ~PluginExpr.last
+      ~PluginExpr.le
+      ~PluginExpr.len
+      ~PluginExpr.limit
+      ~PluginExpr.log
+      ~PluginExpr.log10
+      ~PluginExpr.log1p
+      ~PluginExpr.lower_bound
+      ~PluginExpr.lt
+      ~PluginExpr.map_batches
+      ~PluginExpr.map_elements
+      ~PluginExpr.max
+      ~PluginExpr.max_by
+      ~PluginExpr.mean
+      ~PluginExpr.median
+      ~PluginExpr.min
+      ~PluginExpr.min_by
+      ~PluginExpr.mod
+      ~PluginExpr.mode
+      ~PluginExpr.mul
+      ~PluginExpr.n_unique
+      ~PluginExpr.nan_max
+      ~PluginExpr.nan_min
+      ~PluginExpr.ne
+      ~PluginExpr.ne_missing
+      ~PluginExpr.neg
+      ~PluginExpr.not_
+      ~PluginExpr.null_count
+      ~PluginExpr.or_
+      ~PluginExpr.over
+      ~PluginExpr.pct_change
+      ~PluginExpr.peak_max
+      ~PluginExpr.peak_min
+      ~PluginExpr.pipe
+      ~PluginExpr.pipe_with_dtype
+      ~PluginExpr.pow
+      ~PluginExpr.product
+      ~PluginExpr.qcut
+      ~PluginExpr.quantile
+      ~PluginExpr.radians
+      ~PluginExpr.rank
+      ~PluginExpr.reinterpret
+      ~PluginExpr.repeat_by
+      ~PluginExpr.replace
+      ~PluginExpr.replace_strict
+      ~PluginExpr.reshape
+      ~PluginExpr.reverse
+      ~PluginExpr.rle
+      ~PluginExpr.rle_id
+      ~PluginExpr.rolling
+      ~PluginExpr.rolling_kurtosis
+      ~PluginExpr.rolling_map
+      ~PluginExpr.rolling_max
+      ~PluginExpr.rolling_max_by
+      ~PluginExpr.rolling_mean
+      ~PluginExpr.rolling_mean_by
+      ~PluginExpr.rolling_median
+      ~PluginExpr.rolling_median_by
+      ~PluginExpr.rolling_min
+      ~PluginExpr.rolling_min_by
+      ~PluginExpr.rolling_quantile
+      ~PluginExpr.rolling_quantile_by
+      ~PluginExpr.rolling_rank
+      ~PluginExpr.rolling_rank_by
+      ~PluginExpr.rolling_skew
+      ~PluginExpr.rolling_std
+      ~PluginExpr.rolling_std_by
+      ~PluginExpr.rolling_sum
+      ~PluginExpr.rolling_sum_by
+      ~PluginExpr.rolling_var
+      ~PluginExpr.rolling_var_by
+      ~PluginExpr.round
+      ~PluginExpr.round_sig_figs
+      ~PluginExpr.sample
+      ~PluginExpr.search_sorted
+      ~PluginExpr.set_sorted
+      ~PluginExpr.shift
+      ~PluginExpr.shuffle
+      ~PluginExpr.sign
+      ~PluginExpr.sin
+      ~PluginExpr.sinh
+      ~PluginExpr.skew
+      ~PluginExpr.slice
+      ~PluginExpr.sort
+      ~PluginExpr.sort_by
+      ~PluginExpr.sqrt
+      ~PluginExpr.std
+      ~PluginExpr.sub
+      ~PluginExpr.sum
+      ~PluginExpr.tail
+      ~PluginExpr.tan
+      ~PluginExpr.tanh
+      ~PluginExpr.to_physical
+      ~PluginExpr.top_k
+      ~PluginExpr.top_k_by
+      ~PluginExpr.truediv
+      ~PluginExpr.truncate
+      ~PluginExpr.truncdiv
+      ~PluginExpr.unique
+      ~PluginExpr.unique_counts
+      ~PluginExpr.upper_bound
+      ~PluginExpr.value_counts
+      ~PluginExpr.var
+      ~PluginExpr.x_log_y
+      ~PluginExpr.xor
+   
+   
+
+   
+   
+   .. rubric:: Attributes
+
+   .. autosummary::
+   
+      ~PluginExpr.arr
+      ~PluginExpr.bin
+      ~PluginExpr.cat
+      ~PluginExpr.dt
+      ~PluginExpr.ext
+      ~PluginExpr.list
+      ~PluginExpr.map
+      ~PluginExpr.meta
+      ~PluginExpr.name
+      ~PluginExpr.str
+      ~PluginExpr.struct
+   
+   

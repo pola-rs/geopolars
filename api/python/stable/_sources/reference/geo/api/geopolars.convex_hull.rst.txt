@@ -1,0 +1,6 @@
+﻿geopolars.convex\_hull
+======================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: convex_hull

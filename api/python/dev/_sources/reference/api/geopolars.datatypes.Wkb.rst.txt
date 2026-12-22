@@ -1,0 +1,41 @@
+﻿geopolars.datatypes.Wkb
+=======================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: Wkb
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~Wkb.__init__
+      ~Wkb.base_type
+      ~Wkb.ext_from_params
+      ~Wkb.ext_metadata
+      ~Wkb.ext_name
+      ~Wkb.ext_storage
+      ~Wkb.from_python
+      ~Wkb.is_
+      ~Wkb.is_decimal
+      ~Wkb.is_extension
+      ~Wkb.is_float
+      ~Wkb.is_integer
+      ~Wkb.is_nested
+      ~Wkb.is_numeric
+      ~Wkb.is_object
+      ~Wkb.is_signed_integer
+      ~Wkb.is_temporal
+      ~Wkb.is_unsigned_integer
+      ~Wkb.to_dtype_expr
+      ~Wkb.to_python
+   
+   
+
+   
+   
+   

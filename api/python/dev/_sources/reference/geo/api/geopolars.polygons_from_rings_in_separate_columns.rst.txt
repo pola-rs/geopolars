@@ -1,0 +1,6 @@
+﻿geopolars.polygons\_from\_rings\_in\_separate\_columns
+======================================================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: polygons_from_rings_in_separate_columns

@@ -1,0 +1,6 @@
+﻿geopolars.area
+==============
+
+.. currentmodule:: geopolars
+
+.. autofunction:: area

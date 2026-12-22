@@ -1,0 +1,6 @@
+﻿geopolars.set\_crs
+==================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: set_crs

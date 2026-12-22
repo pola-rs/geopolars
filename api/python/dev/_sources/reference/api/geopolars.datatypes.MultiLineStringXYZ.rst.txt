@@ -1,0 +1,43 @@
+﻿geopolars.datatypes.MultiLineStringXYZ
+======================================
+
+.. currentmodule:: geopolars.datatypes
+
+.. autoclass:: MultiLineStringXYZ
+
+   
+   .. automethod:: __init__
+
+   
+   .. rubric:: Methods
+
+   .. autosummary::
+   
+      ~MultiLineStringXYZ.__init__
+      ~MultiLineStringXYZ.base_type
+      ~MultiLineStringXYZ.dimensions
+      ~MultiLineStringXYZ.ext_from_params
+      ~MultiLineStringXYZ.ext_metadata
+      ~MultiLineStringXYZ.ext_name
+      ~MultiLineStringXYZ.ext_storage
+      ~MultiLineStringXYZ.from_python
+      ~MultiLineStringXYZ.is_
+      ~MultiLineStringXYZ.is_decimal
+      ~MultiLineStringXYZ.is_extension
+      ~MultiLineStringXYZ.is_float
+      ~MultiLineStringXYZ.is_integer
+      ~MultiLineStringXYZ.is_nested
+      ~MultiLineStringXYZ.is_numeric
+      ~MultiLineStringXYZ.is_object
+      ~MultiLineStringXYZ.is_signed_integer
+      ~MultiLineStringXYZ.is_temporal
+      ~MultiLineStringXYZ.is_unsigned_integer
+      ~MultiLineStringXYZ.of_dimension
+      ~MultiLineStringXYZ.to_dtype_expr
+      ~MultiLineStringXYZ.to_python
+   
+   
+
+   
+   
+   

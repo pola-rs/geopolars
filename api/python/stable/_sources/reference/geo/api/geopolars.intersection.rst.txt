@@ -1,0 +1,6 @@
+﻿geopolars.intersection
+======================
+
+.. currentmodule:: geopolars
+
+.. autofunction:: intersection
