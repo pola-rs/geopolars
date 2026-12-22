@@ -99,13 +99,8 @@ jobs:
       # The root itself redirects to the user guide
       - name: Stage root files
         if: github.event_name != 'pull_request'
-        env:
-          IS_UPSTREAM: ${{ github.repository == 'pola-rs/geopolars' }}
         run: |
           mkdir -p target/site-root
-          if [[ "$IS_UPSTREAM" == true ]]; then
-            echo docs.geo.pola.rs > target/site-root/CNAME
-          fi
           touch target/site-root/.nojekyll
           cat > target/site-root/index.html <<'EOF'
           <!DOCTYPE html>
