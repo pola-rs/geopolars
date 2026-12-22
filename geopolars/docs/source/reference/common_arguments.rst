@@ -56,11 +56,11 @@ Leave it on when it holds many, as skipping their work is then the bigger saving
 
 This argument is very useful for kernels that forward to GEOS.
 GEOS cannot handle an empty point inside a geometry, nor any other NaN or infinite x or y
-(see `Non-finite and inner empties in GEOS-backed kernels <https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#non-finite-and-inner-empties-in-geos-backed-kernels>`_ in the user guide).
+(see `Non-finite and inner empties in GEOS-backed kernels <https://docs.pola.rs/user-guide/geo/concepts/nulls-nan-and-empty/#non-finite-and-inner-empties-in-geos-backed-kernels>`__ in the user guide).
 These kernels run the check while they convert a row into a GEOS geometry.
 
 With the check on, a NaN or infinite coordinate never comes out as a plausible finite number
-(see `Non-finite <https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#non-finite>`_ in the user guide).
+(see `Non-finite <https://docs.pola.rs/user-guide/geo/concepts/nulls-nan-and-empty/#non-finite>`__ in the user guide).
 Turning it off gives the same result for most rows,
 but it is not guaranteed to always give the same values.
 A native kernel may give a different non-finite outcome,
@@ -111,7 +111,7 @@ CRS
 ^^^^^^^^^^^^^^^^^^^^^^^^
 
 The CRS to label the output with,
-in any form described under "Declaring a CRS" in `docs/source/geo/concepts/crs.md`.
+in any form described under `Declaring a CRS <https://docs.pola.rs/user-guide/geo/concepts/crs/#declaring-a-crs>`__ in the user guide.
 
 For a constructor built from parts, it sets the CRS of parts that declare none,
 and refuses parts that already declare another (`MetadataKwargs::apply` in `src/geoarrow/crs.rs`).
@@ -127,7 +127,7 @@ It is marked experimental.
 
 This chooses whether distances or areas are measured on the plane or along the ellipsoid.
 For more information on the difference between the options,
-see `docs/source/geo/concepts/crs.md`.
+see `Coordinate reference systems <https://docs.pola.rs/user-guide/geo/concepts/crs/>`__ in the user guide.
 
 - `distance_method="planar"` looks at the coordinate data as-is.
   This makes sense if the CRS already defines its distances in a linear unit (e.g. metres, feet),
@@ -181,7 +181,7 @@ Data stored from 0 to 360 then measures as it would from -180 to 180,
 as does a box across the antimeridian (see `to_polygon`).
 
 A non-finite `x` or `y` never lies outside the bounds, so neither does an empty point inside a geometry
-(see `Bounds <https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#bounds>`_ in the user guide).
+(see `Bounds <https://docs.pola.rs/user-guide/geo/concepts/nulls-nan-and-empty/#bounds>`__ in the user guide).
 When `area` measures geodesically, `early_coord_check` runs first.
 A row that fails it gets NaN, without its coordinates being checked against the bounds.
 
@@ -258,7 +258,7 @@ and functions that add to a geometry like `add_parts`.
 It is independent of `null_parts`.
 Existing parts are not affected.
 
-Empty parts are found as `Empty geometries <https://docs.pola.rs/geo/concepts/nulls-nan-and-empty/#empty-geometries>`_ in the user guide.
+Empty parts are found as `Empty geometries <https://docs.pola.rs/user-guide/geo/concepts/nulls-nan-and-empty/#empty-geometries>`__ in the user guide.
 
 - `empty_parts="keep"` adds an empty part like any other.
 - `empty_parts="drop"` leaves out the empty parts.
@@ -315,7 +315,7 @@ Output geometry
 
 Some functions add new rings,
 which might run another way than the rest of your geometry
-(see "New rings" in `docs/source/geo/concepts/winding-order.md`).
+(see `New rings <https://docs.pola.rs/user-guide/geo/concepts/winding-order/#new-rings>`__ in the user guide).
 In these cases, you can ask what should be done with the newly added rings:
 
 - `new_ring_orientation="keep"` keeps the rings as-is. This is the cheapest option.
@@ -347,7 +347,7 @@ This option does nothing if `new_ring_orientation="keep"`
 Some operations can result in a shape falling into several parts.
 For example, taking the difference between two polygons can cause the polygon to be cut into two.
 A column holds a single kind of geometry
-(see "One kind per column" in `docs/source/geo/concepts/geometry-types.md`),
+(see `One kind per column <https://docs.pola.rs/user-guide/geo/concepts/geometry-types/#one-kind-per-column>`__ in the user guide),
 so this argument decides what happens in such a case.
 This is mostly a concern when using GEOS kernels.
 

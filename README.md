@@ -21,7 +21,7 @@
   <b>Documentation</b>:
   <a href="https://docs.geo.pola.rs/api/python/stable/reference/index.html">Python</a>
   |
-  <a href="https://github.com/pola-rs/geopolars/tree/main/docs/source/geo">User guide</a>
+  <a href="https://docs.pola.rs/user-guide/geo/">User guide</a>
 </p>
 
 ## GeoPolars: geospatial data types and operations for Polars
@@ -39,8 +39,7 @@ other.
   distance are measured on their ellipsoid for longitude/latitude.
 - **GeoParquet**: read and write it with Polars' own Parquet readers and writers.
 
-To learn more, read the
-[user guide](https://github.com/pola-rs/geopolars/tree/main/docs/source/geo).
+To learn more, read the [user guide](https://docs.pola.rs/user-guide/geo/).
 
 ## GeoPolars in action
 
@@ -162,8 +161,8 @@ pip install polars[geo]
 ```
 
 GeoPolars is before 1.0: expect breaking changes between releases. See
-[installation](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/installation.md) in
-the user guide for what it requires and comes with.
+[installation](https://docs.pola.rs/user-guide/geo/installation/) in the user guide for what it
+requires and comes with.
 
 <details>
 <summary><b>Compile GeoPolars from source</b></summary>
@@ -186,8 +185,8 @@ other targets.
 ## Contributing
 
 Want to contribute? Read our
-[contributing guide](https://github.com/pola-rs/geopolars/blob/main/docs/source/geo/development/contributing/index.md)
-and check the [issue tracker](https://github.com/pola-rs/geopolars/issues).
+[contributing guide](https://docs.pola.rs/user-guide/geo/development/contributing/) and check the
+[issue tracker](https://github.com/pola-rs/geopolars/issues).
 
 ## License
 

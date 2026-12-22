@@ -3,7 +3,7 @@ Mirrors `Encoded` in `src/geoarrow/encoded.rs`.
 
 These hold geometries serialised one value per row.
 They are for exchange only,
-as described under "WKT and WKB" in `docs/source/geo/concepts/geometry-types.md`.
+as described under `WKT and WKB <https://docs.pola.rs/user-guide/geo/concepts/geometry-types/#wkt-and-wkb>`__ in the user guide.
 No operation works on them,
 other than converting them to and from the native geometries and `geo.crs_to_projjson`.
 That is why they are not a `GeoArrowType`.

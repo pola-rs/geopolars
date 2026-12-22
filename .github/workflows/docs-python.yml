@@ -108,11 +108,11 @@ jobs:
           <head>
             <meta charset="utf-8">
             <title>Redirecting</title>
-            <meta http-equiv="refresh" content="0; url=https://docs.pola.rs/geo/">
-            <link rel="canonical" href="https://docs.pola.rs/geo/">
+            <meta http-equiv="refresh" content="0; url=https://docs.pola.rs/user-guide/geo/">
+            <link rel="canonical" href="https://docs.pola.rs/user-guide/geo/">
           </head>
           <body>
-            Redirecting to <a href="https://docs.pola.rs/geo/">the GeoPolars user guide</a>...
+            Redirecting to <a href="https://docs.pola.rs/user-guide/geo/">the GeoPolars user guide</a>...
           </body>
           </html>
           EOF

@@ -1,7 +1,7 @@
 """How far apart two points are, on the plane or along the ellipsoid of their CRS.
 
 Which of the two is picked by default, and why,
-is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+is described under `Geographic and projected <https://docs.pola.rs/user-guide/geo/concepts/crs/#geographic-and-projected>`__ in the user guide.
 """
 
 from __future__ import annotations
@@ -110,7 +110,7 @@ def distance(
     =================  =========================  =============================
 
     Which method `distance_method="auto"` picks, and why,
-    is described under "Geographic and projected" in `docs/source/geo/concepts/crs.md`.
+    is described under `Geographic and projected <https://docs.pola.rs/user-guide/geo/concepts/crs/#geographic-and-projected>`__ in the user guide.
     **Planar** ignores the CRS.
     Points without a CRS have no ellipsoid, so `"geodesic"` refuses them.
     {crs_without_ellipsoid}
