@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// One coordinate, by value.
-/// Also the point of a multipoint, which is never empty.
+/// Also the point of a multipoint, which is empty where all its values are NaN, as for a point of its own.
 #[derive(Clone, Copy)]
 pub struct Coord {
     /// In storage order: x, y, then z and/or m. Only the first ones of `dim` are set.
@@ -68,7 +68,10 @@ impl PointTrait for Coord {
         Self: 'b;
 
     fn coord(&self) -> Option<Coord> {
-        Some(*self)
+        let empty = self.values[..self.dim.field_names().len()]
+            .iter()
+            .all(|value| value.is_nan());
+        (!empty).then_some(*self)
     }
 }
 
@@ -138,7 +141,7 @@ impl GeometryTrait for Coord {
     }
 }
 
-/// A point of its own is empty where x and y are NaN, as GeoArrow spells it.
+/// A point of its own is empty where all its values are NaN, as for a point of a multipoint.
 impl PointTrait for ScalarPoint<'_> {
     type CoordType<'b>
         = Coord
@@ -146,9 +149,7 @@ impl PointTrait for ScalarPoint<'_> {
         Self: 'b;
 
     fn coord(&self) -> Option<Coord> {
-        let coords = self.coords.ignoring_validity();
-        let empty = coords.nth(self.index, 0).is_nan() && coords.nth(self.index, 1).is_nan();
-        (!empty).then(|| Coord::new(coords, self.index))
+        Coord::new(self.coords.ignoring_validity(), self.index).coord()
     }
 }
 
