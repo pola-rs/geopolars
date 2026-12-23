@@ -21,7 +21,7 @@ use crate::{
 };
 
 /// One coordinate, by value.
-/// Also the point of a multipoint, which is empty where x and y are NaN, as for a point of its own.
+/// Also the point of a multipoint, which is empty where all its values are NaN, as for a point of its own.
 #[derive(Clone, Copy)]
 pub struct Coord {
     /// In storage order: x, y, then z and/or m. Only the first ones of `dim` are set.
@@ -68,7 +68,9 @@ impl PointTrait for Coord {
         Self: 'b;
 
     fn coord(&self) -> Option<Coord> {
-        let empty = self.values[0].is_nan() && self.values[1].is_nan();
+        let empty = self.values[..self.dim.field_names().len()]
+            .iter()
+            .all(|value| value.is_nan());
         (!empty).then_some(*self)
     }
 }

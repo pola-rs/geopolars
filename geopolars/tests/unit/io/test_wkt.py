@@ -20,6 +20,8 @@ from geopolars.datatypes import (
     LineStringXY,
     MultiLineStringXY,
     MultiPointXY,
+    MultiPointXYM,
+    MultiPointXYZ,
     MultiPolygonXY,
     PointXY,
     PointXYZ,
@@ -158,6 +160,40 @@ def test_an_empty_point_in_a_multipoint_round_trips() -> None:
     )
     back = pl.select(geo.from_wkt(wkt, MultiPointXY)).to_series()
     assert_series_equal(back, multipoints)
+
+
+def test_a_point_in_a_multipoint_is_empty_only_when_all_its_values_are_nan() -> None:
+    nan = float("nan")
+    multipoints = _geometries(
+        MultiPointXYZ(),
+        [[{"x": 1.0, "y": 2.0, "z": 3.0}, {"x": nan, "y": nan, "z": 5.0}]],
+    )
+    wkt = pl.select(geo.to_wkt(multipoints)).to_series().ext.storage().item()
+    assert wkt == "MULTIPOINT Z((1 2 3),(NaN NaN 5))"
+
+
+def test_a_point_in_a_multipoint_with_a_finite_m_is_not_empty() -> None:
+    nan = float("nan")
+    multipoints = _geometries(
+        MultiPointXYM(),
+        [[{"x": 1.0, "y": 2.0, "m": 3.0}, {"x": nan, "y": nan, "m": 5.0}]],
+    )
+    wkt = pl.select(geo.to_wkt(multipoints)).to_series().ext.storage().item()
+    assert wkt == "MULTIPOINT M((1 2 3),(NaN NaN 5))"
+
+
+def test_an_empty_point_in_a_multipoint_with_z_round_trips() -> None:
+    nan = float("nan")
+    multipoints = pl.select(
+        geo.from_wkt(_string(["MULTIPOINT Z ((1 2 3), EMPTY)"]), MultiPointXYZ)
+    ).to_series()
+    expected = _geometries(
+        MultiPointXYZ(),
+        [[{"x": 1.0, "y": 2.0, "z": 3.0}, {"x": nan, "y": nan, "z": nan}]],
+    )
+    assert_series_equal(multipoints, expected)
+    wkt = pl.select(geo.to_wkt(multipoints)).to_series()
+    assert "EMPTY" in wkt.ext.storage().item()
 
 
 def test_polygons_and_multipolygons_mix() -> None:
