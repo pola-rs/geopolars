@@ -142,6 +142,24 @@ def test_a_single_geometry_is_promoted_into_its_multi_geometry(
     assert out.to_series().ext.storage().to_list() == [expected]
 
 
+def test_an_empty_point_in_a_multipoint_round_trips() -> None:
+    nan = float("nan")
+    multipoints = pl.select(
+        geo.from_wkt(_string(["MULTIPOINT ((1 2), EMPTY)"]), MultiPointXY)
+    ).to_series()
+    expected = _geometries(
+        MultiPointXY(), [[{"x": 1.0, "y": 2.0}, {"x": nan, "y": nan}]]
+    )
+    assert_series_equal(multipoints, expected)
+
+    wkt = pl.select(geo.to_wkt(multipoints)).to_series()
+    assert shapely.from_wkt(wkt.ext.storage().item()) == shapely.from_wkt(
+        "MULTIPOINT ((1 2), EMPTY)"
+    )
+    back = pl.select(geo.from_wkt(wkt, MultiPointXY)).to_series()
+    assert_series_equal(back, multipoints)
+
+
 def test_polygons_and_multipolygons_mix() -> None:
     polygon = "POLYGON ((0 0, 1 0, 1 1, 0 0))"
     multipolygon = "MULTIPOLYGON (((0 0, 2 0, 2 2, 0 0)), ((5 5, 6 5, 6 6, 5 5)))"
