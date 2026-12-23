@@ -141,7 +141,7 @@ impl GeometryTrait for Coord {
     }
 }
 
-/// A point of its own is empty where x and y are NaN, as GeoArrow spells it.
+/// A point of its own is empty where all its values are NaN, as for a point of a multipoint.
 impl PointTrait for ScalarPoint<'_> {
     type CoordType<'b>
         = Coord
@@ -149,9 +149,7 @@ impl PointTrait for ScalarPoint<'_> {
         Self: 'b;
 
     fn coord(&self) -> Option<Coord> {
-        let coords = self.coords.ignoring_validity();
-        let empty = coords.nth(self.index, 0).is_nan() && coords.nth(self.index, 1).is_nan();
-        (!empty).then(|| Coord::new(coords, self.index))
+        Coord::new(self.coords.ignoring_validity(), self.index).coord()
     }
 }
 

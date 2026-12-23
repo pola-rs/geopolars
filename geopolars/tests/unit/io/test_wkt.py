@@ -24,6 +24,7 @@ from geopolars.datatypes import (
     MultiPointXYZ,
     MultiPolygonXY,
     PointXY,
+    PointXYM,
     PointXYZ,
     PolygonType,
     Wkt,
@@ -180,6 +181,16 @@ def test_a_point_in_a_multipoint_with_a_finite_m_is_not_empty() -> None:
     )
     wkt = pl.select(geo.to_wkt(multipoints)).to_series().ext.storage().item()
     assert wkt == "MULTIPOINT M((1 2 3),(NaN NaN 5))"
+
+
+def test_a_point_with_a_finite_z_or_m_is_not_empty() -> None:
+    nan = float("nan")
+    points_z = _geometries(PointXYZ(), [{"x": nan, "y": nan, "z": 5.0}])
+    wkt = pl.select(geo.to_wkt(points_z)).to_series().ext.storage().item()
+    assert wkt == "POINT Z(NaN NaN 5)"
+    points_m = _geometries(PointXYM(), [{"x": nan, "y": nan, "m": 5.0}])
+    wkt = pl.select(geo.to_wkt(points_m)).to_series().ext.storage().item()
+    assert wkt == "POINT M(NaN NaN 5)"
 
 
 def test_an_empty_point_in_a_multipoint_with_z_round_trips() -> None:
