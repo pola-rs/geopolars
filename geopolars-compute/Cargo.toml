@@ -7,7 +7,7 @@ license.workspace = true
 [features]
 default = ["native", "geos", "rsgeo"]
 # Kernels implemented directly on the Arrow representation.
-native = []
+native = ["dep:traj-dist-rs"]
 # Kernels forwarding to GEOS.
 geos = ["dep:geos"]
 # Kernels forwarding to rsgeo.
@@ -29,3 +29,4 @@ proj = { version = "0.31", default-features = false, features = ["bundled_proj"]
 proj-sys = "0.27"
 # Named `rsgeo` so it cannot be confused with our own `geo`.
 rsgeo = { package = "geo", version = "0.33.1", default-features = false, optional = true }
+traj-dist-rs = { version = "2.0", default-features = false, optional = true }

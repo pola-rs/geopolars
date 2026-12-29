@@ -871,6 +871,7 @@ dependencies = [
  "polars-arrow",
  "proj",
  "proj-sys",
+ "traj-dist-rs",
 ]
 
 [[package]]
@@ -3700,6 +3701,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
 dependencies = [
  "once_cell",
+]
+
+[[package]]
+name = "traj-dist-rs"
+version = "2.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d78437d58501ccef0b06d7f9f3bc34062b0348fb39abedae1e0b6a90cd34d68e"
+dependencies = [
+ "thiserror 2.0.20",
 ]
 
 [[package]]

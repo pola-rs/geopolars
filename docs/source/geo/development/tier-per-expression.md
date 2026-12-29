@@ -56,6 +56,7 @@ it applies to the whole row.
 | `filter_coordinates`[^18]            | A/R             | A/R             | A/R             | A/R         | A/R             | A/R             |
 | `fix_out_of_bounds`[^19][^1]         | A/R             | A/R             | A/R             | A/R         | A/R             | A/R             |
 | `distance`[^1]                       | A/B[^7][^4][^5] | -               | -               | -           | -               | -               |
+| `trajectory_distance`                | -               | B[^26]          | -               | -           | -               | -               |
 | `mean_coordinate`                    | R               | C               | C               | C           | C               | C               |
 | `translate`                          | A               | A               | A               | A           | A               | A               |
 | `rotate`                             | A               | A               | A               | A           | A               | A               |
@@ -145,3 +146,5 @@ otherwise.
 [^24]: R when the geometry already has the target dimension, C otherwise.
 
 [^25]: The `wkb` / `wkt` crates, Rust libraries.
+
+[^26]: Forwarded to `traj-dist-rs`, a Rust library.

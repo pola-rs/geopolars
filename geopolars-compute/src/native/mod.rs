@@ -27,6 +27,7 @@ mod rings;
 mod selected_coords;
 mod snap_to_grid;
 mod sort_parts;
+mod trajectory_distance;
 
 pub use add_holes::{holes_added_to_polygons, polygons_with_added_holes};
 pub use add_parts::{
@@ -118,4 +119,8 @@ pub use snap_to_grid::{
 pub use sort_parts::{
     line_strings_with_rings_rotated, multi_line_strings_sorted, multi_points_sorted,
     multi_polygons_sorted, polygons_with_holes_sorted, PartSorter, RingStart, SortOptions,
+};
+pub use trajectory_distance::{
+    pairwise_trajectory_distances, trajectory_distances_to_one, TrajectoryDistanceAlgorithm,
+    TrajectoryDistanceConfig, TrajectoryDistanceType,
 };

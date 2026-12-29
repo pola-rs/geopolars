@@ -43,6 +43,7 @@ mod simplify;
 mod snap_to_grid;
 mod sort_parts;
 mod to_ccw;
+mod trajectory_distance;
 
 pub use add_holes::add_holes;
 pub use add_parts::add_parts;
@@ -85,6 +86,7 @@ pub use simplify::simplify;
 pub use snap_to_grid::snap_to_grid;
 pub use sort_parts::sort_parts;
 pub use to_ccw::to_ccw;
+pub use trajectory_distance::{pairwise_trajectory_distances, trajectory_distances_to_one};
 
 use geopolars_compute::GeoComputeResult;
 use polars_core::prelude::{polars_err, PolarsResult};

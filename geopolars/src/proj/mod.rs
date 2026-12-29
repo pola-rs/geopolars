@@ -108,6 +108,18 @@ pub fn longitude_turn(crs: &str) -> PolarsResult<Option<f64>> {
     Ok(geographic_turns(crs)?.map(|[x, _]| x))
 }
 
+/// Whether `crs` is a geographic longitude/latitude CRS whose `x` and `y` axes are both
+/// in degrees: both axis turns are exactly `360.0`.
+///
+/// GeoArrow stores longitude as `x` and latitude as `y` whatever the CRS axis order
+/// (see [`geographic_turns`]). A projected or other non-geographic CRS gives `Ok(false)`;
+/// a CRS PROJ cannot read is an error.
+///
+/// `crs` is anything PROJ accepts.
+pub fn is_longitude_latitude_degrees(crs: &str) -> PolarsResult<bool> {
+    Ok(geographic_turns(crs)?.is_some_and(|[x_turn, y_turn]| x_turn == 360.0 && y_turn == 360.0))
+}
+
 /// How far `x` and `y` go in one full turn around the globe, each in the unit of its own axis.
 /// `None` if they are not a longitude and latitude, as in a projected CRS.
 ///
@@ -639,6 +651,31 @@ mod tests {
         // Earth-centred XYZ.
         assert_eq!(longitude_turn("EPSG:4978").unwrap(), None);
         assert!(longitude_turn("EPSG:not-a-code").is_err());
+    }
+
+    #[test]
+    fn spherical_degrees_accepts_geographic_lon_lat_in_degrees() {
+        assert!(is_longitude_latitude_degrees("EPSG:4326").unwrap());
+        // Another geographic degree CRS, not hard-coded to EPSG:4326.
+        assert!(is_longitude_latitude_degrees("EPSG:4269").unwrap());
+        // Geographic with heights on top.
+        assert!(is_longitude_latitude_degrees("EPSG:4326+5773").unwrap());
+    }
+
+    #[test]
+    fn spherical_degrees_rejects_grads_projected_and_other_crs() {
+        // NTF (Paris) has both axes in grads: turn 400.
+        assert!(!is_longitude_latitude_degrees("EPSG:4807").unwrap());
+        assert!(!is_longitude_latitude_degrees("EPSG:3857").unwrap());
+        assert!(!is_longitude_latitude_degrees("EPSG:28992").unwrap());
+        assert!(!is_longitude_latitude_degrees("EPSG:4978").unwrap());
+        assert!(is_longitude_latitude_degrees("EPSG:not-a-code").is_err());
+    }
+
+    #[test]
+    fn spherical_degrees_rejects_mixed_axis_units() {
+        let mixed = r#"GEOGCRS["Mixed",DATUM["World Geodetic System 1984",ELLIPSOID["WGS 84",6378137,298.257223563,LENGTHUNIT["metre",1]]],PRIMEM["Greenwich",0,ANGLEUNIT["degree",0.0174532925199433]],CS[ellipsoidal,2],AXIS["longitude",east,ORDER[1],ANGLEUNIT["degree",0.0174532925199433]],AXIS["latitude",north,ORDER[2],ANGLEUNIT["grad",0.015707963267948967]],USAGE[SCOPE["unknown"],AREA["World"],BBOX[-90,-180,90,180]]]"#;
+        assert!(!is_longitude_latitude_degrees(mixed).unwrap());
     }
 
     #[test]

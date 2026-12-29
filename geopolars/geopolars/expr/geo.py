@@ -32,6 +32,8 @@ if TYPE_CHECKING:
         OnRowError,
         PromoteToMulti,
         ShortLines,
+        TrajectoryDistanceAlgorithm,
+        TrajectoryDistanceType,
     )
     from geopolars.centroid import CentroidAnchor, CentroidWeighing
     from geopolars.close_rings import CloseRings
@@ -693,6 +695,24 @@ class ExprGeoNameSpace:
             non_finite=non_finite,
             include_z=include_z,
             include_m=include_m,
+            on_row_error=on_row_error,
+        )
+
+    def trajectory_distance(
+        self,
+        other: IntoExprColumn,
+        *,
+        algorithm: TrajectoryDistanceAlgorithm,
+        distance_type: TrajectoryDistanceType,
+        on_row_error: OnRowError = "raise",
+    ) -> pl.Expr:
+        from geopolars.trajectory_distance import trajectory_distance
+
+        return trajectory_distance(
+            self._expr,
+            other,
+            algorithm=algorithm,
+            distance_type=distance_type,
             on_row_error=on_row_error,
         )
 

@@ -47,6 +47,8 @@ pub use empty_parts::EmptyParts;
 pub use empty_polygon_exterior::EmptyPolygonExterior;
 #[cfg(any(feature = "native", feature = "geos", feature = "rsgeo"))]
 use error::row_or_null;
+#[cfg(feature = "native")]
+pub use error::TrajectoryDistanceError;
 pub use error::{CentroidWeight, GeoComputeError, GeoComputeResult};
 pub use metric::{BaseMetric, GeodesicMetric, Planar};
 pub use new_ring_orientation::{GeometryOrientation, NewHoles, NewRingOrientation, Orientation};
