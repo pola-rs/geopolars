@@ -136,6 +136,7 @@ from geopolars.snap_to_grid import snap_to_grid
 from geopolars.sort_parts import sort_parts
 from geopolars.to_ccw import to_ccw, to_cw
 from geopolars.to_polygon import to_polygon
+from geopolars.trajectory_distance import trajectory_distance
 from geopolars.wkb import from_wkb, to_wkb
 from geopolars.wkt import from_wkt, to_wkt
 from geopolars.wrap_longitude import wrap_longitude
@@ -270,6 +271,7 @@ __all__ = [
     "to_wkb",
     "to_wkt",
     "total_bounds",
+    "trajectory_distance",
     "translate",
     "with_covering",
     "without_m",

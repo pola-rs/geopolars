@@ -47,5 +47,6 @@ pub mod simplify;
 pub mod snap_to_grid;
 pub mod sort_parts;
 pub mod to_ccw;
+pub mod trajectory_distance;
 pub mod wkb;
 pub mod wkt;

@@ -3,7 +3,10 @@ use std::fmt;
 
 use geopolars_views::MIN_RING_VERTICES;
 use proj::ProjError;
+#[cfg(feature = "native")]
+use traj_dist_rs::{TrajDistError, TrajectoryLocation};
 
+#[cfg(any(feature = "native", feature = "geos", feature = "rsgeo"))]
 use crate::OnRowError;
 
 /// An error from one of the kernels of this crate.
@@ -88,11 +91,84 @@ pub enum GeoComputeError {
     },
     /// A polygon whose holes take out more area than its exterior holds.
     HolesExceedExterior,
+    /// A trajectory distance row failed.
+    #[cfg(feature = "native")]
+    TrajectoryDistance {
+        /// The zero-based row within the output chunk the kernel was given.
+        row: usize,
+        /// The wrapped row failure, with input-side labels preserved.
+        source: TrajectoryDistanceError,
+    },
+    /// A trajectory distance configuration the kernel refuses.
+    #[cfg(feature = "native")]
+    InvalidTrajectoryDistanceConfig {
+        message: String,
+    },
     #[cfg(feature = "geos")]
     Geos(geos::Error),
 }
 
 pub type GeoComputeResult<T> = Result<T, GeoComputeError>;
+
+/// The detail of a failed trajectory distance row, owned by GeoPolars.
+///
+/// The trajectory distance library's error stays private to this crate, while
+/// [`Display`](fmt::Display) and [`Error::source`](std::error::Error::source)
+/// forward it and preserve input-side labels.
+#[cfg(feature = "native")]
+#[derive(Debug)]
+pub struct TrajectoryDistanceError {
+    inner: TrajDistError,
+}
+
+#[cfg(feature = "native")]
+impl TrajectoryDistanceError {
+    /// Wraps a trajectory distance library error.
+    pub(crate) fn new(inner: TrajDistError) -> Self {
+        Self { inner }
+    }
+
+    /// Swaps the input-side labels when a right-hand broadcast measured the
+    /// single second input as the first trajectory.
+    pub(crate) fn swapped_inputs(self) -> Self {
+        let inner = match self.inner {
+            TrajDistError::InvalidTrajectory { location, issue } => {
+                let location = match location {
+                    TrajectoryLocation::FirstInput => TrajectoryLocation::SecondInput,
+                    TrajectoryLocation::SecondInput => TrajectoryLocation::FirstInput,
+                    other => other,
+                };
+                TrajDistError::InvalidTrajectory { location, issue }
+            }
+            other => other,
+        };
+        Self { inner }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn upstream(&self) -> &TrajDistError {
+        &self.inner
+    }
+
+    #[cfg(test)]
+    pub(crate) fn into_upstream(self) -> TrajDistError {
+        self.inner
+    }
+}
+
+#[cfg(feature = "native")]
+impl fmt::Display for TrajectoryDistanceError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.inner, f)
+    }
+}
+
+#[cfg(feature = "native")]
+impl std::error::Error for TrajectoryDistanceError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        std::error::Error::source(&self.inner)
+    }
+}
 
 /// The length of a linestring or the area of a polygon, which its centroid is weighted by.
 #[derive(Clone, Copy, Debug)]
@@ -253,6 +329,16 @@ impl fmt::Display for GeoComputeError {
                 "a centroid needs a geometry with area, got one whose holes take out more area \
                 than its exterior holds, which is not valid OGC"
             ),
+            #[cfg(feature = "native")]
+            Self::TrajectoryDistance { row, source } => write!(
+                f,
+                "trajectory distance failed on row {row} within the output chunk: {source}"
+            ),
+            #[cfg(feature = "native")]
+            Self::InvalidTrajectoryDistanceConfig { message } => write!(
+                f,
+                "invalid trajectory distance configuration: {message}"
+            ),
             #[cfg(feature = "geos")]
             Self::Geos(source) => write!(f, "{source}"),
         }
@@ -279,6 +365,10 @@ impl std::error::Error for GeoComputeError {
             | Self::OutOfBounds { .. }
             | Self::CentroidWithoutWeight { .. }
             | Self::HolesExceedExterior => None,
+            #[cfg(feature = "native")]
+            Self::TrajectoryDistance { source, .. } => Some(source),
+            #[cfg(feature = "native")]
+            Self::InvalidTrajectoryDistanceConfig { .. } => None,
             #[cfg(feature = "geos")]
             Self::Geos(source) => Some(source),
         }

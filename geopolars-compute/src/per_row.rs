@@ -45,7 +45,7 @@ pub(crate) fn per_slot_or_null<E>(
     validities: [Option<&Bitmap>; 2],
     all_valid: bool,
     on_row_error: OnRowError,
-    measure: impl Fn(usize) -> Result<Option<f64>, E>,
+    measure: impl FnMut(usize) -> Result<Option<f64>, E>,
 ) -> Result<PrimitiveArray<f64>, E> {
     let (values, nulled) = with_const_flags!(
         ALL_VALID = all_valid;
@@ -64,7 +64,7 @@ fn per_slot_or_null_with<const ALL_VALID: bool, E>(
     len: usize,
     [a, b]: [Option<&Bitmap>; 2],
     on_row_error: OnRowError,
-    measure: impl Fn(usize) -> Result<Option<f64>, E>,
+    mut measure: impl FnMut(usize) -> Result<Option<f64>, E>,
 ) -> Result<(Vec<f64>, Vec<usize>), E> {
     let is_valid = |i| a.is_none_or(|a| a.get_bit(i)) && b.is_none_or(|b| b.get_bit(i));
     // Filled by index, not collected, because collecting through `Result` loses the length.
