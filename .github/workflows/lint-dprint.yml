@@ -34,7 +34,7 @@ jobs:
       # https://github.com/marketplace/actions/dprint-check-action
       # shortcut: pinned by tag, not SHA as the other actions are; pin the commit of v2.6 before merging.
       - name: Run dprint check
-        uses: dprint/check@v2.6
+        uses: dprint/check@v2.8
 
       # like `make geopandas-parity`, so it can check for build and link errors.
       - name: Check the GeoPandas parity page

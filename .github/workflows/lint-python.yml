@@ -32,7 +32,7 @@ jobs:
 
       # https://github.com/marketplace/actions/ruff-action
       - name: Install ruff
-        uses: astral-sh/ruff-action@4919ec5cf1f49eff0871dbcea0da843445b837e6
+        uses: astral-sh/ruff-action@278981a28ce3188b1e39527901f38254bf3aac89
         with:
           args: --version
 
